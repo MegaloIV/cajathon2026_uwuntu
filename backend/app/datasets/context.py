@@ -112,7 +112,7 @@ def read_table(data_dir: Path, name: str, issues: list[str] | None = None) -> pd
         except (OSError, ValueError):
             logger.warning("No se pudo leer %s; se prueba la siguiente copia", path, exc_info=True)
             if issues is not None:
-                issues.append(f"No se pudo leer {path.relative_to(data_dir)}.")
+                issues.append(f"No se pudo leer {path.relative_to(data_dir).as_posix()}.")
     return None
 
 
