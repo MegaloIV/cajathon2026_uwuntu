@@ -79,7 +79,7 @@ class NewEvaluation:
     demo_data: bool
     enfen_status: EnfenStatus | None = None
     enfen_status_id: int | None = None
-    advisor_id: UUID | None = None  # null hasta que la API reciba la sesión de Supabase Auth
+    advisor_id: UUID | None = None  # quien evaluó; null solo con AUTH_REQUIRED=false
 
 
 @dataclass(frozen=True)
@@ -117,6 +117,7 @@ class PlanBState:
     status: PlanBStatus
     has_plan_b_offer: bool
     history: list[PlanBChange]
+    advisor_id: UUID | None = None  # quien hizo la evaluación (para ver solo lo propio)
 
 
 # ---------------------------------------------------------------------------------
@@ -275,6 +276,7 @@ def fetch_plan_b_state(conn: Connection, evaluation_id: UUID) -> PlanBState:
         status=evaluation.plan_b_status,
         has_plan_b_offer=evaluation.has_plan_b_offer,
         history=fetch_plan_b_history(conn, evaluation_id),
+        advisor_id=evaluation.advisor_id,
     )
 
 
@@ -291,7 +293,11 @@ class EvaluationStore(Protocol):
     def plan_b_state(self, evaluation_id: UUID) -> PlanBState: ...
 
     def change_plan_b(
-        self, evaluation_id: UUID, action: PlanBAction, note: str | None
+        self,
+        evaluation_id: UUID,
+        action: PlanBAction,
+        note: str | None,
+        changed_by: UUID | None = None,
     ) -> PlanBState: ...
 
 
@@ -322,8 +328,12 @@ class PoolEvaluationStore:
             return fetch_plan_b_state(conn, evaluation_id)
 
     def change_plan_b(
-        self, evaluation_id: UUID, action: PlanBAction, note: str | None
+        self,
+        evaluation_id: UUID,
+        action: PlanBAction,
+        note: str | None,
+        changed_by: UUID | None = None,
     ) -> PlanBState:
         with self._connection() as conn:
-            change_plan_b_status(conn, evaluation_id, action, note)
+            change_plan_b_status(conn, evaluation_id, action, note, changed_by)
             return fetch_plan_b_state(conn, evaluation_id)

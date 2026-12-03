@@ -18,6 +18,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from psycopg.errors import ForeignKeyViolation
 
+from app.api.auth import CurrentUser, CurrentUserDep
 from app.api.deps import EvaluationStoreDep
 from app.datasets.demo import DEMO_NOTICE
 from app.db.evaluations import (
@@ -67,6 +68,7 @@ def record_evaluation(
     response: SchedulesResponse,
     enfen_status: EnfenStatus,
     data_notices: list[str],
+    advisor_id: UUID | None = None,
 ) -> None:
     """Agenda el guardado para después de enviar la respuesta; sin base, solo lo anota."""
     evaluation_id = response.evaluation_id
@@ -81,6 +83,7 @@ def record_evaluation(
         response,
         enfen_status,
         DEMO_NOTICE in data_notices,
+        advisor_id,
     )
 
 
@@ -91,6 +94,7 @@ def _save_quietly(
     response: SchedulesResponse,
     enfen_status: EnfenStatus,
     demo_data: bool,
+    advisor_id: UUID | None,
 ) -> None:
     """Guarda la evaluación; si falla, lo registra en el log (la respuesta ya se envió)."""
     evaluation = NewEvaluation(
@@ -102,6 +106,7 @@ def _save_quietly(
         compute_time_ms=response.compute_time_ms,
         demo_data=demo_data,
         enfen_status=enfen_status,
+        advisor_id=advisor_id,
     )
     try:
         store.save(evaluation)
@@ -173,16 +178,33 @@ def _response(state: PlanBState) -> PlanBStateResponse:
     )
 
 
+def _check_owner(state: PlanBState, user: CurrentUser) -> None:
+    """Un analista solo ve y cambia sus evaluaciones; supervisores y gerentes, todas.
+
+    Responde 404 (no 403) para no revelar que la evaluación existe.
+    """
+    if user.is_manager or state.advisor_id is None or state.advisor_id == user.id:
+        return
+    raise EvaluationNotFoundError(f"No existe la evaluación {state.evaluation_id}.")
+
+
 @router.get("/{evaluation_id}/plan-b")
-def get_plan_b(evaluation_id: UUID, store: RequiredStoreDep) -> PlanBStateResponse:
+def get_plan_b(
+    evaluation_id: UUID, store: RequiredStoreDep, user: CurrentUserDep
+) -> PlanBStateResponse:
     """Estado del plan B de la evaluación, las acciones posibles y su historial."""
     with _http_errors(evaluation_id):
-        return _response(store.plan_b_state(evaluation_id))
+        state = store.plan_b_state(evaluation_id)
+        _check_owner(state, user)
+        return _response(state)
 
 
 @router.post("/{evaluation_id}/plan-b")
 def change_plan_b(
-    evaluation_id: UUID, change: PlanBActionRequest, store: RequiredStoreDep
+    evaluation_id: UUID,
+    change: PlanBActionRequest,
+    store: RequiredStoreDep,
+    user: CurrentUserDep,
 ) -> PlanBStateResponse:
     """Registra una acción del plan B: `offer`, `accept`, `reject` o `confirm`.
 
@@ -192,4 +214,5 @@ def change_plan_b(
     sobreendeudamiento.
     """
     with _http_errors(evaluation_id):
-        return _response(store.change_plan_b(evaluation_id, change.action, change.note))
+        _check_owner(store.plan_b_state(evaluation_id), user)
+        return _response(store.change_plan_b(evaluation_id, change.action, change.note, user.id))

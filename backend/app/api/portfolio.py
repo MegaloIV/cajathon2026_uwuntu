@@ -1,7 +1,8 @@
 """Simulación de la cartera con los tres tipos de cronograma."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.api.auth import require_manager
 from app.api.deps import (
     ContextDep,
     DataNoticesDep,
@@ -17,7 +18,8 @@ from app.schemas.portfolio import (
     PortfolioSimulationResponse,
 )
 
-router = APIRouter(prefix="/portfolio", tags=["portfolio"])
+# Vista de gerencia: supervisores y gerentes (api/auth.py).
+router = APIRouter(prefix="/portfolio", tags=["portfolio"], dependencies=[Depends(require_manager)])
 
 
 @router.post("/simulation")

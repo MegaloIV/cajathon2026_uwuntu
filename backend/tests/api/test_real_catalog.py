@@ -14,6 +14,7 @@ def test_api_serves_and_uses_the_processed_catalog(tmp_path):
         database_url=None,
         offline_mode=True,
         data_dir=tmp_path,
+        auth_required=False,
     )
     with TestClient(create_app(settings)) as client:
         types = client.get("/api/v1/catalogs/business-types").json()

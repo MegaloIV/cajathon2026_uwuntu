@@ -4,8 +4,9 @@ from datetime import date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.api.auth import require_manager
 from app.api.deps import (
     ContextDep,
     DataNoticesDep,
@@ -18,7 +19,8 @@ from app.domain.planning import plan_zones as plan
 from app.schemas.common import Month
 from app.schemas.planning import PlanningResponse, PlanningRow
 
-router = APIRouter(prefix="/planning", tags=["planning"])
+# Vista de gerencia: supervisores y gerentes (api/auth.py).
+router = APIRouter(prefix="/planning", tags=["planning"], dependencies=[Depends(require_manager)])
 
 _LIMA = ZoneInfo("America/Lima")
 

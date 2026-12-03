@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agent.llm import create_llm
+from app.api.auth import create_authenticator
 from app.api.router import api_router
 from app.config import Settings, get_settings
 from app.datasets.context import load_data
@@ -41,6 +42,8 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         app.state.enfen, enfen_notices = load_enfen_store(pool, fallback_enfen)
         app.state.data_notices = [*data.notices, *enfen_notices]
         app.state.pool = pool
+        # Verificador de sesiones de Supabase Auth (None sin SUPABASE_URL: ver api/auth.py).
+        app.state.auth = create_authenticator(settings, pool)
         # Cliente del LLM: None sin LLM_API_KEY o con OFFLINE_MODE (respaldos sin LLM).
         llm = create_llm(settings)
         app.state.llm = llm
@@ -68,7 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
         allow_methods=["GET", "POST", "PUT"],
-        allow_headers=["*"],
+        allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(api_router)
     # Los endpoints usan los mismos Settings con los que se creó la app (los tests los cambian).

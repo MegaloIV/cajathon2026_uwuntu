@@ -16,6 +16,7 @@ dependencies = [
     "pyarrow>=26.0",
     "duckdb>=2.0",
     "anthropic>=2.16",
+    "pyjwt[crypto]>=2.10",
 ]
 
 [dependency-groups]

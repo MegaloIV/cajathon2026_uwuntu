@@ -1,16 +1,19 @@
 """Estado ENFEN y probabilidades de los escenarios."""
 
+import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 
+from app.api.auth import ManagerDep
 from app.api.deps import ContextDep, EnfenDep
 from app.db.enfen import CurrentEnfenStatus
 from app.domain.scenarios import scenario_probabilities
 from app.schemas.enfen import EnfenStatusResponse, EnfenStatusUpdate, ScenariosResponse
 
 router = APIRouter(tags=["enfen"])
+logger = logging.getLogger(__name__)
 
 _LIMA = ZoneInfo("America/Lima")
 
@@ -32,9 +35,15 @@ def get_status(enfen: EnfenDep) -> EnfenStatusResponse:
 
 
 @router.put("/enfen/status")
-def update_status(change: EnfenStatusUpdate, enfen: EnfenDep) -> EnfenStatusResponse:
-    """**Demo:** fuerza el estado ENFEN; los cálculos siguientes ya lo usan."""
+def update_status(
+    change: EnfenStatusUpdate, enfen: EnfenDep, user: ManagerDep
+) -> EnfenStatusResponse:
+    """**Demo:** fuerza el estado ENFEN; los cálculos siguientes ya lo usan.
+
+    Solo supervisores y gerentes: cambia los resultados de todos los asesores.
+    """
     today = datetime.now(tz=_LIMA).date()
+    logger.info("Estado ENFEN cambiado a %s por %s (%s)", change.status, user.id, user.role)
     return _response(enfen.update(change.status, change.expected_magnitude, today))
 
 

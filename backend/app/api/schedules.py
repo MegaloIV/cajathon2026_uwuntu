@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 
 from app.agent.deps import LLMDep
 from app.agent.explanation import PlanBOffer, ScheduleToExplain, explain_for_client
+from app.api.auth import CurrentUserDep
 from app.api.deps import ContextDep, DataNoticesDep, EnfenDep, EvaluationStoreDep, ParametersDep
 from app.api.evaluations import record_evaluation
 from app.domain.engine import generate_schedules
@@ -29,6 +30,7 @@ def calculate_schedules(
     data_notices: DataNoticesDep,
     evaluations: EvaluationStoreDep,
     background: BackgroundTasks,
+    user: CurrentUserDep,
 ) -> SchedulesResponse:
     """Fijo, estacional y estacional + plan B, con P(atraso) por escenario y VP para la Caja.
 
@@ -46,7 +48,9 @@ def calculate_schedules(
     elapsed_ms = round((perf_counter() - started) * 1000)
     evaluation_id = uuid4() if evaluations is not None else None
     response = SchedulesResponse.from_domain(result, elapsed_ms, data_notices, evaluation_id)
-    record_evaluation(background, evaluations, payload, response, enfen_status, data_notices)
+    record_evaluation(
+        background, evaluations, payload, response, enfen_status, data_notices, user.id
+    )
     return response
 
 

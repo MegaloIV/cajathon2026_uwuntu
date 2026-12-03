@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     db_pool_max: int = 5
     supabase_url: str | None = None
     supabase_secret_key: SecretStr | None = None
+    # Verificar el token de Supabase Auth en cada petición. Solo se apaga en local y en
+    # los tests (AUTH_REQUIRED=false): en el VPS va siempre en true.
+    auth_required: bool = True
 
     # LLM
     llm_api_key: SecretStr | None = None

@@ -1,6 +1,6 @@
-"""Router principal: monta todos los endpoints bajo /api/v1."""
+"""Router principal: monta todos los endpoints bajo /api/v1, todos con sesión."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api import (
     catalogs,
@@ -13,8 +13,10 @@ from app.api import (
     restructuring,
     schedules,
 )
+from app.api.auth import current_user
 
-api_router = APIRouter(prefix="/api/v1")
+# Toda la API pide sesión de Supabase Auth (salvo AUTH_REQUIRED=false, en local).
+api_router = APIRouter(prefix="/api/v1", dependencies=[Depends(current_user)])
 for module in (
     enfen,
     catalogs,

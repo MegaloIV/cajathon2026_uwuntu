@@ -60,14 +60,19 @@ class MemoryStore:
             status=self._status[evaluation_id],
             has_plan_b_offer=any(s["plan_b"] is not None for s in schedules),
             history=list(self._history[evaluation_id]),
+            advisor_id=self.saved[evaluation_id].advisor_id,
         )
 
     def change_plan_b(
-        self, evaluation_id: UUID, action: db.PlanBAction, note: str | None
+        self,
+        evaluation_id: UUID,
+        action: db.PlanBAction,
+        note: str | None,
+        changed_by: UUID | None = None,
     ) -> PlanBState:
         state = self.plan_b_state(evaluation_id)
         target = next_plan_b_status(state.status, action, state.has_plan_b_offer)
-        change = PlanBChange(state.status, target, None, note, datetime.now(tz=UTC))
+        change = PlanBChange(state.status, target, changed_by, note, datetime.now(tz=UTC))
         self._history[evaluation_id].append(change)
         self._status[evaluation_id] = target
         return self.plan_b_state(evaluation_id)
@@ -365,6 +370,7 @@ def _db_client(url: str) -> TestClient:
         database_url=url,
         offline_mode=False,
         data_dir=NO_DATA_DIR,  # catálogo de demostración, como el resto de los tests de la API
+        auth_required=False,
     )
     return TestClient(create_app(settings))
 

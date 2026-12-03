@@ -72,11 +72,16 @@ jobs:
       - name: Construir la imagen
         run: docker compose build api
       - name: Levantar la API y esperar a que esté sana
-        run: docker compose up -d --wait --wait-timeout 90 api
-      - name: Probar /health y un endpoint del contrato
+        run: |
+          # Un SUPABASE_URL de mentira: basta para que la API exija sesión (sin llamarlo)
+          echo "SUPABASE_URL=https://ci.invalid" > .env
+          docker compose up -d --wait --wait-timeout 90 api
+      - name: Probar /health, el contrato y que /api/v1 pida sesión
         run: |
           curl -fsS http://localhost:8000/health
-          curl -fsS http://localhost:8000/api/v1/enfen/status
+          curl -fsS -o /dev/null http://localhost:8000/openapi.json
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/v1/enfen/status)
+          test "$code" = 401 || { echo "Sin sesión se esperaba 401 y llegó $code"; exit 1; }
       - name: Logs si algo falló
         if: failure()
         run: docker compose logs api

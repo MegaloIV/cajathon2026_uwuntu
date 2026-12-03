@@ -16,13 +16,15 @@ def offline_settings() -> Settings:
     """Settings sin Supabase ni .env: los tests nunca tocan la base real.
 
     `data_dir` apunta a una carpeta sin datos: los tests de la API usan siempre el
-    catálogo de demostración, aunque se hayan corrido los ETL en esta máquina.
+    catálogo de demostración, aunque se hayan corrido los ETL en esta máquina. Sin
+    sesión (`auth_required=False`): la autenticación se prueba en `test_auth.py`.
     """
     return Settings(
         _env_file=None,  # pyright: ignore[reportCallIssue]
         database_url=None,
         offline_mode=True,
         data_dir=NO_DATA_DIR,
+        auth_required=False,
     )
 
 
