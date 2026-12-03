@@ -17,6 +17,7 @@ Documentos de referencia:
 | [STACK.md](STACK.md) | Tecnologías, versiones y reglas por pieza (el contrato técnico) |
 | [docs/entrevista-mentor.md](docs/entrevista-mentor.md) | Decisiones de diseño tras la entrevista con el mentor |
 | [docs/entrevista-experto-financiero.md](docs/entrevista-experto-financiero.md) | Evaluación de crédito, reprogramación y refinanciamiento según el experto financiero |
+| [docs/entrevista-ciclo-negocio.md](docs/entrevista-ciclo-negocio.md) | Qué significa adaptar el crédito al ciclo del negocio: ubicar al cliente en su ciclo, sustento para el comité |
 | [docs/backend/](docs/backend/README.md) | Reparto de tareas del backend y contrato `contract.py` entre motor y API |
 | [docs/entorno.md](docs/entorno.md) | Variables de entorno cifradas con dotenvx |
 | [docs/despliegue.md](docs/despliegue.md) | Despliegue en el VPS: Docker Compose, Caddy con HTTPS, datos y operación |
@@ -64,7 +65,7 @@ Documentos de referencia:
 | `backend/app/db` | Lee y escribe en Supabase: catálogos, estado ENFEN, cartera, evaluaciones | psycopg 3 + pool | Jeffry |
 | `backend/app/datasets` | Arma el `DataContext` del motor al arrancar, con respaldo offline | DuckDB, pandas, pyarrow | Jeffry |
 | `backend/app/agent` | Extrae el perfil del cliente y explica el resultado; nunca decide la cuota | SDK `anthropic` | Jeffry |
-| `backend/scripts` | ETL de SUNAT, BCRP, ENFEN, ICEN, CENEPRED, MIDAGRI, PISCO | pandas, geopandas, xarray | Jeffry |
+| `backend/scripts` | ETL de SUNAT, BCRP, ENFEN, ICEN, CENEPRED, Overture, CHIRPS | pandas, DuckDB spatial, netCDF4 | Jeffry |
 | `database/` | Catálogo DuckDB con una vista por Parquet | DuckDB, Docker Compose | Jeffry |
 | `supabase/` | Esquema y autenticación de la base principal | Supabase CLI | Backend + JuanDiego (Auth) |
 | `frontend/` | Pantallas del asesor y de los gerentes regionales | React, Vite, TypeScript | Equipo de frontend |

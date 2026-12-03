@@ -13,6 +13,8 @@
 
 **Tras la entrevista con el experto financiero** ([docs/entrevista-experto-financiero.md](../entrevista-experto-financiero.md)): el plan B **se ofrece y el cliente lo acepta**, nunca se activa solo; la cuota máxima baja a 30–40 % del saldo neto (`SURPLUS_ALPHA=0.40`, tras validarlo); el excedente descuenta las **cuotas de otros créditos** (`other_debt_payments`, cambio de contrato); y queda propuesto un **simulador de reprogramación y refinanciamiento** para créditos que ya existen.
 
+**Tras la entrevista sobre el ciclo del negocio** ([docs/entrevista-ciclo-negocio.md](../entrevista-ciclo-negocio.md)): lo que evalúa el asesor es **un punto del ciclo del cliente**, no su promedio, así que el ingreso se ancla al mes de la evaluación (`evaluation_month`, cambio de contrato propuesto); la respuesta muestra **en qué fase del ciclo está** el cliente; la **actividad principal de la zona** entra en el perfil; el asesor necesita un **sustento para el comité de créditos**; y un cambio que el cliente no quiere se puede **revertir**. El factor de capacidad por producto (0.7 del disponible en el ejemplo, 30–40 % del saldo neto según el experto) queda como pregunta para la Caja.
+
 La idea: **Matías construye el motor como funciones puras** (sin FastAPI ni base de datos) y **Jeffry le da los datos y lo expone en la API**. Se tocan en un solo punto, el contrato de la sección 2, y cada uno puede avanzar sin esperar al otro.
 
 Referencias: [README del repositorio](../../README.md) (plan y contrato de la API), [STACK.md](../../STACK.md) (tecnologías y reglas), [entorno.md](../entorno.md) (variables).

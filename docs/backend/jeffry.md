@@ -35,7 +35,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [x] **Tests de la API** (`tests/api/`) con `TestClient`: forma de las respuestas y que el cambio de ENFEN cambie las probabilidades.
 
 - [x] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)): `other_debt_payments` en los esquemas de `/profile` y `/schedules` y en el prompt del agente (créditos en otras entidades y cuánto paga al mes); avisar al frontend. *(Hecho en los esquemas y en el prompt de `app/agent/profile.py`.)*
-- [ ] **`SURPLUS_ALPHA=0.40`** en `.env.equipo` y `config.py`, cuando Matías lo valide (experto financiero: cuota del 30-40 % del saldo neto).
+- [ ] **`SURPLUS_ALPHA`** en `.env.equipo` y `config.py`: el experto financiero dijo 30–40 % del saldo neto (0.40) y la [entrevista sobre el ciclo del negocio](../entrevista-ciclo-negocio.md), 0.7 del disponible según el producto. Queda en 0.60 hasta que la Caja confirme el valor y la base, y Matías valide que el optimizador encuentra solución.
 
 **✅ Integración 1 (con Matías):** `POST /schedules` real de punta a punta en menos de 5 s.
 
@@ -50,21 +50,32 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [x] **Riesgo por zona × mes** (`zone_monthly_risk` del contexto): exposición de la zona × temporada de lluvias (noviembre a abril en el norte) × probabilidad de escenario → `data/processed/zone_monthly_risk.parquet`. *(`scripts/zone_monthly_risk.py`: exposición × forma de la temporada de lluvias de NASA POWER (MERRA-2, 2001-2025), porque PISCO en el IRI ahora pide login. La probabilidad del escenario no se multiplica aquí: el motor ya la aplica. Octubre sale algo alto en la costa por la resolución de la grilla.)*
 - [x] **`GET /planning/zones`** para gerentes regionales: llama a `plan_zones` de Matías (mock mientras tanto), con filtro por región o agencia. *(Con la cartera de demostración de `datasets/demo.py` hasta tener la de la Caja; filtro por zona.)*
 - [x] **`early_warning` y `grace_period`** en los esquemas de `POST /schedules` y aviso al equipo de React del cambio de nombres (`seasonal`, `seasonal_plan_b`).
-- [ ] **Cartera sintética**: cargar los datos de la Caja (o generarlos con las fuentes públicas si no traen giro y zona; incluir clientes **sin RUC**) en Supabase. Función `load_portfolio()` para el backtest de Matías y `POST /portfolio/simulation` conectado.
+- [x] **Cartera sintética**: cargar los datos de la Caja (o generarlos con las fuentes públicas si no traen giro y zona; incluir clientes **sin RUC**) en Supabase. Función `load_portfolio()` para el backtest de Matías y `POST /portfolio/simulation` conectado. *(Migración `20261203000005_portfolio` (`portfolio_loans`: perfil en columnas y `has_ruc`, sin nombres, DNI ni RUC). `scripts/synthetic_portfolio.py` genera 600 créditos con semilla 2026: zona según empresas activas, giro según la mezcla SUNAT de la zona y 86.8 % sin RUC (ComexPerú con la ENAHO 2024). `scripts/load_portfolio.py` la carga en una transacción, con `--dry-run`. `load_portfolio()` lee Supabase, después el Parquet, después `data/fallback/portfolio.json` y, si no hay nada, la cartera en memoria. Con 600 créditos, `/portfolio/simulation` tarda 2.4 s. Faltan los datos reales de la Caja.)*
 - [x] **Guardar cada evaluación** en Supabase **sin bloquear** la respuesta: si falla, se registra en el log y se responde igual. *(`BackgroundTasks` en `POST /schedules`, que devuelve `evaluation_id`; `app/db/evaluations.py`. `advisor_id` en null hasta que esté Supabase Auth.)*
 - [x] **Plan B ofrecido y aceptado**: migración `20261203000004_plan_b_offer` y `GET`/`POST /evaluations/{id}/plan-b` (`offer`, `accept`, `reject`, `confirm`). Al aceptar o confirmar, la respuesta recuerda revisar el sobreendeudamiento. *(Falta: que el frontend lo consuma y llenar `advisor_id` y `changed_by` con la sesión de Supabase Auth.)*
 - [x] **Estado ENFEN de respaldo** en `data/fallback/` (último comunicado) y respuestas de ejemplo para `OFFLINE_MODE=true`. *(`scripts/enfen_bulletins.py` lee los 108 comunicados y guarda el vigente, N.° 21-2026: alerta, extraordinario; la API lo usa si Supabase no responde.)*
+- [x] **Sesión de Supabase Auth en la API**: `app/api/auth.py` verifica el token (ES256, llaves públicas del proyecto, sin secretos), lee el rol de `perfiles` y exige rol de gerencia en `/planning/zones`, `/portfolio/simulation` y `PUT /enfen/status`. Las evaluaciones guardan `advisor_id` y el historial del plan B, `changed_by`; un analista solo ve las suyas. `AUTH_REQUIRED=false` solo en local.
 - [ ] **Despliegue en el VPS**: Docker y Compose instalados, `.env` descifrado con la clave como variable de entorno, catálogo DuckDB construido, API detrás de HTTPS (Caddy o el proxy que tenga el VPS) y URL entregada al equipo de React.
   - *Terminado cuando:* el frontend desplegado consume la API del VPS.
   - *(Preparado: `compose.prod.yaml` con Caddy y HTTPS automático, probado en local, y la guía [despliegue.md](../despliegue.md). Falta el VPS y el dominio de la API.)*
 
+- [x] **Casos de demo con los datos reales** (`backend/data/demo/cases.json`, test en `tests/demo/`): agricultor con gracia, panadería y confecciones con plan B, zapatero y bodega en la sierra como contraste ([casos-demo.md](casos-demo.md#casos-con-los-datos-reales-api)).
+
 **✅ Integración 2 (con Matías y el equipo de React):** ensayo completo de los 4 puntos de la demo contra el VPS.
 
 
+**De la entrevista sobre el ciclo del negocio** ([resumen](../entrevista-ciclo-negocio.md), sección 3). Los que cambian el contrato se avisan a Matías y al frontend antes del commit:
+
+- [ ] **Sustento para el comité de créditos** (decisión 4): explicación con las cifras del motor (características del cliente → comportamiento del perfil y sus fuentes → fase del ciclo → cuota máxima por mes → comparación con la cuota fija). El LLM solo redacta; sin LLM, plantilla.
+- [ ] **`evaluation_month`** en los esquemas de `/profile` y `/schedules` y en el prompt del agente (decisión 1), cuando Matías lo tenga en `ClientProfile`.
+- [ ] **Fase del ciclo en la respuesta de `/schedules`** (decisión 2): esquema con la fase (creciente, cima, declive, valle) y los factores de los 12 meses.
+- [ ] **Actividad principal de la zona** (decisión 3): tabla `zone_main_activity` desde el padrón SUNAT, en el `DataContext` y en el respaldo.
+- [ ] **Revertir un cambio** (decisión 8): acción `revert` (`confirmed → reverted`) en la migración y en `/evaluations/{id}/plan-b`.
+
 ## Bloque 3 · Si sobra tiempo
 
-- [ ] ETL `scripts/pisco_rainfall.py` (NetCDF con xarray): lluvia por zona en 1998, 2017 y 2023, para combinar con el disparador del plan B.
-- [ ] Datos de contagio: giro → giro proveedor y su exposición (SUNAT).
+- [x] ETL de lluvia por zona: lluvia por zona en 1998, 2017 y 2023, para combinar con el disparador del plan B. *(Hecho como `scripts/zone_rainfall.py` con CHIRPS v3.0 (UCSB, 0.05°, público), porque PISCO en el IRI pide login y su versión estable termina en 2016. Climatología 1991-2020 y cociente de enero a abril de 1998, 2017 y 2023 por distrito. `zone_monthly_risk.py` toma de ahí la forma de la temporada; la costa árida usa la de la sierra vecina por el piso de ruido de CHIRPS en el desierto. Octubre ≥ 0.30 bajó de 41 zonas a 3, de la sierra. Propuesta de "impacto confirmado por lluvia" para el plan B en fuentes-datos-etl.md §2.5. Falta: la temporada en curso con CHIRPS preliminar.)*
+- [x] Datos de contagio: giro → giro proveedor y su exposición (SUNAT). *(Tabla de los 27 giros en `data/fallback/supplier_business_types.json`, 9 con proveedor distinto, cada uno con su justificación y fuente o "supuesto". `scripts/supplier_links.py` la valida y calcula la exposición del proveedor y un índice de co-ubicación (calzado ← cuero: 3.47); `context.py` la usa en `supplier_business_type`. Falta que el motor lo use: propuesta para Matías en fuentes-datos-etl.md §2.7.)*
 - [x] **`POST /restructuring/simulation`** (si se aprueba): expone `reschedule` y `refinance` de Matías para créditos que ya existen.
 
 ---

@@ -74,6 +74,12 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
   - **Validar `SURPLUS_ALPHA=0.40`** (30–40 % del saldo neto) en todos los giros × zonas con `CAPACITY_BETA=0.30`: cuántos casos relajan ε o caen al fijo. Si son muchos, proponer bajar β. Avisar a Jeffry para cambiar el `.env.equipo`.
   - **Tiempo de recuperación** en `metrics.py` (por ejemplo, el mes en que se recupera el 50 % y el 100 % del capital en valor presente): es el indicador de la Caja que pidió el experto.
 
+- [ ] **De la entrevista sobre el ciclo del negocio** ([resumen](../entrevista-ciclo-negocio.md), sección 3). Son propuestas: decidir con Jeffry antes de tocar el contrato.
+  - **Anclar el ingreso al mes de la evaluación** (decisión 1): hoy `monthly_factors` interpreta `typical_monthly_income` como el promedio de los meses con ingreso. Propuesta: `evaluation_month` en `ClientProfile` e ingreso del mes *m* = ingreso evaluado × f(*m*) / f(mes de evaluación). *Test:* el mismo cliente evaluado en su mes fuerte y en su mes flojo da cuotas distintas en el valle.
+  - **Fase del ciclo** (decisión 2): de los factores combinados, la fase de cada mes (creciente, cima, declive, valle) para mostrarla al asesor.
+  - **Actividad principal de la zona** (decisión 3): cuánto pesa la temporada de la actividad principal de la zona frente a la del giro en `monthly_factors`.
+  - **Valle y factor por producto** (decisiones 5 y 6): preguntas abiertas para la Caja; no cambiar `SURPLUS_ALPHA` ni `CAPACITY_BETA` hasta tener respuesta.
+
 **✅ Integración 2 (con Jeffry y el equipo de React):** ensayo completo de los 4 puntos de la demo.
 
 ## Bloque 3 · Si sobra tiempo

@@ -8,6 +8,8 @@ Este README explica **cómo vamos a trabajar el backend**. El documento completo
 
 > **Actualizado tras la entrevista con el mentor:** el Niño ya no baja las cuotas del cronograma base, se agrega el período de gracia, la alerta temprana y la vista de planificación regional. Detalle y motivos en [`docs/entrevista-mentor.md`](docs/entrevista-mentor.md).
 
+> **Actualizado tras la entrevista sobre el ciclo del negocio:** lo que evalúa el asesor es un punto del ciclo del cliente, no su promedio; el cronograma tiene que ubicarlo en su ciclo y moverse con él, y la herramienta tiene que darle al asesor el sustento para el comité de créditos. Detalle, decisiones y preguntas abiertas en [`docs/entrevista-ciclo-negocio.md`](docs/entrevista-ciclo-negocio.md).
+
 ---
 
 ## 1. Qué tiene que hacer el backend
@@ -30,12 +32,14 @@ Las bases (5.2) exigen al menos **3/5 en funcionalidad crítica** para optar a p
 - **Siempre hay cuota mínima** (hábito de pago), salvo en un **período de gracia** justificado por el ciclo productivo.
 - **Factores internos en el cronograma, factores externos en el plan B.** La temporada del giro, el ciclo productivo y los ingresos del hogar se planifican en el cronograma base. El Niño y las lluvias **no bajan las cuotas por adelantado**: si el Niño no llega, el cliente pagaría poco teniendo liquidez y ese dinero se desvía.
 - **El plan B se ofrece, nunca se impone.** Solo se habilita con un disparador externo (alerta ENFEN o emergencia en la zona) y **solo en zonas con alta probabilidad de impacto**. Entonces el asesor le envía la simulación al cliente, y se aplica **solo si el cliente la acepta** y el asesor la confirma tras revisar que no haya sobreendeudamiento ([entrevista con el experto](docs/entrevista-experto-financiero.md): las reprogramaciones de oficio de la pandemia generaron quejas).
-- **Cuota de 30 % a 40 % del saldo neto** del hogar (ingresos − gastos del negocio y del hogar − cuotas de otros créditos), como se evalúa hoy.
+- **Cuota de 30 % a 40 % del saldo neto** del hogar (ingresos − gastos del negocio y del hogar − cuotas de otros créditos), como se evalúa hoy. El factor depende del producto: en la [entrevista sobre el ciclo del negocio](docs/entrevista-ciclo-negocio.md) el ejemplo fue 0.7 del disponible, así que el valor y su base quedan por confirmar con la Caja (`SURPLUS_ALPHA` sigue en 0.60).
+- **El cronograma sigue el ciclo del negocio desde donde está el cliente hoy.** El giro, la zona y la actividad principal de la zona dan la **forma** del ciclo; la evaluación del asesor da el **nivel** del cliente. Paga más en la cima y menos en el valle, y devuelve el crédito lo antes posible sin ahogarse.
 - **Capacidad de pago del hogar**: se considera el ingreso de la unidad familiar (por ejemplo, el negocio del cónyuge), no solo el del titular.
 - **No se exige RUC**: la mayoría de microempresarios es informal.
 - **Privacidad:** el agente no recibe nombres ni documentos. SUNAT solo se usa agregado por zona y rubro.
 - **La exposición de una zona sirve para diseñar el crédito (plazo y cronograma), nunca para negarlo.**
 - **No reemplaza la evaluación del asesor:** cubre la parte cuantitativa (flujo del hogar) y parte de la cualitativa. El récord en las centrales de riesgo lo sigue revisando el asesor.
+- **Quién la usa:** el **asesor** en la prospección, la evaluación y la propuesta; el **comité de créditos** para aprobar un cronograma no uniforme con su sustento; y los **gerentes** para la planificación por zona. El cliente no usa la herramienta: lo evalúa el asesor.
 
 ---
 
@@ -119,6 +123,15 @@ backend/
 
 Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la misma forma**; el frontend nunca espera al backend.
 
+**Sesión:** todo `/api/v1` pide `Authorization: Bearer <access_token>` de Supabase Auth (`supabase.auth.getSession()` en el frontend). Sin token o con uno vencido, **401**; con un rol sin acceso, **403**. El rol sale de `public.perfiles`:
+
+| Rol | Acceso |
+| --- | --- |
+| `analista` | Todo lo del asesor; el plan B solo de **sus** evaluaciones (las ajenas responden 404) |
+| `supervisor`, `gerente_negocios`, `gerente_regional` | Además: `GET /planning/zones`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+
+Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, quién hizo cada cambio (`changed_by`). `/health` y `/docs` no piden sesión. Solo en local se puede apagar con `AUTH_REQUIRED=false`.
+
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
 | `GET` | `/enfen/status` | Estado vigente (`inactive`, `watch`, `alert`), magnitud esperada, fuente y fecha |
@@ -194,20 +207,24 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 
 Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/processed/`. Un script por fuente en `scripts/`:
 
-| Script | Fuente | Salida | Prioridad |
+| Script | Fuente | Salida | Estado |
 | --- | --- | --- | --- |
-| `sunat_registry.py` | Padrón reducido RUC (descargado el 03/12/2026) | empresas activas por distrito × rubro | Alta |
-| `bcrp_sectors.py` | BCRP síntesis La Libertad / BCRPData | índice mensual por sector → temporada por giro | Alta |
-| `enfen_bulletins.py` | Comunicados ENFEN | estado vigente (+ copia en `data/fallback/`) | Alta |
-| `icen.py` | ICEN (IGP) | serie histórica → probabilidades base de escenarios | Alta |
-| `cenepred.py` | CENEPRED / SIGRID | susceptibilidad a inundación/huaico por zona | Media |
-| `midagri_calendar.py` | MIDAGRI SIEA | calendario agrícola regional | Media |
-| `pisco_rainfall.py` | SENAMHI PISCO (NetCDF) | lluvia por zona en años análogos 1998, 2017, 2023 | Media |
-| `overture.py` | Overture Maps, Perú (versión 2026-11-18.0) | negocios visibles donde SUNAT no llega | Baja |
-| `enaho.py` | INEI ENAHO | ingresos de independientes por oficio (verificar muestra) | Baja |
-| `synthetic_portfolio.py` | Datos sintéticos de la Caja | clientes normalizados (giro, zona, historial) | **Bloqueante** |
+| `districts.py` | Límites distritales (HDX COD-AB con datos del IGN; OpenStreetMap para Alto Trujillo) | polígonos y centroides de las 84 zonas | Hecho |
+| `sunat_registry.py` | Padrón reducido RUC (descargado el 03/12/2026) | empresas activas por distrito × rubro; catálogo de 27 giros | Hecho |
+| `bcrp_sectors.py` | BCRPData, series sectoriales | índice mensual por sector → temporada por giro | Hecho |
+| `enfen_bulletins.py` | Comunicados oficiales ENFEN | estado vigente (+ copia en `data/fallback/`) y ajuste de probabilidades | Hecho |
+| `icen.py` | ICEN (IGP) | escenario de cada verano → probabilidades base | Hecho |
+| `shock_analogs.py` | BCRP en los años análogos 1998, 2017 y 2023 | caída del ingreso por sector y escenario | Hecho |
+| `cenepred.py` | CENEPRED / SIGRID (escenario de riesgo FEN) + Overture Maps | exposición de cada zona según dónde están sus negocios | Hecho |
+| `zone_rainfall.py` | CHIRPS v3.0 (UCSB, 0.05°) | climatología 1991–2020 y lluvia de 1998, 2017 y 2023 por zona. Reemplaza a PISCO, que ahora pide login | Hecho |
+| `zone_monthly_risk.py` | Exposición × forma de la temporada de lluvias (CHIRPS; NASA POWER si falta) | riesgo por zona × mes | Hecho |
+| `supplier_links.py` | Tabla manual giro → proveedor + SUNAT + exposición | contagio por rubro proveedor | Hecho (el motor aún no lo usa) |
+| `synthetic_portfolio.py` | Catálogo real + informalidad de ComexPerú (ENAHO 2024) | cartera sintética de 600 créditos | Hecho |
+| `load_catalogs.py`, `load_portfolio.py` | Las salidas anteriores | catálogos, exposición y cartera en Supabase | Hecho |
+| `export_fallback.py` | `data/processed/` | copia JSON versionada en `data/fallback/` (regla 9) | Hecho |
+| — | MIDAGRI SIEA, INEI ENAHO por oficio | calendario agrícola e ingresos por oficio | No se hizo: el agricultor declara su ciclo y el giro da la temporada |
 
-> Si los datos sintéticos de la Caja **no traen giro y zona**, los generamos nosotros calibrados con estas fuentes y lo explicamos en la demo (pregunta 1 al PO).
+> Los datos sintéticos de la Caja no llegaron, así que la cartera se genera con estas fuentes y se explica en la demo (pregunta 1 al PO). Detalle de cada fuente y sus supuestos: [`docs/backend/fuentes-datos-etl.md`](docs/backend/fuentes-datos-etl.md).
 
 ---
 
@@ -216,7 +233,7 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 ### 6.1 Escenarios (`domain/scenarios.py`)
 - Probabilidades base de los 4 caminos calibradas con la historia del **ICEN**.
 - Se ajustan según el estado vigente del **ENFEN** (tabla de ajuste por estado y magnitud esperada).
-- Impacto por sector de cada escenario: años análogos (1998, 2017, 2023) en series BCRP + lluvia PISCO.
+- Impacto por sector de cada escenario: años análogos (1998, 2017, 2023) en series BCRP; la lluvia de esos años por zona sale de CHIRPS.
 - Cambiar el estado ENFEN **recalcula todo**: es el punto 2 de la demo.
 
 ### 6.2 Flujo del negocio (`domain/cash_flow.py`, `domain/season.py`)
@@ -254,7 +271,7 @@ Tres salidas: **fijo** (francés), **estacional** (optimizador, sin plan B) y **
 - Es un plan **de reserva, pactado desde el inicio**: el cronograma no cambia mientras no haya disparador.
 - **El disparador lo habilita; el cliente decide.** Con el disparador, el asesor le envía la simulación del plan B; se aplica solo si el cliente la acepta y el asesor la confirma después de revisar que no tenga créditos nuevos en otras entidades (sobreendeudamiento). El motor no activa nada solo.
 - **Solo para zonas con alta probabilidad de impacto** (`ZONE_ALERT_THRESHOLD`): el Niño no afecta a todo el país por igual.
-- Disparador: ENFEN en **alerta** **o** zona en **estado de emergencia** (se combina con lluvia local PISCO para no depender solo del aviso nacional).
+- Disparador: ENFEN en **alerta** **o** zona en **estado de emergencia** (se puede combinar con la lluvia local de CHIRPS para no depender solo del aviso nacional: propuesta en [fuentes-datos-etl.md §2.5](docs/backend/fuentes-datos-etl.md)).
 - Meses activables: la **temporada de lluvias** (en el norte, de noviembre a marzo o abril).
 - Durante los meses activos: cuota = `c_min`.
 - La diferencia se recupera en los **meses fuertes del giro**, manteniendo `VP ≥ VP fijo`.
@@ -288,30 +305,38 @@ Para créditos que **ya existen**, cuando el golpe ya llegó ([entrevista con el
 
 Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior funcione de punta a punta.**
 
-### Fase 0 — Esqueleto (primeras horas)
-- [ ] `pyproject.toml`, FastAPI con `/health` y todos los endpoints devolviendo **mocks** con el contrato de la sección 4.
-- [ ] Frontend ya puede consumir.
+### Fase 0 — Esqueleto ✅
+- [x] `pyproject.toml`, FastAPI con `/health` y todos los endpoints con el contrato de la sección 4.
+- [x] Frontend ya puede consumir (OpenAPI en `/docs`).
 
 ### Fase 1 — Funcionalidad crítica mínima ✅ (meta: 3/5 asegurado)
-- [ ] Perfiles de temporada **simples** por giro (BCRP).
-- [ ] Escenarios con tabla fija por estado ENFEN.
-- [ ] Simulación Monte Carlo + optimizador lineal (cuantiles).
-- [ ] `POST /schedules` real con los 3 cronogramas, P(atraso) y VP.
-- [ ] `PUT /enfen/status` recalcula.
+- [x] Perfiles de temporada **simples** por giro (BCRP).
+- [x] Escenarios con tabla por estado ENFEN (probabilidades del ICEN y ajuste de los comunicados).
+- [x] Simulación Monte Carlo + optimizador lineal (cuantiles).
+- [x] `POST /schedules` real con los 3 cronogramas, P(atraso) y VP.
+- [x] `PUT /enfen/status` recalcula.
 
 ### Fase 2 — Demo completa
-- [ ] Período de gracia total y parcial (ciclo productivo, ingresos del hogar).
-- [ ] Plan B por zona, con disparador y recuperación.
-- [ ] Alerta temprana en `POST /schedules` y `GET /planning/zones` para gerentes regionales.
+- [x] Período de gracia total y parcial (ciclo productivo, ingresos del hogar).
+- [x] Plan B por zona, con disparador y recuperación; se ofrece, el cliente lo acepta y el asesor lo confirma (`/evaluations/{id}/plan-b`).
+- [x] Alerta temprana en `POST /schedules` y `GET /planning/zones` para gerentes regionales.
 - [x] `POST /profile` y explicación con LLM (+ fallback).
-- [ ] Cartera sintética: comparación fijo / estacional / plan B, con refinanciaciones evitadas.
-- [ ] Exposición SUNAT × CENEPRED (GeoJSON).
-- [ ] Casos de demo de **giros y zonas distintos**, entre ellos uno agrícola con período de gracia y uno en zona de alto riesgo con alerta temprana, listos y probados.
+- [x] Cartera sintética en Supabase: comparación fijo / estacional / plan B, con refinanciaciones evitadas.
+- [x] Exposición SUNAT × CENEPRED por zona (`GET /exposure`, un punto por distrito; los polígonos quedan para después).
+- [x] Sesión de Supabase Auth en toda la API, con roles.
+- [x] Casos de demo de **giros y zonas distintos** con los datos reales, entre ellos uno agrícola con período de gracia y uno en zona de alto riesgo con alerta temprana, probados en CI ([casos](docs/backend/casos-demo.md)).
+- [ ] Despliegue en el VPS ([guía](docs/despliegue.md)): falta el servidor y el subdominio.
 
 ### Fase 3 — Mejoras si sobra tiempo
 - [ ] Modelo jerárquico bayesiano (PyMC) en lugar de perfiles simples.
-- [ ] Calibración con años análogos (PISCO, ICEN).
-- [ ] Contagio por rubro proveedor.
+- [x] Calibración con años análogos: golpe por sector con el ICEN y las series del BCRP (1998, 2017, 2023); lluvia por zona en esos años.
+- [ ] Contagio por rubro proveedor: los datos están (giro → proveedor y su exposición); falta que el motor los use.
+
+### Fase 4 — De la entrevista sobre el ciclo del negocio ([decisiones](docs/entrevista-ciclo-negocio.md#3-decisiones-y-cambios))
+- [ ] Anclar el ingreso evaluado al mes de la evaluación y mostrar la fase del ciclo (creciente, cima, declive, valle).
+- [ ] Actividad principal de la zona en el perfil.
+- [ ] Sustento para el comité de créditos.
+- [ ] Revertir un cambio de cronograma que el cliente no quiere.
 
 ### Plan de contingencia (de la propuesta, sección 8)
 Si el tiempo no alcanza: **perfiles de temporada simples por giro y 3 escenarios en lugar de 4**. La funcionalidad crítica sigue igual.
@@ -378,14 +403,18 @@ Cada respuesta cambia lo que construimos. Mientras no lleguen, trabajamos con el
 
 | # | Pregunta | Supuesto mientras tanto |
 | --- | --- | --- |
-| 1 | ¿Los datos sintéticos traen **giro y zona** de cada cliente + historial de pagos mes a mes? | Los generamos nosotros con las fuentes públicas |
+| 1 | ¿Los datos sintéticos traen **giro y zona** de cada cliente + historial de pagos mes a mes? | Los generamos nosotros: 600 créditos sobre el padrón SUNAT (giro según la mezcla de cada zona) y 86.8 % sin RUC (ComexPerú con la ENAHO 2024), en Supabase y en `data/fallback/` |
 | 2 | ¿El ajuste pactado se trata como **condición original** o como **reprogramación**? | Reprogramación **preaprobada y voluntaria**: el cliente la acepta (experto). El backend no modela provisiones |
 | 3 | ¿Qué **indicador** define que un cronograma es mejor? | **Respondida:** un punto intermedio entre la cuota del cliente y la recuperación de la Caja. Mostramos cuota y costo total (cliente), VP y tiempo de recuperación (Caja), P(atraso) y refinanciaciones evitadas |
 | 4 | ¿La Caja ofrece **período de gracia** en capital de trabajo o solo en crédito agrícola? | **Respondida:** el crédito agrícola se paga al vencimiento (cosecha) y el refinanciamiento admite gracia de hasta 3 meses. Mantenemos la gracia cuando el perfil tiene meses sin ingreso |
-| 5 | ¿Qué **roles** usan la herramienta? La autenticación tiene `analista` y `supervisor` | Se agregan los roles de gerente de negocios y regional (PR #2) |
+| 5 | ¿Qué **roles** usan la herramienta? La autenticación tiene `analista` y `supervisor` | **Respondida en el código:** `analista`, `supervisor`, `gerente_negocios` y `gerente_regional`; la API exige sesión y limita la planificación, la cartera y el cambio de estado ENFEN a supervisores y gerentes. El comité de créditos usa el sustento que le lleva el asesor |
 | 6 | ¿Con qué **tasa** se descuenta el VP y se incluye la **pérdida esperada**? | Sin respuesta: TEA del crédito, sin pérdida esperada |
 | 7 | ¿Cuánto **más** puede pagar el cliente en total frente a la cuota fija? | Sin respuesta: `TOTAL_COST_CAP=0.05` |
-| 8 | ¿Entra el **simulador de reprogramación y refinanciamiento** (6.9)? | Bloque 3, salvo que el equipo decida subirlo |
+| 8 | ¿Entra el **simulador de reprogramación y refinanciamiento** (6.9)? | **Hecho:** `POST /restructuring/simulation` |
+| 9 | ¿Cuál es el **factor de capacidad por producto** y sobre qué se aplica: el disponible o el saldo neto? ([entrevista](docs/entrevista-ciclo-negocio.md)) | `SURPLUS_ALPHA=0.60` sobre el excedente del hogar |
+| 10 | En los meses del **valle**, ¿se puede no cobrar nada o solo el interés aunque haya algo de ingreso? | Cuota mínima (`CAPACITY_BETA`) salvo en los meses sin ingreso |
+| 11 | ¿El sistema de la Caja admite **cuotas con períodos distintos** (20, 40, 60 días)? | Cuotas mensuales de monto variable |
+| 12 | ¿Qué espera ver el **comité** para aprobar un cronograma no uniforme? | Características → perfil y fuentes → fase del ciclo → cuota máxima por mes → comparación con la cuota fija |
 
 Otras dependencias:
 - Internet en el hub para ENFEN y LLM → hay **respaldo con datos guardados** (`OFFLINE_MODE`).
