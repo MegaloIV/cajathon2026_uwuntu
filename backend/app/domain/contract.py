@@ -5,7 +5,7 @@ Archivo compartido: cualquier cambio lo aprueban Jeffry y Matías por PR
 para que el motor se pruebe solo y se pueda usar desde un notebook.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
@@ -93,13 +93,14 @@ class GracePeriod:
 
 @dataclass(frozen=True)
 class PlanB:
-    """De reserva: no cambia el cronograma hasta que haya disparador."""
+    """De reserva: requiere disparador y aceptación del cliente para aplicarse."""
 
     trigger: str
     zone: str
     activatable_months: list[str]  # temporada de lluvias dentro del plazo
     minimum_installment: float
     recovery_months: list[str]  # "YYYY-MM"
+    installments_if_accepted: list[tuple[str, float]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,7 @@ class Schedule:
     p_late: dict[str, float]  # escenario -> probabilidad
     p_late_weighted: float
     plan_b: PlanB | None
+    recovery_time_months: int | None = None
 
 
 @dataclass(frozen=True)

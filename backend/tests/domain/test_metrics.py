@@ -64,3 +64,33 @@ def test_fixed_balances_end_at_zero():
 
 def test_monthly_interest():
     assert monthly_interest(AMOUNT, ANNUAL_RATE) == pytest.approx(AMOUNT * 0.0253241, abs=0.01)
+
+
+def test_recovery_month_fixed_hand_calculated():
+    from app.domain.metrics import recovery_month
+
+    # VP a 5 meses ≈ S/ 6 801; a 6 meses ≈ S/ 8 062: supera S/ 7 500 en el sexto.
+    fixed = [fixed_installment(AMOUNT, ANNUAL_RATE, TERM)] * TERM
+    assert lender_pv(fixed[:5], ANNUAL_RATE) < 7_500
+    assert lender_pv(fixed[:6], ANNUAL_RATE) >= 7_500
+    assert recovery_month(fixed, ANNUAL_RATE, AMOUNT) == 6
+    early = np.array(fixed)
+    early[0] += 3_000
+    early[-1] -= 3_000
+    recovered = recovery_month(early, ANNUAL_RATE, AMOUNT)
+    assert recovered is not None
+    assert recovered < 6
+
+
+@pytest.mark.parametrize("installments", [[], [0, 0], [100, 100]])
+def test_recovery_month_never_reached(installments):
+    from app.domain.metrics import recovery_month
+
+    assert recovery_month(installments, ANNUAL_RATE, AMOUNT) is None
+
+
+def test_recovery_month_exact_threshold_and_custom_share():
+    from app.domain.metrics import recovery_month
+
+    assert recovery_month([25, 25, 50], 0, 100) == 2
+    assert recovery_month([25, 25, 50], 0, 100, share=1) == 3

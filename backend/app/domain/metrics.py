@@ -79,3 +79,16 @@ def p_late(installments: Sequence[float] | np.ndarray, surplus: np.ndarray) -> n
     c = np.asarray(installments, dtype=float)
     late = (c > surplus) & (c > 0)
     return np.mean(np.any(late, axis=-1), axis=-1)
+
+
+def recovery_month(
+    installments: Sequence[float] | np.ndarray,
+    annual_rate: float,
+    amount: float,
+    share: float = 0.5,
+) -> int | None:
+    """Primer mes en que el VP acumulado recupera la fracción indicada del préstamo."""
+    c = np.asarray(installments, dtype=float)
+    cumulative = np.cumsum(c * discount_factors(annual_rate, c.size))
+    reached = np.flatnonzero(cumulative >= share * amount)
+    return int(reached[0]) + 1 if reached.size else None

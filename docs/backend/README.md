@@ -38,7 +38,7 @@ Vive en `backend/app/domain/contract.py` y se acuerda **en el bloque 0**, antes 
 
 ```python
 # backend/app/domain/contract.py  (borrador: ajustarlo juntos en el bloque 0)
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
@@ -108,6 +108,7 @@ class PlanB:                            # de reserva: no cambia el cronograma ha
     activatable_months: list[str]         # temporada de lluvias dentro del plazo
     minimum_installment: float
     recovery_months: list[str]       # "YYYY-MM"
+    installments_if_accepted: list[tuple[str, float]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,7 @@ class Schedule:
     p_late: dict[str, float]          # escenario -> probabilidad
     p_late_weighted: float
     plan_b: PlanB | None
+    recovery_time_months: int | None = None
 
 
 @dataclass(frozen=True)

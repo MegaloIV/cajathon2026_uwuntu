@@ -9,13 +9,22 @@ from app.domain.contract import (
     EnfenStatus,
     LoanRequest,
     Parameters,
+    PlanB,
     Schedule,
     ScheduleResult,
     ScheduleType,
 )
+from app.domain.early_warning import early_warning
 from app.domain.grace import GracePlan, grace_period, plan_grace
-from app.domain.metrics import client_total_cost, fixed_installment, lender_pv, p_late
+from app.domain.metrics import (
+    client_total_cost,
+    fixed_installment,
+    lender_pv,
+    p_late,
+    recovery_month,
+)
 from app.domain.optimizer import optimize_seasonal, round_installments
+from app.domain.plan_b import plan_b
 from app.domain.scenarios import scenario_probabilities
 from app.domain.season import months_in_term
 from app.domain.simulation import simulate_surplus
@@ -38,8 +47,15 @@ def _build(
     surplus: np.ndarray,
     probs: dict[str, float],
     grace: GracePlan | None = None,
+    reserve: PlanB | None = None,
 ) -> Schedule:
     p_sc = p_late(installments, surplus)
+    if reserve is not None:
+        accepted = np.array([value for _, value in reserve.installments_if_accepted])
+        stressed = p_late(accepted, surplus)
+        for i, scenario in enumerate(SCENARIOS):
+            if scenario != "normal":
+                p_sc[i] = stressed[i]
     p_late_by_scenario = {sc: float(p_sc[i]) for i, sc in enumerate(SCENARIOS)}
     interest_only = (
         grace.mask if grace is not None and grace.kind == "partial" else np.zeros(len(months), bool)
@@ -55,17 +71,15 @@ def _build(
         client_total_cost=client_total_cost(installments),
         p_late=p_late_by_scenario,
         p_late_weighted=min(1.0, sum(probs[sc] * p_late_by_scenario[sc] for sc in SCENARIOS)),
-        plan_b=None,
+        plan_b=reserve,
+        recovery_time_months=recovery_month(installments, req.annual_rate, req.amount),
     )
 
 
 def generate_schedules(
     req: LoanRequest, status: EnfenStatus, ctx: DataContext, p: Parameters
 ) -> ScheduleResult:
-    """Los 3 cronogramas (fijo, estacional, estacional + plan B) con su riesgo.
-
-    Bloque 1: el de plan B es igual al estacional y no hay alerta temprana.
-    """
+    """Los 3 cronogramas con su riesgo y una oferta de plan B sujeta a aceptación."""
     _validate(req, ctx)
     probs = scenario_probabilities(status, ctx)
     _, months = months_in_term(req.start_month, req.term_months)
@@ -85,14 +99,33 @@ def generate_schedules(
         grace,
     )
 
+    reserve = plan_b(
+        req,
+        ctx,
+        p,
+        seasonal.installments,
+        fixed_installments,
+        surplus,
+        grace,
+    )
+
     return ScheduleResult(
         scenarios=probs,
         enfen_status=status,
-        early_warning=None,
+        early_warning=early_warning(req, ctx, p),
         schedules=[
             _build("fixed", fixed_installments, months, req, surplus, probs),
             _build("seasonal", seasonal.installments, months, req, surplus, probs, grace),
-            _build("seasonal_plan_b", seasonal.installments, months, req, surplus, probs, grace),
+            _build(
+                "seasonal_plan_b",
+                seasonal.installments,
+                months,
+                req,
+                surplus,
+                probs,
+                grace,
+                reserve,
+            ),
         ],
         notices=seasonal.notices,
     )
