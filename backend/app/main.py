@@ -9,17 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.agent.llm import create_llm
 from app.api.router import api_router
 from app.config import Settings, get_settings
-from app.datasets.context import LoadedData, load_data
-from app.datasets.demo import (
-    INITIAL_ENFEN_STATUS,
-    INITIAL_STATUS_DATE,
-    INITIAL_STATUS_SOURCE,
-    demo_portfolio,
-)
+from app.datasets.context import load_data
+from app.datasets.demo import INITIAL_ENFEN_STATUS, INITIAL_STATUS_DATE, INITIAL_STATUS_SOURCE
 from app.datasets.enfen_status import load_enfen_store, read_fallback_status
+from app.datasets.portfolio import load_portfolio
 from app.db.enfen import CurrentEnfenStatus
 from app.db.pool import create_pool
-from app.domain.contract import LoanRequest
 
 # Si no hay comunicado guardado en data/fallback/ (p. ej. en los tests de la API).
 _DEMO_ENFEN = CurrentEnfenStatus(
@@ -30,16 +25,6 @@ _DEMO_ENFEN = CurrentEnfenStatus(
 )
 
 
-def _portfolio(data: LoadedData) -> list[LoanRequest]:
-    """Cartera sintética sobre el catálogo cargado, hasta tener los datos de la Caja."""
-    if data.is_demo:
-        return demo_portfolio()
-    return demo_portfolio(
-        seasonality=data.context.seasonality,
-        zone_weights={z.id: max(z.active_companies, 1) for z in data.zones},
-    )
-
-
 def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -48,7 +33,10 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         data = load_data(settings.data_dir)
         app.state.catalog = data
         app.state.context = data.context
-        app.state.portfolio = _portfolio(data)
+        # Cartera: Supabase, la copia local o la de demostración (datasets/portfolio.py).
+        app.state.portfolio, app.state.portfolio_notices = load_portfolio(
+            pool, settings.data_dir, data
+        )
         fallback_enfen = read_fallback_status(settings.data_dir) or _DEMO_ENFEN
         app.state.enfen, enfen_notices = load_enfen_store(pool, fallback_enfen)
         app.state.data_notices = [*data.notices, *enfen_notices]

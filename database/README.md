@@ -73,6 +73,7 @@ npx supabase migration list --remote="$DATABASE_URL"    # cuáles están aplicad
 | `20261203000002_rol_gerente_regional` | Roles de gerencia en `perfiles.rol` |
 | `20261203000003_create_base` | `zones`, `business_types`, `zone_business_types` (conteo SUNAT agregado), `enfen_status` (historial) con la vista `enfen_status_current`, y `evaluations`. RLS: con sesión se leen catálogos, ENFEN y las evaluaciones propias; solo la API escribe |
 | `20261203000004_plan_b_offer` | `evaluations.plan_b_status` (`not_offered` → `offered` → `accepted`/`rejected`; `accepted` → `confirmed`) y `plan_b_status_history` (quién, cuándo, de qué estado a cuál, nota), con check de transiciones válidas. RLS: cada asesor lee el historial de sus evaluaciones; solo la API escribe |
+| `20261203000005_portfolio` | `portfolio_loans`: cartera de créditos (hoy sintética, `is_synthetic`) con FK a `business_types` y `zones`, monto, plazo, TEA, mes de inicio, el perfil del cliente en columnas (`ClientProfile`) y `has_ruc`; sin nombres, DNI ni RUC. Checks: monto > 0, plazo > 0, TEA entre 0 y 1, meses 1..12, inicio el día 1. RLS: con sesión se lee; solo la API escribe. La carga `backend/scripts/load_portfolio.py` |
 
 ### Comprobar la conexión
 

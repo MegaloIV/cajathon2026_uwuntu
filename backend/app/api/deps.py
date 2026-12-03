@@ -26,6 +26,11 @@ def get_portfolio(request: Request) -> list[LoanRequest]:
     return request.app.state.portfolio
 
 
+def get_portfolio_notices(request: Request) -> list[str]:
+    """Avisos sobre el origen de la cartera (Supabase, copia local o demostración)."""
+    return list(request.app.state.portfolio_notices)
+
+
 def get_enfen(request: Request) -> EnfenStore:
     return request.app.state.enfen
 
@@ -56,6 +61,7 @@ ContextDep = Annotated[DataContext, Depends(get_context)]
 EnfenDep = Annotated[EnfenStore, Depends(get_enfen)]
 CatalogDep = Annotated[LoadedData, Depends(get_catalog)]
 PortfolioDep = Annotated[list[LoanRequest], Depends(get_portfolio)]
+PortfolioNoticesDep = Annotated[list[str], Depends(get_portfolio_notices)]
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]
 ParametersDep = Annotated[Parameters, Depends(get_parameters)]
 EvaluationStoreDep = Annotated[EvaluationStore | None, Depends(get_evaluation_store)]

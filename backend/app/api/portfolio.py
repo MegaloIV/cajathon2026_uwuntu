@@ -2,8 +2,14 @@
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.deps import ContextDep, DataNoticesDep, EnfenDep, ParametersDep, PortfolioDep
-from app.datasets.demo import PORTFOLIO_NOTICE
+from app.api.deps import (
+    ContextDep,
+    DataNoticesDep,
+    EnfenDep,
+    ParametersDep,
+    PortfolioDep,
+    PortfolioNoticesDep,
+)
 from app.domain.portfolio import simulate_portfolio as backtest
 from app.schemas.portfolio import (
     PortfolioResultByType,
@@ -22,6 +28,7 @@ def simulate_portfolio(
     enfen: EnfenDep,
     p: ParametersDep,
     data_notices: DataNoticesDep,
+    portfolio_notices: PortfolioNoticesDep,
 ) -> PortfolioSimulationResponse:
     """% en atraso, refinanciaciones evitadas y VP para la Caja de cada tipo de cronograma.
 
@@ -49,5 +56,5 @@ def simulate_portfolio(
             )
             for r in result.results
         ],
-        notices=[*result.notices, PORTFOLIO_NOTICE.format(n=len(portfolio)), *data_notices],
+        notices=[*result.notices, *portfolio_notices, *data_notices],
     )

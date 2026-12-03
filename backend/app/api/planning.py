@@ -6,8 +6,14 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.deps import ContextDep, DataNoticesDep, EnfenDep, ParametersDep, PortfolioDep
-from app.datasets.demo import PORTFOLIO_NOTICE
+from app.api.deps import (
+    ContextDep,
+    DataNoticesDep,
+    EnfenDep,
+    ParametersDep,
+    PortfolioDep,
+    PortfolioNoticesDep,
+)
 from app.domain.planning import plan_zones as plan
 from app.schemas.common import Month
 from app.schemas.planning import PlanningResponse, PlanningRow
@@ -24,6 +30,7 @@ def plan_zones(
     enfen: EnfenDep,
     p: ParametersDep,
     data_notices: DataNoticesDep,
+    portfolio_notices: PortfolioNoticesDep,
     start: Annotated[Month | None, Query(description="Primer mes; por defecto, el actual")] = None,
     months: Annotated[int, Query(ge=1, le=24)] = 12,
     zone: Annotated[str | None, Query(description="Filtrar una zona")] = None,
@@ -60,7 +67,7 @@ def plan_zones(
         ],
         notices=[
             "Metas y cobranza: fórmulas propuestas, a calibrar con la Caja.",
-            PORTFOLIO_NOTICE.format(n=len(portfolio)),
+            *portfolio_notices,
             *data_notices,
         ],
     )
