@@ -21,8 +21,11 @@ Reglas para escribir código en `frontend/`, para personas y agentes de IA. El f
 cd frontend
 pnpm create vite@latest . --template react-ts   # en "directorio no vacío" elegir: ignorar archivos y continuar
 pnpm install
+pnpm add -D prettier eslint-config-prettier     # formato (la configuración ya está en .prettierrc.json)
 pnpm dev                                        # http://localhost:5173
 ```
+
+Después, en `package.json` agregar los scripts `"format": "prettier --write ."` y `"format:check": "prettier --check ."`, y en `eslint.config.js` agregar `eslint-config-prettier` al final para que ESLint no choque con Prettier. Con eso, el hook de pre-commit y CI revisan el frontend solos.
 
 El backend acepta peticiones (CORS) solo desde `FRONTEND_ORIGIN`, que por defecto es `http://localhost:5173`.
 
@@ -73,14 +76,24 @@ Según la entrevista con el mentor ([docs/entrevista-mentor.md](../docs/entrevis
 - Textos de la interfaz en español claro, sin jerga técnica (decir "probabilidad de atraso", no "P(atraso)").
 - Accesibilidad básica: etiquetas en los formularios, contraste suficiente y no depender solo del color en los semáforos.
 
-## Antes de cada commit
+## Formato y lint
 
+| Herramienta | Configuración | Qué hace |
+| --- | --- | --- |
+| Prettier | `.prettierrc.json` | Formato: 100 columnas, comillas dobles, punto y coma, comas finales |
+| ESLint | `eslint.config.js` (de la plantilla) + `eslint-config-prettier` | Errores de React y TypeScript |
+| TypeScript | `tsconfig*.json` con `strict` | Tipos (lo revisa `pnpm build`) |
+| EditorConfig | `../.editorconfig` | Sangría de 2 espacios, LF, UTF-8 |
+
+El hook de pre-commit corre Prettier y ESLint sobre lo que se va a subir; CI corre además `pnpm build`.
+
+**Antes de cada commit:**
 ```bash
-pnpm lint && pnpm build
+pnpm format && pnpm lint && pnpm build
 ```
 
 ## Git (se trabaja en `main`)
 
-- Commits pequeños, en español y en imperativo: `agrega tabla de cuotas del cronograma estacional`.
+- Commits con el formato de [AGENTS.md](../AGENTS.md#commits): `feat(frontend): agrega tabla de cuotas del cronograma estacional`.
 - `git pull --rebase` antes de hacer push.
-- No se suben `.env`, `node_modules/`, `dist/` ni configuración de herramientas de IA (`.claude/`, `CLAUDE.md`, `.cursor/`…).
+- No se suben `.env`, `node_modules/`, `dist/` ni configuración de herramientas de IA (`.claude/`, `CLAUDE.md`, `.cursor/`…): el hook lo bloquea.

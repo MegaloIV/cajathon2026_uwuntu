@@ -337,7 +337,7 @@ TOPE_COSTO_TOTAL=0.05     # costo extra máximo para el cliente vs cuota fija
 ## 9. Convenciones del equipo
 
 - **Se trabaja en `main`**, que debe funcionar siempre para la demo: commits pequeños y `git pull --rebase` antes de cada push.
-- **Commits:** en español, imperativo: `agrega restricción de VP al optimizador`.
+- **Commits:** `<tipo>(<ámbito>): <descripción>` en español, por ejemplo `feat(motor): agrega restricción de VP`. Detalle en [`AGENTS.md`](AGENTS.md#commits); el hook `commit-msg` lo revisa.
 - **Contrato primero:** cualquier cambio en `schemas/` se avisa al frontend antes de hacer merge.
 - **Tests mínimos obligatorios** en `domain/`: el optimizador siempre cumple `VP ≥ VP fijo` y `c_t ≥ c_min`; el plan B solo se activa con disparador.
 - **Tiempos:** `POST /cronogramas` < 60 s (objetivo < 5 s). Medir y devolver `tiempo_calculo_ms`.
