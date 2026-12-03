@@ -200,6 +200,8 @@ Los valores reales están en [`.env.equipo`](.env.equipo), **cifrados con dotenv
 DATABASE_URL=            # Connect → Session pooler, con ?sslmode=require (ver database/.env.example)
 DB_POOL_MIN=1
 DB_POOL_MAX=5
+SUPABASE_URL=            # https://<ref>.supabase.co (solo si se usa la API REST/Storage de Supabase)
+SUPABASE_SECRET_KEY=     # sb_secret_... cifrada; nunca en el frontend
 HOST_DATA_DIR=../backend/data   # datos para Docker Compose, relativo a database/
 
 # LLM
