@@ -20,6 +20,7 @@ from psycopg.errors import ForeignKeyViolation
 
 from app.api.auth import CurrentUser, CurrentUserDep
 from app.api.deps import EvaluationStoreDep
+from app.api.responses import Responses, error
 from app.datasets.demo import DEMO_NOTICE
 from app.db.evaluations import (
     EvaluationNotFoundError,
@@ -36,7 +37,17 @@ from app.schemas.schedules import ScheduleRequest, SchedulesResponse
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/evaluations", tags=["evaluations"])
+# 503 ya viene de api/router.py (sin Supabase u OFFLINE_MODE: NO_DATABASE).
+_PLAN_B_RESPONSES: Responses = {
+    **error(status.HTTP_404_NOT_FOUND, "No existe la evaluación o es de otro asesor"),
+    **error(status.HTTP_409_CONFLICT, "La acción no es válida desde el estado actual"),
+}
+
+router = APIRouter(
+    prefix="/evaluations",
+    tags=["evaluations"],
+    responses=_PLAN_B_RESPONSES,
+)
 
 NO_DATABASE = (
     "El flujo del plan B necesita la base de datos y la API está trabajando sin Supabase "

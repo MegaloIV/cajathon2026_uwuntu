@@ -19,19 +19,31 @@ from app.domain.contract import (
     ScheduleResult,
     ScheduleType,
 )
-from app.schemas.common import InputModel, Month, OutputModel, Probability, Soles, round_amount
+from app.schemas.common import (
+    MAX_TERM_MONTHS,
+    CatalogId,
+    EchoedOutputModel,
+    InputModel,
+    Integer,
+    Month,
+    OutputModel,
+    Probability,
+    RequestMonth,
+    Soles,
+    round_amount,
+)
 from app.schemas.profile import ClientProfileModel
 
 
 class ScheduleRequest(InputModel):
-    business_type: str = Field(min_length=1, examples=["footwear"])
-    zone: str = Field(min_length=1, examples=["el_porvenir"])
+    business_type: CatalogId = Field(examples=["footwear"])
+    zone: CatalogId = Field(examples=["el_porvenir"])
     amount: float = Field(gt=0, le=1_000_000, description="Monto del préstamo en soles")
-    term_months: int = Field(ge=1, le=60)
+    term_months: Integer = Field(ge=1, le=MAX_TERM_MONTHS)
     annual_rate: float = Field(
         gt=0, lt=3, description="Tasa efectiva anual en decimales (0.35 = 35 %)"
     )
-    start_month: Month
+    start_month: RequestMonth
     profile: ClientProfileModel
 
     def to_domain(self) -> LoanRequest:
@@ -47,37 +59,39 @@ class ScheduleRequest(InputModel):
         )
 
 
-class InstallmentModel(OutputModel):
+class InstallmentModel(EchoedOutputModel):
     month: Month
     amount: Soles
     interest_only: bool
 
 
-class GracePeriodModel(OutputModel):
+class GracePeriodModel(EchoedOutputModel):
     kind: GraceType = Field(description="full: no paga; partial: paga solo intereses")
-    months: list[Month]
+    months: list[Month] = Field(max_length=MAX_TERM_MONTHS)
 
     @classmethod
     def from_domain(cls, g: GracePeriod) -> "GracePeriodModel":
         return cls(kind=g.kind, months=g.months)
 
 
-class PlannedInstallmentModel(OutputModel):
+class PlannedInstallmentModel(EchoedOutputModel):
     month: Month
     amount: Soles
 
 
-class PlanBModel(OutputModel):
+class PlanBModel(EchoedOutputModel):
     """Plan de reserva: con el disparador se ofrece al cliente; se aplica solo si lo acepta."""
 
-    trigger: str
-    zone: str
-    activatable_months: list[Month]
+    # Topes también para cuando vuelve en `POST /schedules/explanation`: el texto llega al LLM.
+    trigger: str = Field(max_length=300)
+    zone: str = Field(max_length=64)
+    activatable_months: list[Month] = Field(max_length=MAX_TERM_MONTHS)
     minimum_installment: Soles
-    recovery_months: list[Month]
+    recovery_months: list[Month] = Field(max_length=MAX_TERM_MONTHS)
     installments_if_accepted: list[PlannedInstallmentModel] = Field(
+        max_length=MAX_TERM_MONTHS,
         description="Cuotas si el cliente acepta el plan B; mientras no acepte, rigen las del "
-        "cronograma"
+        "cronograma",
     )
 
     @classmethod
@@ -113,9 +127,9 @@ class EarlyWarningModel(OutputModel):
         )
 
 
-class ScheduleModel(OutputModel):
+class ScheduleModel(EchoedOutputModel):
     kind: ScheduleType
-    installments: list[InstallmentModel]
+    installments: list[InstallmentModel] = Field(min_length=1, max_length=MAX_TERM_MONTHS)
     grace_period: GracePeriodModel | None
     lender_pv: Soles = Field(description="Valor presente para la Caja")
     client_total_cost: Soles
@@ -125,7 +139,7 @@ class ScheduleModel(OutputModel):
         description="Oferta de plan B; null si la zona no tiene riesgo o el plan B no reduce el "
         "atraso"
     )
-    recovery_time_months: int | None = Field(
+    recovery_time_months: Integer | None = Field(
         description="Mes en que la Caja recupera la mitad de lo prestado en valor presente "
         "(indicador del punto medio del experto); null si no lo alcanza en el plazo"
     )
@@ -222,8 +236,10 @@ class SchedulesResponse(OutputModel):
 
 
 class ExplanationRequest(InputModel):
-    business_type: str
-    zone: str
+    """El cronograma elegido, tal como lo devolvió `POST /schedules` (hasta 60 cuotas)."""
+
+    business_type: CatalogId
+    zone: CatalogId
     schedule: ScheduleModel
 
 

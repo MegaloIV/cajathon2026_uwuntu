@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 03/12/2026 | [Validaciones más estrictas en las entradas](#2026-12-03-validaciones-más-estrictas-en-las-entradas) | **Acción requerida** |
 | 03/12/2026 | [P(atraso) con ahorro acumulado](#2026-12-03-patraso-con-ahorro-acumulado) | Informativo |
 | 03/12/2026 | [Sustento para el comité de créditos](#2026-12-03-sustento-para-el-comité-de-créditos) | Nuevo |
 | 03/12/2026 | [Fase del ciclo en `POST /schedules`](#2026-12-03-fase-del-ciclo-en-post-schedules) | Nuevo |
@@ -33,6 +34,24 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | — | [Cambios propuestos tras la entrevista del ciclo del negocio](#propuestos-no-implementar-todavía) | Propuesto |
 
 ---
+
+## 2026-12-03: Validaciones más estrictas en las entradas
+
+**Acción requerida.** La API ahora rechaza con **422** entradas que antes dejaba pasar (o que terminaban en un 500). Las reglas están en el OpenAPI (`/docs`); si el formulario las valida antes de enviar, el asesor ve el error en el campo y no un 422.
+
+- **Tipos estrictos, sin conversiones:** los números van como números y los textos como textos. `"15000"` (texto) ya no vale como monto, ni `true` como 1, ni `12.5` como plazo (`12.0` sí). **Revisar los formularios que mandan el valor del `<input>` sin convertirlo con `Number(...)`.**
+- **Montos mensuales del perfil** (`typical_monthly_income`, `fixed_expenses`, `other_household_income`, `other_debt_payments`) y `affordable_installment` de `/restructuring/simulation`: de 0 a **10 000 000**. `typical_monthly_income` sigue debiendo ser mayor que 0. Ningún número puede ser `NaN` ni infinito.
+- **Meses del perfil** (`strong_months`, `weak_months`, `no_income_months`): enteros de 1 a 12, **sin repetir** en cada lista.
+  - Un mes **fuerte no puede estar también en `weak_months` ni en `no_income_months`** (antes solo se revisaba fuerte y flojo).
+  - Un mes flojo y sin ingreso a la vez sí se acepta: cuenta como sin ingreso.
+  - `no_income_months` tiene como máximo **11 meses**: al menos un mes del año debe tener ingreso.
+- **`start_month`** (`/schedules`, `/schedules/committee-report`, `/restructuring/simulation`) y el parámetro **`start`** de `GET /planning/zones`: de **`2000-01` a `2099-12`**. Antes, `0000-01` o `9999-12` daban 500.
+- **Ids de giro y zona** (`business_type`, `zone`, `zones` de la cartera, `zone` de `/planning/zones`): solo minúsculas, dígitos y `_`, hasta 64 caracteres (como los de `/catalogs`). Los ids del catálogo ya cumplen; esto solo afecta a valores escritos a mano.
+- **`POST /profile`:** `conversation` de **20 a 20 000 caracteres** (igual que antes), y ahora con al menos 20 que no sean espacios ni saltos de línea.
+- **`POST /schedules/explanation`:** el cronograma que se devuelve debe tener **de 1 a 60 cuotas**; en el plan B, `trigger` hasta 300 caracteres y cada lista de meses hasta 60. Mandar el cronograma tal como llegó de `POST /schedules` sigue funcionando.
+- **`POST /portfolio/simulation`:** `zones` sin repetir y como máximo **200**.
+- **Cuerpo de cualquier petición:** hasta **256 KiB**; más que eso responde **413**.
+- **Errores documentados:** cada endpoint lista en el OpenAPI sus respuestas de error con la forma `{"detail": "mensaje en español"}` (`ErrorResponse`): 400 (cuerpo ilegible), 401, 403 (vistas de gerencia), 404, 409 (plan B), 413 y 503. En los endpoints que llaman al motor, el **422** (`UnprocessableResponse`) trae en `detail` **o una lista** (errores de validación de FastAPI, como siempre) **o un texto** (el motor rechaza la entrada, p. ej. giro fuera del catálogo): mostrar el texto tal cual si `detail` es un string.
 
 ## 2026-12-03: P(atraso) con ahorro acumulado
 

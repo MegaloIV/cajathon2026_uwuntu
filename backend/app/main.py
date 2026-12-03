@@ -4,10 +4,12 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agent.llm import create_llm
 from app.api.auth import create_authenticator
+from app.api.errors import handle_validation_error
 from app.api.router import api_router
 from app.config import Settings, get_settings
 from app.datasets.context import load_data
@@ -76,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT"],
         allow_headers=["Authorization", "Content-Type"],
     )
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.include_router(api_router)
     # Los endpoints usan los mismos Settings con los que se creó la app (los tests los cambian).
     app.dependency_overrides[get_settings] = lambda: settings

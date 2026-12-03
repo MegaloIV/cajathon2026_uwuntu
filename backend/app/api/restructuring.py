@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.api.responses import UNPROCESSABLE
 from app.domain.restructuring import simulate_restructuring
 from app.schemas.restructuring import (
     RestructuringOptionModel,
@@ -12,7 +13,7 @@ from app.schemas.restructuring import (
 router = APIRouter(prefix="/restructuring", tags=["restructuring"])
 
 
-@router.post("/simulation")
+@router.post("/simulation", responses=UNPROCESSABLE)
 def simulate(payload: RestructuringRequest) -> RestructuringResponse:
     """Compara reprogramar y refinanciar, para el cliente y para la Caja.
 

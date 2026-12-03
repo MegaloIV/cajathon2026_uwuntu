@@ -22,6 +22,7 @@ from app.api.deps import (
     ZoneActivityDep,
 )
 from app.api.evaluations import record_evaluation
+from app.api.responses import UNPROCESSABLE
 from app.datasets.context import LoadedData
 from app.datasets.zone_activity import ZoneActivity
 from app.domain.cash_flow import expected_surplus
@@ -41,7 +42,11 @@ from app.schemas.schedules import (
 
 _LIMA = ZoneInfo("America/Lima")
 
-router = APIRouter(prefix="/schedules", tags=["schedules"])
+router = APIRouter(
+    prefix="/schedules",
+    tags=["schedules"],
+    responses=UNPROCESSABLE,
+)
 
 
 def _business_cycle(request: LoanRequest, ctx: DataContext) -> BusinessCycle:
@@ -74,16 +79,15 @@ def calculate_schedules(
     """
     started = perf_counter()
     enfen_status = enfen.current().status
-    request = payload.to_domain()
     try:
+        request = payload.to_domain()
         result = generate_schedules(request, enfen_status, ctx, p)
+        cycle = _cycle(request, ctx)
     except ValueError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
     elapsed_ms = round((perf_counter() - started) * 1000)
     evaluation_id = uuid4() if evaluations is not None else None
-    response = SchedulesResponse.from_domain(
-        result, elapsed_ms, data_notices, evaluation_id, _cycle(request, ctx)
-    )
+    response = SchedulesResponse.from_domain(result, elapsed_ms, data_notices, evaluation_id, cycle)
     record_evaluation(
         background, evaluations, payload, response, enfen_status, data_notices, user.id
     )

@@ -5,42 +5,70 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from app.domain.contract import ClientProfile
-from app.schemas.common import InputModel, MonthOfYear, OutputModel, Soles
+from app.schemas.common import (
+    UNIQUE_ITEMS,
+    CatalogId,
+    InputModel,
+    MonthlySoles,
+    MonthOfYear,
+    OutputModel,
+)
+
+MIN_CONVERSATION_CHARS = 20
+MAX_CONVERSATION_CHARS = 20_000  # tope de costo del LLM: unas 5 000 palabras
+_MONTH_LISTS = ("strong_months", "weak_months", "no_income_months")
+_STRONG_ONLY = "Un mes fuerte no puede ser flojo ni sin ingreso."
+# Pares que se contradicen. Flojo y sin ingreso a la vez no: el motor lo toma como sin
+# ingreso, y así viene en casos reales (p. ej. el de la demo agricultor_chocope).
+_CONTRADICTORY = (("strong_months", "weak_months"), ("strong_months", "no_income_months"))
 
 
 class ClientProfileModel(InputModel):
     strong_months: list[MonthOfYear] = Field(
-        default_factory=list, description="Meses en que el negocio vende más que en un mes típico"
+        default_factory=list,
+        max_length=12,
+        json_schema_extra=UNIQUE_ITEMS,
+        description="Meses en que el negocio vende más que en un mes típico. " + _STRONG_ONLY,
     )
     weak_months: list[MonthOfYear] = Field(
-        default_factory=list, description="Meses en que el negocio vende menos que en un mes típico"
+        default_factory=list,
+        max_length=12,
+        json_schema_extra=UNIQUE_ITEMS,
+        description="Meses en que el negocio vende menos que en un mes típico. No pueden "
+        "ser fuertes",
     )
     no_income_months: list[MonthOfYear] = Field(
         default_factory=list,
-        description="Ciclo productivo sin ingreso del negocio (p. ej. de la siembra a la cosecha)",
+        max_length=11,
+        json_schema_extra=UNIQUE_ITEMS,
+        description="Ciclo productivo sin ingreso del negocio (p. ej. de la siembra a la "
+        "cosecha); al menos un mes del año debe tener ingreso. No pueden ser fuertes; si "
+        "también están en weak_months, cuentan como sin ingreso",
     )
-    typical_monthly_income: Soles = Field(
+    typical_monthly_income: MonthlySoles = Field(
         gt=0, description="Ventas o ingresos del negocio en un mes típico"
     )
-    fixed_expenses: Soles = Field(
+    fixed_expenses: MonthlySoles = Field(
         description="Gastos mensuales del negocio y del hogar, sin las cuotas de créditos"
     )
-    other_household_income: Soles = Field(
+    other_household_income: MonthlySoles = Field(
         default=0.0, description="Ingresos del hogar fuera del negocio (p. ej. del cónyuge)"
     )
-    other_debt_payments: Soles = Field(
+    other_debt_payments: MonthlySoles = Field(
         default=0.0,
         description="Cuotas mensuales de créditos en otras entidades: se restan del saldo neto",
     )
 
     @model_validator(mode="after")
     def _consistent_months(self) -> Self:
-        for name in ("strong_months", "weak_months", "no_income_months"):
-            months: list[int] = getattr(self, name)
+        lists: dict[str, list[int]] = {name: getattr(self, name) for name in _MONTH_LISTS}
+        for name, months in lists.items():
             if len(set(months)) != len(months):
                 raise ValueError(f"{name} tiene meses repetidos")
-        if set(self.strong_months) & set(self.weak_months):
-            raise ValueError("Un mes no puede ser fuerte y flojo a la vez")
+        for a, b in _CONTRADICTORY:
+            both = sorted(set(lists[a]) & set(lists[b]))
+            if both:
+                raise ValueError(f"{_STRONG_ONLY} Meses en {a} y en {b}: {both}")
         return self
 
     def to_domain(self) -> ClientProfile:
@@ -57,11 +85,19 @@ class ClientProfileModel(InputModel):
 
 class ProfileRequest(InputModel):
     conversation: str = Field(
-        min_length=20,
-        max_length=20_000,
-        description="Conversación del asesor con el cliente, sin nombres ni documentos",
+        min_length=MIN_CONVERSATION_CHARS,
+        max_length=MAX_CONVERSATION_CHARS,
+        # Al menos 20 caracteres que no sean espacios: solo espacios o saltos de línea no le
+        # dan nada que leer al LLM y la llamada se pierde. Clases explícitas y no `\s`: cada
+        # dialecto de regex (Rust en Pydantic, ECMA en el frontend) entiende `\s` distinto.
+        pattern=rf"(?:[ \t\n\r]*[^ \t\n\r]){{{MIN_CONVERSATION_CHARS}}}",
+        description="Conversación del asesor con el cliente, sin nombres ni documentos "
+        f"(de {MIN_CONVERSATION_CHARS} a {MAX_CONVERSATION_CHARS:,} caracteres, al menos "
+        f"{MIN_CONVERSATION_CHARS} que no sean espacios)",
     )
-    business_type: str | None = Field(default=None, description="Ayuda al agente si ya se conoce")
+    business_type: CatalogId | None = Field(
+        default=None, description="Ayuda al agente si ya se conoce"
+    )
 
 
 class ProfileResponse(OutputModel):

@@ -6,7 +6,16 @@ from typing import Self
 from pydantic import Field, model_validator
 
 from app.domain.contract import GraceType, RestructuringKind, RestructuringOption
-from app.schemas.common import InputModel, Month, OutputModel, Soles, round_amount
+from app.schemas.common import (
+    MAX_TERM_MONTHS,
+    InputModel,
+    Integer,
+    MonthlySoles,
+    OutputModel,
+    RequestMonth,
+    Soles,
+    round_amount,
+)
 from app.schemas.schedules import GracePeriodModel, InstallmentModel
 
 
@@ -23,12 +32,14 @@ class RestructuringRequest(InputModel):
     annual_rate: float = Field(
         gt=0, lt=3, description="Tasa efectiva anual en decimales (0.35 = 35 %)"
     )
-    affordable_installment: Soles = Field(
+    affordable_installment: MonthlySoles = Field(
         description="Cuota que el cliente puede pagar según la nueva evaluación (0 si no puede)"
     )
-    refinance_term_months: int = Field(ge=1, le=60, description="Plazo del refinanciamiento")
-    start_month: Month
-    grace_months: int = Field(default=0, ge=0, le=3, description="Gracia del refinanciamiento")
+    refinance_term_months: Integer = Field(
+        ge=1, le=MAX_TERM_MONTHS, description="Plazo del refinanciamiento"
+    )
+    start_month: RequestMonth
+    grace_months: Integer = Field(default=0, ge=0, le=3, description="Gracia del refinanciamiento")
     grace_kind: GraceType = Field(
         default="full", description="full: no paga; partial: paga solo intereses"
     )

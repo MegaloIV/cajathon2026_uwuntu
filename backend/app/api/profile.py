@@ -8,6 +8,7 @@ from app.agent.llm import LLMError
 from app.agent.profile import extract_profile as extract_profile_with_llm
 from app.api.deps import CatalogDep, ContextDep
 from app.domain.contract import DataContext
+from app.schemas.common import ErrorResponse
 from app.schemas.profile import ClientProfileModel, ProfileRequest, ProfileResponse
 
 router = APIRouter(tags=["profile"])
@@ -25,7 +26,8 @@ DEMO_NOTICE = (
     "/profile",
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
-            "description": "El asistente falló o se pasó del tiempo: usar el formulario manual"
+            "model": ErrorResponse,
+            "description": "El asistente falló o se pasó del tiempo: usar el formulario manual",
         }
     },
 )

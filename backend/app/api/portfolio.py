@@ -11,6 +11,7 @@ from app.api.deps import (
     PortfolioDep,
     PortfolioNoticesDep,
 )
+from app.api.responses import FORBIDDEN, UNPROCESSABLE
 from app.domain.portfolio import simulate_portfolio as backtest
 from app.schemas.portfolio import (
     PortfolioResultByType,
@@ -19,10 +20,15 @@ from app.schemas.portfolio import (
 )
 
 # Vista de gerencia: supervisores y gerentes (api/auth.py).
-router = APIRouter(prefix="/portfolio", tags=["portfolio"], dependencies=[Depends(require_manager)])
+router = APIRouter(
+    prefix="/portfolio",
+    tags=["portfolio"],
+    dependencies=[Depends(require_manager)],
+    responses=FORBIDDEN,
+)
 
 
-@router.post("/simulation")
+@router.post("/simulation", responses=UNPROCESSABLE)
 def simulate_portfolio(
     payload: PortfolioSimulationRequest,
     portfolio: PortfolioDep,

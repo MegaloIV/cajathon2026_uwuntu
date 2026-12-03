@@ -8,6 +8,7 @@ from fastapi import APIRouter
 
 from app.api.auth import ManagerDep
 from app.api.deps import ContextDep, EnfenDep
+from app.api.responses import FORBIDDEN
 from app.db.enfen import CurrentEnfenStatus
 from app.domain.scenarios import scenario_probabilities
 from app.schemas.enfen import EnfenStatusResponse, EnfenStatusUpdate, ScenariosResponse
@@ -34,7 +35,7 @@ def get_status(enfen: EnfenDep) -> EnfenStatusResponse:
     return _response(enfen.current())
 
 
-@router.put("/enfen/status")
+@router.put("/enfen/status", responses=FORBIDDEN)
 def update_status(
     change: EnfenStatusUpdate, enfen: EnfenDep, user: ManagerDep
 ) -> EnfenStatusResponse:
