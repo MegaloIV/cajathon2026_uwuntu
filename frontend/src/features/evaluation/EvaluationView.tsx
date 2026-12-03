@@ -1,0 +1,374 @@
+import { Calculator } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { api } from "@/api/endpoints";
+import type { ProfileResponse, Schedule, ScheduleRequest, SchedulesResponse } from "@/api/types";
+import { useToast } from "@/components/toast/useToast";
+import { MoneyField } from "@/components/ui/MoneyField";
+import { Notice } from "@/components/ui/Notice";
+import { NumberField } from "@/components/ui/NumberField";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { Reveal } from "@/components/ui/Reveal";
+import { SelectField } from "@/components/ui/SelectField";
+import { Step } from "@/components/ui/Step";
+import { errorMessage } from "@/lib/errorMessage";
+import { addMonths, formatDateLong, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
+import { CommitteeNote } from "./CommitteeNote";
+import { ConversationImport } from "./ConversationImport";
+import { CycleSection } from "./CycleSection";
+import { EarlyWarningCard } from "./EarlyWarningCard";
+import { SECTOR_LABEL } from "./labels";
+import { PlanBSection } from "./PlanBSection";
+import { RiskCard } from "./RiskCard";
+import { SchedulesSection } from "./SchedulesSection";
+import { SeasonPicker } from "./SeasonPicker";
+import {
+  cycleMonth,
+  EMPTY_SEASON,
+  profileToSeason,
+  seasonToProfile,
+  type SeasonMonths,
+} from "./seasonMonths";
+import { useCatalogs } from "./useCatalogs";
+
+const DEFAULT_ZONE = "el_porvenir";
+
+type CashFlow = { income: number; expenses: number; householdIncome: number; debtPayments: number };
+type Loan = { amount: number; termMonths: number; ratePercent: number; startMonth: string };
+
+export function EvaluationView() {
+  const { notify } = useToast();
+  const catalogs = useCatalogs();
+  const [today] = useState(() => new Date());
+  const startOptions = useMemo(
+    () => Array.from({ length: 12 }, (_, i) => addMonths(toMonth(today), i + 1)),
+    [today],
+  );
+
+  const [businessType, setBusinessType] = useState("");
+  const [zone, setZone] = useState("");
+  const [cashFlow, setCashFlow] = useState<CashFlow>({
+    income: 9000,
+    expenses: 6500,
+    householdIncome: 0,
+    debtPayments: 300,
+  });
+  const [season, setSeason] = useState<SeasonMonths>(EMPTY_SEASON);
+  const [loan, setLoan] = useState<Loan>({
+    amount: 6000,
+    termMonths: 12,
+    ratePercent: 35,
+    startMonth: startOptions[0],
+  });
+  const [result, setResult] = useState<SchedulesResponse | null>(null);
+  const [sentRequest, setSentRequest] = useState<ScheduleRequest | null>(null);
+  const [chosenKind, setChosenKind] = useState<Schedule["kind"]>("seasonal");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  const selectedBusiness = businessType || catalogs.businessTypes[0]?.id || "";
+  const selectedZone =
+    zone || catalogs.zones.find((z) => z.id === DEFAULT_ZONE)?.id || catalogs.zones[0]?.id || "";
+  const zoneInfo = catalogs.zones.find((z) => z.id === selectedZone);
+  const sectors = useMemo(
+    () => [...new Set(catalogs.businessTypes.map((b) => b.sector))],
+    [catalogs.businessTypes],
+  );
+  const netBalance =
+    cashFlow.income + cashFlow.householdIncome - cashFlow.expenses - cashFlow.debtPayments;
+  const canSubmit =
+    Boolean(selectedBusiness && selectedZone) &&
+    cashFlow.income > 0 &&
+    loan.amount > 0 &&
+    loan.termMonths >= 1 &&
+    loan.ratePercent > 0;
+
+  const setFlow = (key: keyof CashFlow) => (value: number) =>
+    setCashFlow((current) => ({ ...current, [key]: value }));
+  const setLoanField = (key: "amount" | "termMonths" | "ratePercent") => (value: number) =>
+    setLoan((current) => ({ ...current, [key]: value }));
+
+  const applyProfile = ({ profile, origin, notices }: ProfileResponse) => {
+    setCashFlow({
+      income: profile.typical_monthly_income,
+      expenses: profile.fixed_expenses,
+      householdIncome: profile.other_household_income ?? 0,
+      debtPayments: profile.other_debt_payments ?? 0,
+    });
+    setSeason(profileToSeason(profile));
+    notify({
+      title: origin === "llm" ? "Perfil propuesto por el asistente" : "Perfil de ejemplo",
+      detail: notices[0] ?? "Revísalo con el cliente antes de calcular.",
+      tone: "info",
+    });
+  };
+
+  const calculate = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const body: ScheduleRequest = {
+        business_type: selectedBusiness,
+        zone: selectedZone,
+        amount: loan.amount,
+        term_months: loan.termMonths,
+        annual_rate: loan.ratePercent / 100,
+        start_month: loan.startMonth,
+        profile: {
+          ...seasonToProfile(season),
+          typical_monthly_income: cashFlow.income,
+          fixed_expenses: cashFlow.expenses,
+          other_household_income: cashFlow.householdIncome,
+          other_debt_payments: cashFlow.debtPayments,
+        },
+      };
+      const response = await api.schedules(body);
+      setResult(response);
+      setSentRequest(body);
+      setChosenKind(
+        response.schedules.some((s) => s.kind === "seasonal_plan_b" && s.plan_b)
+          ? "seasonal_plan_b"
+          : "seasonal",
+      );
+      requestAnimationFrame(() =>
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const planB = result?.schedules.find((s) => s.kind === "seasonal_plan_b");
+
+  return (
+    <div className="space-y-5">
+      {catalogs.error && (
+        <Notice
+          tone="error"
+          action={
+            <button type="button" onClick={catalogs.reload} className="font-semibold underline">
+              Reintentar
+            </button>
+          }
+        >
+          {catalogs.error}
+        </Notice>
+      )}
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
+        <div className="space-y-5">
+          <Reveal index={0}>
+            <Step
+              number={1}
+              title="Negocio y zona"
+              detail="Cualquier actividad del cliente, del catálogo de giros, y la zona donde trabaja."
+            >
+              <div className="grid gap-4 md:grid-cols-3">
+                <SelectField
+                  label="Actividad del cliente"
+                  value={selectedBusiness}
+                  onChange={setBusinessType}
+                  disabled={catalogs.loading}
+                >
+                  {catalogs.loading && <option>Cargando…</option>}
+                  {sectors.map((sector) => (
+                    <optgroup key={sector} label={SECTOR_LABEL[sector] ?? sector}>
+                      {catalogs.businessTypes
+                        .filter((b) => b.sector === sector)
+                        .map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </SelectField>
+                <SelectField
+                  label="Zona del negocio"
+                  value={selectedZone}
+                  onChange={setZone}
+                  disabled={catalogs.loading}
+                  hint={zoneInfo && `${zoneInfo.province}, ${zoneInfo.region}`}
+                >
+                  {catalogs.loading && <option>Cargando…</option>}
+                  {catalogs.zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name}
+                    </option>
+                  ))}
+                </SelectField>
+                <div>
+                  <span className="mb-1.5 block text-[13px] font-semibold">
+                    Fecha de evaluación
+                  </span>
+                  <span className="tnum flex h-12 items-center rounded-full bg-sunken px-5 text-[15px] font-semibold">
+                    {formatDateLong(today)}
+                  </span>
+                </div>
+              </div>
+            </Step>
+          </Reveal>
+
+          <Reveal index={1}>
+            <Step
+              number={2}
+              title="Flujo de caja de un mes típico"
+              detail="Ingresos menos todo lo que sale: negocio, hogar y cuotas en otras entidades."
+            >
+              <ConversationImport businessType={selectedBusiness} onProfile={applyProfile} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <MoneyField
+                  label="Ventas o ingresos del negocio"
+                  value={cashFlow.income}
+                  onChange={setFlow("income")}
+                  hint="En un mes típico, ni el mejor ni el peor"
+                />
+                <MoneyField
+                  label="Gastos del negocio y del hogar"
+                  value={cashFlow.expenses}
+                  onChange={setFlow("expenses")}
+                  hint="Mercadería, alquiler, comida, servicios"
+                />
+                <MoneyField
+                  label="Otros ingresos del hogar"
+                  value={cashFlow.householdIncome}
+                  onChange={setFlow("householdIncome")}
+                  hint="Por ejemplo, el sueldo del cónyuge"
+                />
+                <MoneyField
+                  label="Cuotas en otras entidades"
+                  value={cashFlow.debtPayments}
+                  onChange={setFlow("debtPayments")}
+                  hint="Mibanco, BCP, otras cajas"
+                />
+              </div>
+              <div className="tnum mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-sunken px-6 py-4 text-[14px]">
+                <span>{formatSoles(cashFlow.income + cashFlow.householdIncome)}</span>
+                <span className="text-faint">−</span>
+                <span>{formatSoles(cashFlow.expenses)}</span>
+                <span className="text-faint">−</span>
+                <span>{formatSoles(cashFlow.debtPayments)}</span>
+                <span className="text-faint">=</span>
+                <span className="font-semibold">Saldo neto {formatSoles(netBalance)}</span>
+              </div>
+            </Step>
+          </Reveal>
+
+          <Reveal index={2}>
+            <Step
+              number={3}
+              title="Temporada del negocio"
+              detail="Lo que contó el cliente: en qué meses vende más, menos o no tiene ingreso del negocio."
+            >
+              <SeasonPicker season={season} onToggle={(i) => setSeason((s) => cycleMonth(s, i))} />
+            </Step>
+          </Reveal>
+
+          <Reveal index={3}>
+            <Step
+              number={4}
+              title="Crédito"
+              detail="Monto, plazo y tasa del préstamo que se evalúa."
+            >
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <MoneyField label="Monto" value={loan.amount} onChange={setLoanField("amount")} />
+                <NumberField
+                  label="Plazo"
+                  value={loan.termMonths}
+                  onChange={setLoanField("termMonths")}
+                  suffix="meses"
+                  min={1}
+                  max={60}
+                />
+                <NumberField
+                  label="TEA"
+                  value={loan.ratePercent}
+                  onChange={setLoanField("ratePercent")}
+                  suffix="%"
+                  min={1}
+                  max={299}
+                  step={0.5}
+                />
+                <SelectField
+                  label="Primera cuota"
+                  value={loan.startMonth}
+                  onChange={(startMonth) => setLoan((current) => ({ ...current, startMonth }))}
+                >
+                  {startOptions.map((month) => (
+                    <option key={month} value={month}>
+                      {formatMonthLong(month)}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+              {error && (
+                <div className="mt-5">
+                  <Notice tone="error">{error}</Notice>
+                </div>
+              )}
+              <PrimaryButton
+                icon={Calculator}
+                onClick={calculate}
+                busy={busy}
+                disabled={!canSubmit}
+                className="mt-6"
+              >
+                {busy ? "Calculando…" : "Calcular cronogramas"}
+              </PrimaryButton>
+            </Step>
+          </Reveal>
+        </div>
+
+        <div className="space-y-5 xl:sticky xl:top-6">
+          <Reveal index={1}>
+            <RiskCard result={result} />
+          </Reveal>
+          {result?.early_warning && (
+            <Reveal index={2}>
+              <EarlyWarningCard warning={result.early_warning} />
+            </Reveal>
+          )}
+          {result && result.notices.length > 0 && (
+            <Reveal index={3} className="space-y-2">
+              {result.notices.map((notice) => (
+                <Notice key={notice}>{notice}</Notice>
+              ))}
+            </Reveal>
+          )}
+        </div>
+      </div>
+
+      {result && sentRequest && (
+        <div ref={resultsRef} className="scroll-mt-6 space-y-5">
+          {result.cycle && (
+            <Reveal index={0}>
+              <CycleSection cycle={result.cycle} number={5} />
+            </Reveal>
+          )}
+          <Reveal index={1}>
+            <SchedulesSection
+              schedules={result.schedules}
+              kind={chosenKind}
+              onKindChange={setChosenKind}
+              number={6}
+            />
+          </Reveal>
+          {planB && (
+            <Reveal index={2}>
+              <PlanBSection
+                schedule={planB}
+                evaluationId={result.evaluation_id ?? null}
+                number={7}
+              />
+            </Reveal>
+          )}
+          <Reveal index={3}>
+            <CommitteeNote request={sentRequest} chosenSchedule={chosenKind} number={8} />
+          </Reveal>
+        </div>
+      )}
+    </div>
+  );
+}

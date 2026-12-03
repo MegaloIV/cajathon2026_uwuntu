@@ -1,0 +1,41 @@
+import { request } from "./client";
+import type {
+  BusinessType,
+  CommitteeReport,
+  EnfenStatus,
+  PlanBAction,
+  PlanBState,
+  ProfileResponse,
+  RestructuringRequest,
+  RestructuringResponse,
+  Schedule,
+  ScheduleRequest,
+  SchedulesResponse,
+  Zone,
+} from "./types";
+
+export const api = {
+  businessTypes: () => request<BusinessType[]>("/catalogs/business-types"),
+  zones: () => request<Zone[]>("/catalogs/zones"),
+  enfenStatus: () => request<EnfenStatus>("/enfen/status"),
+  extractProfile: (conversation: string, businessType?: string) =>
+    request<ProfileResponse>("/profile", {
+      method: "POST",
+      body: { conversation, business_type: businessType ?? null },
+    }),
+  schedules: (body: ScheduleRequest) =>
+    request<SchedulesResponse>("/schedules", { method: "POST", body }),
+  committeeReport: (body: ScheduleRequest, chosenSchedule: Schedule["kind"]) =>
+    request<CommitteeReport>("/schedules/committee-report", {
+      method: "POST",
+      body: { ...body, chosen_schedule: chosenSchedule },
+    }),
+  planB: (evaluationId: string) => request<PlanBState>(`/evaluations/${evaluationId}/plan-b`),
+  planBAction: (evaluationId: string, action: PlanBAction, note?: string) =>
+    request<PlanBState>(`/evaluations/${evaluationId}/plan-b`, {
+      method: "POST",
+      body: { action, note: note?.trim() || null },
+    }),
+  restructuring: (body: RestructuringRequest) =>
+    request<RestructuringResponse>("/restructuring/simulation", { method: "POST", body }),
+};
