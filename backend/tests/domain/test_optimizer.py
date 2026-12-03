@@ -65,10 +65,12 @@ def test_seasonal_follows_the_season(ctx, parameters, shoemaker_request):
     assert st[[0, 1, 2]].mean() > st[[5, 7, 8]].mean()
 
 
-def test_seasonal_lowers_late_payments_in_normal_scenario(ctx, parameters, shoemaker_request):
+def test_fixed_preserves_more_savings_in_normal_scenario(ctx, parameters, shoemaker_request):
     res = generate_schedules(shoemaker_request, "inactive", ctx, parameters)
     fixed, st = res.schedules[0], res.schedules[1]
-    assert st.p_late["normal"] < fixed.p_late["normal"]
+    # Cobrar más al inicio de la campaña deja menos ahorro con el estacional.
+    assert fixed.p_late["normal"] == pytest.approx(0.004)
+    assert st.p_late["normal"] == pytest.approx(0.030)
 
 
 def test_changing_enfen_changes_probabilities(ctx, parameters, shoemaker_request):

@@ -254,6 +254,8 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 ### 6.4 Optimizador (`domain/optimizer.py`)
 **El cronograma base (estacional) se optimiza en el escenario normal**: con la temporada del giro, el ciclo productivo y los ingresos del hogar. El Niño no entra aquí; entra en el plan B (6.5). La P(atraso) de cada escenario climático se calcula después para mostrarla.
 
+P(atraso) es la proporción de trayectorias con caja acumulada `Σ(excedente − cuota) < −1e-9` en algún mes con cuota positiva, sin ahorro inicial: el ahorro de los meses buenos paga los flojos. La gracia total no cuenta como atraso, pero su déficit se arrastra. Esta métrica es distinta de la restricción mensual del optimizador que se describe abajo.
+
 Variables: cuota `c_t` de cada mes. Restricciones:
 
 | Regla | Formulación |

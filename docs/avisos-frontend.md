@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 03/12/2026 | [P(atraso) con ahorro acumulado](#2026-12-03-patraso-con-ahorro-acumulado) | Informativo |
 | 03/12/2026 | [Sustento para el comité de créditos](#2026-12-03-sustento-para-el-comité-de-créditos) | Nuevo |
 | 03/12/2026 | [Fase del ciclo en `POST /schedules`](#2026-12-03-fase-del-ciclo-en-post-schedules) | Nuevo |
 | 03/12/2026 | [Acción `revert` en el plan B](#2026-12-03-acción-revert-en-el-plan-b) | Nuevo |
@@ -32,6 +33,14 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | — | [Cambios propuestos tras la entrevista del ciclo del negocio](#propuestos-no-implementar-todavía) | Propuesto |
 
 ---
+
+## 2026-12-03: P(atraso) con ahorro acumulado
+
+**Informativo.** `p_late` conserva su forma por escenario; cambia su significado: cuenta trayectorias con caja acumulada (excedentes menos cuotas, sin ahorro inicial) menor que −1e-9 en algún mes con cuota positiva. El ahorro de los meses buenos paga los meses flojos. La gracia total no cuenta como atraso, pero su déficit se arrastra.
+
+- Los valores bajan en general; pueden subir si había déficits en gracia que antes se ignoraban. También cambia `p_late_weighted` y pueden cambiar las ofertas de plan B al evaluarse con esta métrica.
+- **No requiere cambios en el frontend.** Evitar textos que definan atraso solo como cuota mayor que el excedente del mes o prometan que el estacional siempre tiene menos riesgo que el fijo.
+- Nuevas cifras e historias en [casos de demo](backend/casos-demo.md).
 
 ## 2026-12-03: Sustento para el comité de créditos
 

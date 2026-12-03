@@ -70,14 +70,18 @@ def monthly_interest(balance: float, annual_rate: float) -> float:
 
 
 def p_late(installments: Sequence[float] | np.ndarray, surplus: np.ndarray) -> np.ndarray:
-    """Probabilidad de que alguna cuota supere el excedente del mes.
+    """Proporción de trayectorias con caja acumulada negativa al pagar alguna cuota.
 
-    excedente tiene forma (..., N, T); devuelve una probabilidad por cada
-    índice anterior (por ejemplo, una por escenario si es (E, N, T)). Un mes con
-    cuota cero (gracia total) nunca cuenta como atraso.
+    La caja empieza en cero y acumula excedente menos cuota: el ahorro de los
+    meses buenos paga los meses flojos. Hay atraso si la caja es menor que
+    -1e-9 y la cuota es positiva, para no contar errores de redondeo. Un mes
+    con cuota cero (gracia total) no cuenta, pero su déficit se arrastra.
+    surplus tiene forma (..., N, T); devuelve una probabilidad por cada
+    índice anterior (por ejemplo, una por escenario si es (E, N, T)).
     """
     c = np.asarray(installments, dtype=float)
-    late = (c > surplus) & (c > 0)
+    cash = np.cumsum(surplus - c, axis=-1)
+    late = (cash < -1e-9) & (c > 0)
     return np.mean(np.any(late, axis=-1), axis=-1)
 
 

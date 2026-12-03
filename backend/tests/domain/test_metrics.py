@@ -8,12 +8,38 @@ from app.domain.metrics import (
     lender_pv,
     monthly_interest,
     monthly_rate,
+    p_late,
 )
 
 # Caso calculado a mano: S/ 15 000, TEA 35 %, 12 meses.
 #   r = 1.35^(1/12) − 1 = 0.0253241
 #   cuota = 15 000 · r / (1 − 1.35⁻¹) = 1465.18
 AMOUNT, ANNUAL_RATE, TERM = 15_000.0, 0.35, 12
+
+
+@pytest.mark.parametrize(
+    ("installments", "surplus", "expected"),
+    [
+        ([100, 100], [[200, 0]], 0.0),  # El ahorro previo cubre el mes flojo.
+        ([100, 100], [[0, 200]], 1.0),  # El ingreso futuro no evita el atraso previo.
+        ([0, 100], [[-50, 100]], 1.0),  # El déficit de la gracia se arrastra.
+        ([0, 100], [[-50, 150]], 0.0),  # La cuota posterior cubre también el déficit.
+        ([0, 0], [[-50, -50]], 0.0),  # Sin cuota exigible nunca hay atraso.
+        ([0], [[-1e-9]], 0.0),
+        ([1e-9], [[0]], 0.0),  # El umbral es estricto.
+        ([5e-10], [[0]], 0.0),  # Se tolera el redondeo.
+        ([2e-9], [[0]], 1.0),
+    ],
+)
+def test_p_late_uses_accumulated_household_cash(installments, surplus, expected):
+    assert p_late(installments, np.array(surplus)) == expected
+
+
+def test_p_late_returns_one_probability_per_scenario():
+    surplus = np.array([[[200, 0], [0, 200], [100, 100]], [[0, 200], [100, 0], [200, 0]]])
+    result = p_late([100, 100], surplus)
+    assert result.shape == (2,)
+    np.testing.assert_allclose(result, [1 / 3, 2 / 3])
 
 
 def test_monthly_rate_matches_annual_rate():

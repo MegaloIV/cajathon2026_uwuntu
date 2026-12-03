@@ -68,11 +68,11 @@ def test_partial_grace_pays_exactly_the_interest(ctx, parameters, avocado_reques
     assert sched.lender_pv >= res.schedules[0].lender_pv - 1e-9
 
 
-def test_grace_lowers_the_risk_of_falling_behind(ctx, parameters, avocado_request):
+def test_harvest_savings_cover_fixed_and_grace_schedules(ctx, parameters, avocado_request):
     res = generate_schedules(avocado_request, "inactive", ctx, parameters)
     fixed, seasonal = res.schedules[0], res.schedules[1]
-    assert fixed.p_late["normal"] == pytest.approx(1.0)  # cuota fija en meses sin cosecha
-    assert seasonal.p_late["normal"] < 0.5
+    # La reserva de la cosecha cubre incluso las cuotas fijas de los meses sin ingreso.
+    assert fixed.p_late["normal"] == seasonal.p_late["normal"] == 0.0
 
 
 def test_fixed_schedule_never_has_grace(ctx, parameters, avocado_request):

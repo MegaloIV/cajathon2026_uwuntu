@@ -54,7 +54,8 @@ def test_demo_story(demo_case):
     if name == "shoemaker":
         assert reserve.plan_b is not None
         assert reserve.p_late["strong_nino"] < seasonal.p_late["strong_nino"]
-        assert seasonal.p_late["normal"] < fixed.p_late["normal"]
+        # El fijo acumula más ahorro al cobrar menos al inicio de la campaña.
+        assert seasonal.p_late["normal"] > fixed.p_late["normal"]
         assert result.early_warning is not None
         assert seasonal.recovery_time_months < fixed.recovery_time_months
     elif name == "avocado":
@@ -68,7 +69,8 @@ def test_demo_story(demo_case):
         interest = balances(req.amount, req.annual_rate, amounts) * monthly_rate(req.annual_rate)
         np.testing.assert_allclose(amounts[7:10], interest[7:10], atol=0.02)
         assert seasonal.p_late["normal"] < 0.1
-        assert fixed.p_late["normal"] == 1.0
+        # El ahorro de la cosecha también cubre las cuotas fijas sin cosecha.
+        assert fixed.p_late["normal"] == seasonal.p_late["normal"] == 0.0
     elif name == "retail":
         assert reserve.plan_b is None
         assert result.early_warning is None
@@ -92,25 +94,25 @@ def test_demo_story(demo_case):
 EXPECTED = {
     "shoemaker": (
         [2120, 2260, 2044, 1169, 1341, 635, 1254, 645, 648, 1164, 1345, 2123],
-        [[0.81, 0.83, 0.88, 0.94], [0.45, 0.56, 0.79, 0.92], [0.45, 0.59, 0.75, 0.90]],
+        [[0.0, 0.01, 0.17, 0.54], [0.01, 0.08, 0.38, 0.71], [0.01, 0.06, 0.3, 0.63]],
         [14500, 14500, 14500],
         [6, 5, 5],
     ),
     "avocado": (
         [958, 958, 958, 3177, 1210, 958, 958, 41, 41, 41, 958, 958],
-        [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]],
+        [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]],
         [10000, 10000, 10000],
         [6, 4, 4],
     ),
     "retail": (
         [1255, 579, 1263, 1132, 1522, 557, 2296, 1272, 962, 942, 1145, 1172],
-        [[0.58, 0.60, 0.62, 0.65], [0.42, 0.43, 0.45, 0.48], [0.42, 0.43, 0.45, 0.48]],
+        [[0.08, 0.1, 0.12, 0.14], [0.07, 0.09, 0.09, 0.12], [0.07, 0.09, 0.09, 0.12]],
         [12000, 12000, 12000],
         [6, 7, 7],
     ),
     "tourism": (
         [650, 391, 240, 391, 391, 391, 391, 391, 391, 391, 391, 238],
-        [[0.54, 0.55, 0.60, 0.70], [0.44, 0.47, 0.53, 0.65], [0.44, 0.47, 0.53, 0.65]],
+        [[0.01, 0.01, 0.01, 0.01], [0.02, 0.02, 0.02, 0.02], [0.02, 0.02, 0.02, 0.02]],
         [4000, 4000, 4000],
         [6, 6, 6],
     ),
