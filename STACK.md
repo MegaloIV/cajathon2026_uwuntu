@@ -156,20 +156,23 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
 - **Semilla fija**: `np.random.default_rng(seed)`, con la semilla en la configuración. La demo debe dar los mismos números cada vez que se corre.
 
 ### 6.2 Optimizador (`domain/optimizador.py`)
+- **El cronograma base (estacional) se optimiza en el escenario normal**: temporada del giro, ciclo productivo e ingresos del hogar. El Niño solo entra en el plan B ([entrevista con el mentor](docs/entrevista-mentor.md)).
 - **`scipy.optimize.linprog(method="highs")`**. Es un programa lineal:
 
   | Regla | Restricción lineal |
   | --- | --- |
   | La Caja no pierde valor | `VP(c) ≥ VP(cuota fija)` |
-  | Cuota pagable en todos los caminos | `c_t ≤ cuantil_ε(excedente_t)`, con el cuantil calculado de la simulación |
+  | Cuota pagable | `c_t ≤ cuantil_ε(excedente_t)` en el escenario normal, con el cuantil calculado de la simulación |
   | Cuota ≤ % del excedente | `c_t ≤ α · E[excedente_t]` |
-  | Hábito de pago | `c_t ≥ c_min` |
+  | Cuota acorde a la capacidad | `c_t ≥ β · E[excedente_t]` en meses con ingreso |
+  | Hábito de pago | `c_t ≥ c_min`, salvo en el período de gracia |
+  | Período de gracia | total: `c_t = 0`; parcial: `c_t = intereses del mes` (restricciones de igualdad, siguen siendo lineales) |
   | Costo acotado | `Σ c_t ≤ (1 + tope) · Σ cuota_fija` |
 
 - **Objetivo: maximizar la holgura mínima** (excedente en el peor cuantil menos la cuota). Minimizar P(atraso) directamente exige variables enteras y es más lento.
 - **La P(atraso) de cada escenario se calcula después** con las trayectorias simuladas, para mostrarla.
 - Si el problema no tiene solución: se relaja ε, se reintenta y se informa al analista en la respuesta.
-- Tests obligatorios: siempre `VP ≥ VP fijo` y `c_t ≥ c_min`.
+- Tests obligatorios: siempre `VP ≥ VP fijo`, y `c_t ≥ c_min` fuera del período de gracia.
 
 ### 6.3 Pronóstico del flujo (`domain/flujo.py`)
 - **Fases 1 y 2:** perfil de temporada por giro (BCRP, MIDAGRI) combinado con el perfil del cliente mediante un **promedio ponderado en NumPy**: con poca información del cliente pesa más el giro; con más información, el cliente.
@@ -188,6 +191,7 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
 - Todo cambio en `schemas/` se avisa al equipo de React antes del merge.
 - `POST /cronogramas` mide y devuelve `tiempo_calculo_ms`. Debe tardar menos de 60 s; el objetivo es menos de 5 s.
 - `GET /exposicion` devuelve GeoJSON estándar, listo para Leaflet en React.
+- `GET /planificacion/zonas` (gerentes regionales) se calcula con la cartera y los datos ya cargados en memoria; no corre la simulación completa en cada petición.
 
 ---
 
@@ -217,6 +221,8 @@ SEED=2026                # semilla de la simulación
 # Parámetros de la Caja (supuestos hasta que los defina)
 EPSILON_ATRASO=0.10
 ALFA_EXCEDENTE=0.60
+BETA_CAPACIDAD=0.30      # cuota mínima como % del excedente en meses con ingreso
+UMBRAL_ALERTA_ZONA=0.30  # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
 TOPE_COSTO_TOTAL=0.05
 ```
 
