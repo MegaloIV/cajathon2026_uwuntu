@@ -72,7 +72,7 @@ npx -y @dotenvx/dotenvx@2.38.2 get DATABASE_URL -f .env.equipo --no-armor --no-n
 
 ## En el VPS
 
-El servidor no necesita el archivo `.env.keys`: basta la clave en una variable de entorno.
+El servidor no necesita el archivo `.env.keys`: basta la clave en una variable de entorno. Guía completa del despliegue (HTTPS con Caddy, datos, operación): [despliegue.md](despliegue.md).
 
 ```bash
 export DOTENV_PRIVATE_KEY_EQUIPO="<clave>"     # o guardarla en el gestor de secretos del VPS

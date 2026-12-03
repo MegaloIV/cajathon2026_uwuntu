@@ -1,0 +1,32 @@
+# Producción en el VPS: la API detrás de Caddy con HTTPS. Se usa junto con compose.yaml:
+#
+#   docker compose -f compose.yaml -f compose.prod.yaml up --build -d
+#
+# Requiere en el .env: API_DOMAIN (p. ej. api.uwuntu.pe) y FRONTEND_ORIGIN (la URL del
+# frontend desplegado, para CORS). Guía completa: docs/despliegue.md.
+
+services:
+  api:
+    # La API ya no se publica en el puerto 8000 del VPS: solo Caddy entra, por la red interna.
+    ports: !reset []
+
+  caddy:
+    image: caddy:2
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?falta API_DOMAIN en el .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificados: no borrar, Let's Encrypt limita las emisiones
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -54,6 +54,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [ ] **Estado ENFEN de respaldo** en `data/fallback/` (último comunicado) y respuestas de ejemplo para `OFFLINE_MODE=true`.
 - [ ] **Despliegue en el VPS**: Docker y Compose instalados, `.env` descifrado con la clave como variable de entorno, catálogo DuckDB construido, API detrás de HTTPS (Caddy o el proxy que tenga el VPS) y URL entregada al equipo de React.
   - *Terminado cuando:* el frontend desplegado consume la API del VPS.
+  - *(Preparado: `compose.prod.yaml` con Caddy y HTTPS automático, probado en local, y la guía [despliegue.md](../despliegue.md). Falta el VPS y el dominio de la API.)*
 
 **✅ Integración 2 (con Matías y el equipo de React):** ensayo completo de los 4 puntos de la demo contra el VPS.
 

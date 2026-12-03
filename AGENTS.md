@@ -19,6 +19,7 @@ Documentos de referencia:
 | [docs/entrevista-experto-financiero.md](docs/entrevista-experto-financiero.md) | Evaluación de crédito, reprogramación y refinanciamiento según el experto financiero |
 | [docs/backend/](docs/backend/README.md) | Reparto de tareas del backend y contrato `contract.py` entre motor y API |
 | [docs/entorno.md](docs/entorno.md) | Variables de entorno cifradas con dotenvx |
+| [docs/despliegue.md](docs/despliegue.md) | Despliegue en el VPS: Docker Compose, Caddy con HTTPS, datos y operación |
 | [Propuesta_NEG-01_UWUNTU.md](Propuesta_NEG-01_UWUNTU.md) | Propuesta entregada. **No se modifica** |
 
 ## Mapa del repositorio
@@ -48,6 +49,8 @@ Documentos de referencia:
 ├── .github/workflows/    CI en GitHub Actions
 ├── .editorconfig         formato básico para cualquier editor
 ├── compose.yaml          Docker Compose: API (backend/Dockerfile) + catálogo DuckDB (database/compose.yaml)
+├── compose.prod.yaml     producción en el VPS: agrega Caddy (HTTPS) delante de la API
+├── deploy/               Caddyfile del VPS
 ├── .env.equipo           variables compartidas, las secretas cifradas con dotenvx (sí se versiona)
 └── .env.example          referencia de variables (frontend y backend)
 ```
