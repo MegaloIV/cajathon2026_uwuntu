@@ -48,15 +48,15 @@ backend/
 ├── app/
 │   ├── main.py        # crea la app FastAPI y monta los routers
 │   ├── config.py      # Settings (pydantic-settings): ÚNICO módulo que lee variables de entorno
-│   ├── api/           # endpoints: validan con schemas/ y llaman a domain/, db/ o datos/
+│   ├── api/           # endpoints: validan con schemas/ y llaman a domain/, db/ o datasets/
 │   ├── schemas/       # modelos Pydantic: contrato con el frontend (OpenAPI)
-│   ├── domain/        # motor de cálculo puro (tipos.py = contrato motor ↔ API; motor.py = entrada)
+│   ├── domain/        # motor de cálculo puro (contract.py = contrato motor ↔ API; engine.py = entrada)
 │   ├── db/            # Supabase con psycopg: pool y consultas SQL
-│   ├── datos/         # carga al arrancar: catálogo DuckDB, Parquet, fallback → ContextoDatos
-│   └── agente/        # LLM: perfil y explicación, con respaldo si falla
+│   ├── datasets/      # carga al arrancar: catálogo DuckDB, Parquet, fallback → DataContext
+│   └── agent/         # LLM: perfil y explicación, con respaldo si falla
 ├── scripts/           # ETL: un script por fuente → data/processed/*.parquet
 ├── data/              # raw/ (no se versiona), processed/, fallback/, duckdb/ (no se versiona)
-└── tests/             # espejo de app/: tests/domain/test_optimizador.py ↔ app/domain/optimizador.py
+└── tests/             # espejo de app/: tests/domain/test_optimizer.py ↔ app/domain/optimizer.py
 ```
 
 **Quién puede importar a quién** (lo de `domain/` lo bloquea ruff con `TID251`):
@@ -64,35 +64,61 @@ backend/
 | Capa | Puede importar | Nunca importa |
 | --- | --- | --- |
 | `domain/` | NumPy, SciPy, la biblioteca estándar, otros módulos de `domain/` | FastAPI, Pydantic, psycopg, DuckDB, el SDK del LLM, `app.config` ni ninguna otra capa de `app` |
-| `api/` | `schemas/`, `domain/`, `db/`, `datos/`, `agente/`, `config` | — |
-| `db/`, `datos/`, `agente/` | `domain.tipos`, `config` | `api/` |
-| `schemas/` | Pydantic, `domain.tipos` (solo para convertir) | `api/`, `db/` |
+| `api/` | `schemas/`, `domain/`, `db/`, `datasets/`, `agent/`, `config` | — |
+| `db/`, `datasets/`, `agent/` | `domain.contract`, `config` | `api/` |
+| `schemas/` | Pydantic, `domain.contract` (solo para convertir) | `api/`, `db/` |
 
-- **`domain/` es puro:** recibe todo por parámetro (datos, parámetros, semilla) y devuelve dataclasses de `tipos.py`.
+- **`domain/` es puro:** recibe todo por parámetro (datos, parámetros, semilla) y devuelve dataclasses de `contract.py`.
 - **`api/` no tiene lógica de negocio** 👁: si un endpoint pasa de unas 20 líneas, la lógica va a otra capa.
-- **La conversión se hace en el borde:** `api/` convierte el esquema Pydantic → dataclass de `tipos.py` → motor → dataclass → esquema Pydantic.
+- **La conversión se hace en el borde:** `api/` convierte el esquema Pydantic → dataclass de `contract.py` → motor → dataclass → esquema Pydantic.
 
 ```python
 # ✗ en domain/: el motor no lee configuración ni datos
 from app.config import settings
-epsilon = settings.epsilon_atraso
+epsilon = settings.late_epsilon
 
 # ✓ el motor recibe todo por parámetro
-def optimizar_estacional(..., p: Parametros) -> SolucionCronograma:
-    eps = p.epsilon_atraso
+def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
+    eps = p.late_epsilon
 ```
 
 ## 4. Estilo de código
 
-- **Idioma** 👁: nombres del dominio en **español sin tildes** (`cuota_minima`, `generar_cronogramas`, `PlanB`); términos técnicos de la herramienta en inglés (`router`, `settings`, `pool`). Docstrings, comentarios y mensajes de error en español.
+- **Idioma** 👁: **todo el código va en inglés**: clases, funciones, variables, módulos, archivos, campos de los esquemas (el JSON de la API), valores de los `Literal`, rutas de la API, tablas, columnas, Parquet y variables de entorno. **En español** va lo que leen las personas: docstrings, comentarios, mensajes de error, avisos de la API y documentación.
+  ```python
+  class EstadoEnfenRespuesta(Salida): ...  # ✗
+
+
+  class EnfenStatusResponse(OutputModel):  # ✓
+      """Estado ENFEN vigente y de dónde sale."""  # ✓ el docstring sigue en español
+  ```
+- **Glosario** del dominio (usar siempre la misma palabra):
+
+  | Español | Código |
+  | --- | --- |
+  | cronograma, cuota, plazo, monto, TEA | `schedule`, `installment`, `term_months`, `amount`, `annual_rate` |
+  | cronograma fijo / estacional / plan B | `fixed`, `seasonal`, `seasonal_plan_b` |
+  | giro, zona, rubro proveedor | `business_type`, `zone`, `supplier_business_type` |
+  | meses fuertes / flojos / sin ingreso | `strong_months`, `weak_months`, `no_income_months` |
+  | excedente, caída, golpe, estacionalidad | `surplus`, `drop`, `shock`, `seasonality` |
+  | escenario: normal, lluvias fuertes, Niño fuerte, Niño extraordinario | `scenario`: `normal`, `heavy_rains`, `strong_nino`, `extreme_nino` |
+  | estado ENFEN: no activo, vigilancia, alerta | `enfen_status`: `inactive`, `watch`, `alert` |
+  | período de gracia total / parcial | `grace_period`: `full`, `partial` |
+  | alerta temprana (baja, media, alta) | `early_warning` (`low`, `medium`, `high`) |
+  | P(atraso), VP para la Caja, costo total | `p_late`, `lender_pv`, `client_total_cost` |
+  | cartera, planificación, exposición, perfil | `portfolio`, `planning`, `exposure`, `profile` |
+  | solicitud, contexto de datos, parámetros, resultado | `LoanRequest`, `DataContext`, `Parameters`, `ScheduleResult` |
+  | esquema Pydantic de entrada / salida | `…Request` / `…Response`, o `…Model` si es una pieza (`ScheduleModel`) |
+
+  Palabra nueva: se agrega aquí en el mismo commit. Los ámbitos de los commits (`motor`, `datos`, `agente`) siguen en español: son vocabulario del equipo, no código.
 - **Nombres:** `snake_case` para funciones, variables y módulos; `PascalCase` para clases; `MAYUSCULAS` para constantes; `_privada` para lo que no se usa fuera del módulo.
 - **Tipos en todo:** parámetros y retornos anotados (ruff `ANN`, pyright). Sin `Any` salvo en el borde con librerías sin tipos. Arreglos de NumPy como `np.ndarray`.
 - **Sintaxis moderna:** `list[int]`, `X | None`, `collections.abc.Sequence` (ruff `UP` lo corrige solo).
 - **Dataclasses en `domain/`** (`@dataclass(frozen=True)`), **Pydantic en `schemas/`**. No se mezclan.
-- **Imports absolutos** desde `app`: `from app.domain.tipos import Solicitud`; en tests, `from tests.conftest import …`.
+- **Imports absolutos** desde `app`: `from app.domain.contract import LoanRequest`; en tests, `from tests.conftest import …`.
 - **Docstrings** 👁: todo módulo empieza con uno que dice para qué sirve. Funciones públicas, con **una línea** que diga qué hacen; se agregan detalles solo si no son obvios (unidades, convenciones, supuestos).
   ```python
-  def cuota_fija(monto: float, tea: float, plazo_meses: int) -> float:
+  def fixed_installment(amount: float, annual_rate: float, term_months: int) -> float:
       """Cuota constante por el método francés."""
   ```
 - **Funciones cortas y con un solo propósito** 👁. Mejor varias funciones con nombre claro que un comentario largo. Los comentarios explican el **porqué**, no el qué.
@@ -117,7 +143,7 @@ def optimizar_estacional(..., p: Parametros) -> SolucionCronograma:
 - **Logs con `logging`**, nunca `print` (ruff `T20`; los scripts de ETL sí pueden imprimir progreso):
   ```python
   logger = logging.getLogger(__name__)
-  logger.info("Contexto cargado: %d giros, %d zonas", len(giros), len(zonas))  # ✓ con %s, no f-string
+  logger.info("Contexto: %d giros, %d zonas", len(business_types), len(zones))  # ✓ %d, no f-string
   ```
 - Nunca registrar secretos, la cadena de conexión ni datos personales.
 
@@ -125,8 +151,8 @@ def optimizar_estacional(..., p: Parametros) -> SolucionCronograma:
 
 - **SQL explícito con psycopg, sin ORM.** Siempre con parámetros; **nunca** f-strings ni concatenación con valores (ruff `S608`):
   ```python
-  cur.execute(f"select * from zonas where id = '{zona}'")  # ✗ inyección SQL
-  cur.execute("select * from zonas where id = %s", (zona,))  # ✓
+  cur.execute(f"select * from zonas where id = '{zone}'")  # ✗ inyección SQL
+  cur.execute("select * from zonas where id = %s", (zone,))  # ✓
   ```
 - SQL en minúsculas, como en `supabase/migrations/`. Consultas largas en un string con triple comilla.
 - El esquema solo cambia con una migración en `supabase/migrations/` ([database/README.md](../database/README.md)).
@@ -135,7 +161,7 @@ def optimizar_estacional(..., p: Parametros) -> SolucionCronograma:
 
 ## 8. API
 
-- Base `/api/v1`. Rutas en español, en plural y en `kebab-case` si llevan varias palabras (`/catalogos/giros`, `/planificacion/zonas`).
+- Base `/api/v1`. Rutas en inglés, en plural cuando son colecciones y en `kebab-case` si llevan varias palabras (`/catalogs/business-types`, `/planning/zones`).
 - Parámetros con `Annotated[...]` (ruff `FAST002`) y `response_model` implícito por el tipo de retorno.
 - Cada router con su `tags`. El OpenAPI (`/docs`) es el contrato con el frontend: **cualquier cambio en `schemas/` se avisa al equipo de frontend antes del commit** 👁.
 - Mientras un endpoint no tenga la lógica real, devuelve un **mock con la forma exacta** del contrato.
@@ -144,8 +170,8 @@ def optimizar_estacional(..., p: Parametros) -> SolucionCronograma:
 ## 9. Tests
 
 - `pytest`, en `tests/` como espejo de `app/`.
-- **El nombre dice el comportamiento:** `test_plan_b_no_se_activa_sin_disparador`, no `test_plan_b_1`.
-- El `ContextoDatos` sintético vive en `tests/conftest.py` y lo usan todos. Las fixtures no necesitan anotaciones de tipo.
+- **El nombre dice el comportamiento:** `test_plan_b_not_activated_without_trigger`, no `test_plan_b_1`.
+- El `DataContext` sintético vive en `tests/conftest.py` y lo usan todos. Las fixtures no necesitan anotaciones de tipo.
 - Casos parecidos con `@pytest.mark.parametrize`, no copiando el test.
 - **Sin internet, Supabase ni LLM** en los tests: fixtures o mocks.
 - Tests de más de unos segundos con `@pytest.mark.lento`.
@@ -153,9 +179,9 @@ def optimizar_estacional(..., p: Parametros) -> SolucionCronograma:
 ## 10. Datos y ETL
 
 - Un script por fuente en `scripts/`, que se puede volver a ejecutar sin romper nada.
-- Salida en `data/processed/<nombre>.parquet` en `snake_case`; después se reconstruye el catálogo DuckDB.
+- Salida en `data/processed/<name>.parquet` en `snake_case`; después se reconstruye el catálogo DuckDB.
 - `data/raw/`, los `.parquet` y los `.duckdb` **no se versionan**.
 
 ## 11. Dueños
 
-Cada carpeta tiene un dueño ([docs/backend/README.md](../docs/backend/README.md)): `domain/` es de Matías, el resto de `app/`, `scripts/` y `data/` es de Jeffry, y `domain/tipos.py` es compartido. Si hace falta tocar la del otro, se avisa primero 👁.
+Cada carpeta tiene un dueño ([docs/backend/README.md](../docs/backend/README.md)): `domain/` es de Matías, el resto de `app/`, `scripts/` y `data/` es de Jeffry, y `domain/contract.py` es compartido. Si hace falta tocar la del otro, se avisa primero 👁.

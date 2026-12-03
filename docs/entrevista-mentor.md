@@ -48,13 +48,13 @@ Para **créditos que ya existen**, se usa el plan B adaptado a la zona.
 | # | Decisión | Dónde se aplica |
 | --- | --- | --- |
 | 1 | **Factores internos en el cronograma base; factores externos solo en el plan B.** El cronograma base se optimiza con la temporada del giro y los ingresos del hogar en el **escenario normal**. El Niño ya no baja las cuotas por adelantado | Optimizador (README 6.4, STACK 6.2) |
-| 2 | **Los 3 cronogramas pasan a ser: fijo, estacional y estacional + plan B.** "Estacional" reemplaza a "flexible conservador" | Contrato de la API (README 4) y `tipos.py` |
+| 2 | **Los 3 cronogramas pasan a ser: fijo, estacional y estacional + plan B.** "Estacional" reemplaza a "flexible conservador" | Contrato de la API (README 4) y `contract.py` |
 | 3 | **Período de gracia total o parcial** (solo intereses) cuando el perfil tiene meses sin ingreso por el ciclo productivo. Parcial si los otros ingresos del hogar cubren los intereses | Perfil, optimizador |
 | 4 | **Capacidad de pago del hogar**: el perfil incluye los otros ingresos del hogar | Perfil, agente LLM |
-| 5 | **Cuota acorde a la capacidad**: nueva restricción `c_t ≥ β · E[excedente_t]` en meses con ingreso, para no dejar liquidez ociosa que se desvíe | Optimizador, `.env` (`BETA_CAPACIDAD`) |
+| 5 | **Cuota acorde a la capacidad**: nueva restricción `c_t ≥ β · E[excedente_t]` en meses con ingreso, para no dejar liquidez ociosa que se desvíe | Optimizador, `.env` (`CAPACITY_BETA`) |
 | 6 | **Plan B por zona**: solo se ofrece y activa en zonas con alta probabilidad de impacto, en los meses de lluvias | Plan B (README 6.5) |
-| 7 | **Alerta temprana en créditos nuevos**: si el plazo se cruza con la temporada de riesgo en una zona expuesta, se recomienda el plazo máximo para terminar antes de las lluvias. **Es una recomendación al asesor, nunca una negación del crédito** | `POST /cronogramas` (`alerta_temprana`) |
-| 8 | **Vista de planificación regional**: riesgo por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y peso de cobranza | `GET /planificacion/zonas` (nuevo) |
+| 7 | **Alerta temprana en créditos nuevos**: si el plazo se cruza con la temporada de riesgo en una zona expuesta, se recomienda el plazo máximo para terminar antes de las lluvias. **Es una recomendación al asesor, nunca una negación del crédito** | `POST /schedules` (`early_warning`) |
+| 8 | **Vista de planificación regional**: riesgo por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y peso de cobranza | `GET /planning/zones` (nuevo) |
 | 9 | **Vista simple para el asesor**: semáforo de la zona, recomendación de producto y el cronograma. El detalle (P(atraso) por escenario, VP) queda para el análisis | Frontend (aviso al equipo de React) |
 | 10 | **No se exige RUC.** El giro y la zona los declara el asesor; SUNAT solo da contexto agregado por zona y rubro. Como SUNAT no ve a los informales, se complementa con Overture/ENAHO si hay tiempo | Reglas (README 1) |
 | 11 | **Indicador de éxito**: además de P(atraso) y VP, mostrar **mora y refinanciaciones evitadas** en la cartera | Cartera (README 6.7) |
@@ -62,5 +62,5 @@ Para **créditos que ya existen**, se usa el plan B adaptado a la zona.
 ## 3. Preguntas que quedan abiertas
 - **Roles:** la migración de autenticación tiene `analista` y `supervisor`. ¿Se agrega `gerente_regional` (y `gerente_negocios`) para la vista de planificación, o el supervisor cumple ese papel?
 - **¿La Caja ofrece período de gracia** en los productos de capital de trabajo, o solo en créditos agrícolas?
-- **Umbral de "zona de alta probabilidad"** para el plan B y la alerta temprana (supuesto: `UMBRAL_ALERTA_ZONA=0.30`).
-- **Valor de β** (cuota mínima como % del excedente esperado; supuesto: `BETA_CAPACIDAD=0.30`).
+- **Umbral de "zona de alta probabilidad"** para el plan B y la alerta temprana (supuesto: `ZONE_ALERT_THRESHOLD=0.30`).
+- **Valor de β** (cuota mínima como % del excedente esperado; supuesto: `CAPACITY_BETA=0.30`).

@@ -23,141 +23,141 @@ Cada carpeta tiene un **dueño**: es quien la cambia. Si el otro necesita tocarl
 
 | Ruta | Dueño |
 | --- | --- |
-| `backend/app/domain/` (salvo `tipos.py`) y `backend/tests/domain/` | **Matías** |
-| `backend/app/domain/tipos.py` | **Compartido**: cualquier cambio lo aprueban los dos |
-| `backend/app/main.py`, `config.py`, `api/`, `schemas/`, `db/`, `datos/`, `agente/` | **Jeffry** |
+| `backend/app/domain/` (salvo `contract.py`) y `backend/tests/domain/` | **Matías** |
+| `backend/app/domain/contract.py` | **Compartido**: cualquier cambio lo aprueban los dos |
+| `backend/app/main.py`, `config.py`, `api/`, `schemas/`, `db/`, `datasets/`, `agent/` | **Jeffry** |
 | `backend/scripts/`, `backend/data/`, `database/`, `supabase/` | **Jeffry** |
 | `backend/pyproject.toml`, `uv.lock`, `Dockerfile`, `compose.yaml`, `.env.equipo` | **Jeffry** (Matías avisa si necesita una dependencia) |
-| `backend/tests/api/`, `backend/tests/datos/` | **Jeffry** |
+| `backend/tests/api/`, `backend/tests/datasets/` | **Jeffry** |
 
 ## 2. Contrato entre el motor y la API
 
-Vive en `backend/app/domain/tipos.py` y se acuerda **en el bloque 0**, antes de escribir el resto. Son dataclasses, sin FastAPI ni Pydantic, para que el motor se pruebe solo y se use desde un notebook.
+Vive en `backend/app/domain/contract.py` y se acuerda **en el bloque 0**, antes de escribir el resto. Son dataclasses, sin FastAPI ni Pydantic, para que el motor se pruebe solo y se use desde un notebook.
 
 ```python
-# backend/app/domain/tipos.py  (borrador: ajustarlo juntos en el bloque 0)
+# backend/app/domain/contract.py  (borrador: ajustarlo juntos en el bloque 0)
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
 import numpy as np
 
-Escenario = Literal["normal", "lluvias_fuertes", "nino_fuerte", "nino_extraordinario"]
-EstadoEnfen = Literal["no_activo", "vigilancia", "alerta"]
-TipoCronograma = Literal["fijo", "estacional", "estacional_plan_b"]
-TipoGracia = Literal["total", "parcial"]        # total: no paga; parcial: solo intereses
-NivelAlerta = Literal["baja", "media", "alta"]
+Scenario = Literal["normal", "heavy_rains", "strong_nino", "extreme_nino"]
+EnfenStatus = Literal["inactive", "watch", "alert"]
+ScheduleType = Literal["fixed", "seasonal", "seasonal_plan_b"]
+GraceType = Literal["full", "partial"]        # total: no paga; parcial: solo intereses
+AlertLevel = Literal["low", "medium", "high"]
 
 
 @dataclass(frozen=True)
-class PerfilCliente:                    # salida del agente LLM o del formulario manual
-    meses_fuertes: list[int]            # 1..12
-    meses_flojos: list[int]
-    meses_sin_ingreso: list[int]        # ciclo productivo (p. ej. siembra → cosecha); [] si no aplica
-    ingreso_mensual_tipico: float
-    gastos_fijos: float
-    otros_ingresos_hogar: float = 0.0   # capacidad de pago del hogar (p. ej. negocio del cónyuge)
+class ClientProfile:                    # salida del agente LLM o del formulario manual
+    strong_months: list[int]            # 1..12
+    weak_months: list[int]
+    no_income_months: list[int]        # ciclo productivo (p. ej. siembra → cosecha); [] si no aplica
+    typical_monthly_income: float
+    fixed_expenses: float
+    other_household_income: float = 0.0   # capacidad de pago del hogar (p. ej. negocio del cónyuge)
 
 
 @dataclass(frozen=True)
-class Solicitud:                        # lo que ingresa el analista
-    giro: str
-    zona: str
-    monto: float
-    plazo_meses: int
-    tea: float
-    mes_inicio: date
-    perfil: PerfilCliente
+class LoanRequest:                        # lo que ingresa el analista
+    business_type: str
+    zone: str
+    amount: float
+    term_months: int
+    annual_rate: float
+    start_month: date
+    profile: ClientProfile
 
 
 @dataclass(frozen=True)
-class ContextoDatos:                    # lo arma Jeffry al arrancar la API; el motor solo lo lee
-    estacionalidad: dict[str, np.ndarray]           # giro -> 12 factores mensuales (promedio 1.0)
-    exposicion_zona: dict[str, float]               # zona -> 0..1 (peligro de inundación/huaico)
-    rubro_proveedor: dict[str, str]                 # giro -> giro proveedor (contagio)
-    golpe: dict[str, dict[str, float]]              # escenario -> giro -> caída proporcional del ingreso
-    riesgo_zona_mes: dict[str, np.ndarray]          # zona -> 12 probabilidades de impacto climático por mes
-    prob_base: dict[str, float]                     # escenario -> probabilidad base (ICEN)
-    ajuste_enfen: dict[str, dict[str, float]]       # estado ENFEN -> escenario -> multiplicador
+class DataContext:                    # lo arma Jeffry al arrancar la API; el motor solo lo lee
+    seasonality: dict[str, np.ndarray]           # giro -> 12 factores mensuales (promedio 1.0)
+    zone_exposure: dict[str, float]               # zona -> 0..1 (peligro de inundación/huaico)
+    supplier_business_type: dict[str, str]                 # giro -> giro proveedor (contagio)
+    shock: dict[str, dict[str, float]]              # escenario -> giro -> caída proporcional del ingreso
+    zone_monthly_risk: dict[str, np.ndarray]          # zona -> 12 probabilidades de impacto climático por mes
+    base_probabilities: dict[str, float]                     # escenario -> probabilidad base (ICEN)
+    enfen_adjustment: dict[str, dict[str, float]]       # estado ENFEN -> escenario -> multiplicador
 
 
 @dataclass(frozen=True)
-class Parametros:                       # de .env: EPSILON_ATRASO, ALFA_EXCEDENTE, TOPE_COSTO_TOTAL, SEED
-    epsilon_atraso: float
-    alfa_excedente: float
-    beta_capacidad: float               # cuota mínima como % del excedente en meses con ingreso
-    umbral_alerta_zona: float           # desde aquí la zona activa plan B y alerta temprana
-    tope_costo_total: float
+class Parameters:                       # de .env: LATE_EPSILON, SURPLUS_ALPHA, TOTAL_COST_CAP, SEED
+    late_epsilon: float
+    surplus_alpha: float
+    capacity_beta: float               # cuota mínima como % del excedente en meses con ingreso
+    zone_alert_threshold: float           # desde aquí la zona activa plan B y alerta temprana
+    total_cost_cap: float
     seed: int
-    n_trayectorias: int = 1000
+    n_paths: int = 1000
 
 
 @dataclass(frozen=True)
-class PeriodoGracia:
-    tipo: TipoGracia
-    meses: list[str]                    # "YYYY-MM"
+class GracePeriod:
+    kind: GraceType
+    months: list[str]                    # "YYYY-MM"
 
 
 @dataclass(frozen=True)
 class PlanB:                            # de reserva: no cambia el cronograma hasta que haya disparador
-    disparador: str
-    zona: str
-    meses_activables: list[str]         # temporada de lluvias dentro del plazo
-    cuota_minima: float
-    meses_recuperacion: list[str]       # "YYYY-MM"
+    trigger: str
+    zone: str
+    activatable_months: list[str]         # temporada de lluvias dentro del plazo
+    minimum_installment: float
+    recovery_months: list[str]       # "YYYY-MM"
 
 
 @dataclass(frozen=True)
-class AlertaTemprana:                   # recomendación al asesor; nunca niega el crédito
-    nivel: NivelAlerta
-    meses_riesgo: list[str]
-    plazo_max_recomendado: int          # para terminar de pagar antes de la temporada de riesgo
-    recomendacion: str
+class EarlyWarning:                   # recomendación al asesor; nunca niega el crédito
+    level: AlertLevel
+    risk_months: list[str]
+    max_recommended_term: int          # para terminar de pagar antes de la temporada de riesgo
+    recommendation: str
 
 
 @dataclass(frozen=True)
-class Cronograma:
-    tipo: TipoCronograma
-    cuotas: list[tuple[str, float, bool]]   # ("YYYY-MM", monto, solo_intereses)
-    periodo_gracia: PeriodoGracia | None
-    vp_caja: float
-    costo_total_cliente: float
-    p_atraso: dict[str, float]          # escenario -> probabilidad
-    p_atraso_ponderada: float
+class Schedule:
+    kind: ScheduleType
+    installments: list[tuple[str, float, bool]]   # ("YYYY-MM", monto, solo_intereses)
+    grace_period: GracePeriod | None
+    lender_pv: float
+    client_total_cost: float
+    p_late: dict[str, float]          # escenario -> probabilidad
+    p_late_weighted: float
     plan_b: PlanB | None
 
 
 @dataclass(frozen=True)
-class Resultado:
-    escenarios: dict[str, float]
-    estado_enfen: EstadoEnfen
-    alerta_temprana: AlertaTemprana | None
-    cronogramas: list[Cronograma]       # siempre 3: fijo, estacional, estacional_plan_b
-    avisos: list[str]                   # p. ej. "se relajó ε a 0.15 porque no había solución"
+class ScheduleResult:
+    scenarios: dict[str, float]
+    enfen_status: EnfenStatus
+    early_warning: EarlyWarning | None
+    schedules: list[Schedule]       # siempre 3: fijo, estacional, estacional_plan_b
+    notices: list[str]                   # p. ej. "se relajó ε a 0.15 porque no había solución"
 
 
 @dataclass(frozen=True)
-class PlanZonaMes:                      # una fila de la vista de planificación regional
-    zona: str
-    mes: str                            # "YYYY-MM"
-    riesgo: float                       # probabilidad de impacto climático
-    cartera_expuesta: float             # saldo de la cartera en la zona y rubros expuestos
-    factor_meta_colocacion: float       # 1.0 = meta normal; 0.2 = bajar la meta al 20 %
-    peso_cobranza: float                # 0..1: cuánto del esfuerzo del asesor va a cobranza
+class ZoneMonthPlan:                      # una fila de la vista de planificación regional
+    zone: str
+    month: str                            # "YYYY-MM"
+    risk: float                       # probabilidad de impacto climático
+    exposed_portfolio: float             # saldo de la cartera en la zona y rubros expuestos
+    lending_target_factor: float       # 1.0 = meta normal; 0.2 = bajar la meta al 20 %
+    collection_weight: float                # 0..1: cuánto del esfuerzo del asesor va a cobranza
 
 
 # Las funciones que la API llama (las implementa Matías):
-def probabilidades_escenarios(estado: EstadoEnfen, ctx: ContextoDatos) -> dict[str, float]: ...
-def generar_cronogramas(sol: Solicitud, estado: EstadoEnfen, ctx: ContextoDatos, p: Parametros) -> Resultado: ...
-def planificar_zonas(cartera: list[Solicitud], estado: EstadoEnfen, ctx: ContextoDatos, p: Parametros) -> list[PlanZonaMes]: ...
+def scenario_probabilities(status: EnfenStatus, ctx: DataContext) -> dict[str, float]: ...
+def generate_schedules(req: LoanRequest, status: EnfenStatus, ctx: DataContext, p: Parameters) -> ScheduleResult: ...
+def plan_zones(portfolio: list[LoanRequest], status: EnfenStatus, ctx: DataContext, p: Parameters) -> list[ZoneMonthPlan]: ...
 ```
 
 **Reglas del contrato:**
-- Jeffry convierte `Resultado` al esquema Pydantic de la API (sección 4 del README). El motor nunca devuelve JSON.
-- Mientras el motor no esté listo, Jeffry usa un **`ContextoDatos` y un `Resultado` de prueba** con la misma forma. Mientras los datos no estén listos, Matías usa un **`ContextoDatos` sintético** en sus tests (fixture compartida en `backend/tests/conftest.py`).
-- **Cobertura total:** todo giro y toda zona del catálogo SUNAT tienen estacionalidad, exposición, riesgo por mes y golpe en el `ContextoDatos` (lo garantiza Jeffry; un giro sin serie propia usa la de su sector BCRP). El motor nunca recibe un giro o una zona sin datos.
-- **Privacidad:** el `ContextoDatos` solo tiene datos de SUNAT **agregados por zona y rubro**. Nunca un RUC ni una razón social.
-- Cambiar `tipos.py` = acordado por los dos antes del commit.
+- Jeffry convierte `ScheduleResult` al esquema Pydantic de la API (sección 4 del README). El motor nunca devuelve JSON.
+- Mientras el motor no esté listo, Jeffry usa un **`DataContext` y un `ScheduleResult` de prueba** con la misma forma. Mientras los datos no estén listos, Matías usa un **`DataContext` sintético** en sus tests (fixture compartida en `backend/tests/conftest.py`).
+- **Cobertura total:** todo giro y toda zona del catálogo SUNAT tienen estacionalidad, exposición, riesgo por mes y golpe en el `DataContext` (lo garantiza Jeffry; un giro sin serie propia usa la de su sector BCRP). El motor nunca recibe un giro o una zona sin datos.
+- **Privacidad:** el `DataContext` solo tiene datos de SUNAT **agregados por zona y rubro**. Nunca un RUC ni una razón social.
+- Cambiar `contract.py` = acordado por los dos antes del commit.
 
 ## 3. Bloques y puntos de integración
 
@@ -165,9 +165,9 @@ Se trabaja en este orden. **No se pasa al siguiente bloque sin cerrar el punto d
 
 | Bloque | Jeffry | Matías | ✅ Punto de integración |
 | --- | --- | --- | --- |
-| **0 · Esqueleto** | Proyecto uv, FastAPI con `/health` y **todos los endpoints con mocks**, esquemas Pydantic, `.env`, Docker | `tipos.py` (con Jeffry), cuota fija (método francés), VP, fixture `ContextoDatos` sintético | El frontend consume los mocks. `tipos.py` acordado. Los dos proyectos pasan ruff, pyright y pytest |
-| **1 · Funcionalidad crítica** | Padrón SUNAT → catálogos de giros y zonas, estacionalidad para **todos** los giros (BCRP), estado ENFEN en Supabase + fallback, `ContextoDatos` real al arrancar, conectar `POST /cronogramas` y `PUT /enfen/estado` al motor | Escenarios por estado ENFEN, flujo del hogar, simulación Monte Carlo, optimizador estacional (escenario normal), `generar_cronogramas` | **`POST /cronogramas` real de punta a punta en menos de 5 s, y cambiar el ENFEN recalcula. Esto asegura el 3/5** |
-| **2 · Demo completa** | Agente LLM (perfil con hogar y ciclo productivo, con respaldo), exposición SUNAT × CENEPRED (GeoJSON) y **riesgo por zona × mes**, cartera sintética en Supabase, endpoint `GET /planificacion/zonas`, guardar evaluaciones, despliegue en el VPS | **Período de gracia**, plan B por zona, **alerta temprana**, backtest de cartera con refinanciaciones evitadas, **planificación regional**, validar el motor en todos los giros × zonas y elegir los casos de demo | **Ensayo completo de los 4 puntos de la demo** contra el VPS |
+| **0 · Esqueleto** | Proyecto uv, FastAPI con `/health` y **todos los endpoints con mocks**, esquemas Pydantic, `.env`, Docker | `contract.py` (con Jeffry), cuota fija (método francés), VP, fixture `DataContext` sintético | El frontend consume los mocks. `contract.py` acordado. Los dos proyectos pasan ruff, pyright y pytest |
+| **1 · Funcionalidad crítica** | Padrón SUNAT → catálogos de giros y zonas, estacionalidad para **todos** los giros (BCRP), estado ENFEN en Supabase + fallback, `DataContext` real al arrancar, conectar `POST /schedules` y `PUT /enfen/status` al motor | Escenarios por estado ENFEN, flujo del hogar, simulación Monte Carlo, optimizador estacional (escenario normal), `generate_schedules` | **`POST /schedules` real de punta a punta en menos de 5 s, y cambiar el ENFEN recalcula. Esto asegura el 3/5** |
+| **2 · Demo completa** | Agente LLM (perfil con hogar y ciclo productivo, con respaldo), exposición SUNAT × CENEPRED (GeoJSON) y **riesgo por zona × mes**, cartera sintética en Supabase, endpoint `GET /planning/zones`, guardar evaluaciones, despliegue en el VPS | **Período de gracia**, plan B por zona, **alerta temprana**, backtest de cartera con refinanciaciones evitadas, **planificación regional**, validar el motor en todos los giros × zonas y elegir los casos de demo | **Ensayo completo de los 4 puntos de la demo** contra el VPS |
 | **3 · Si sobra tiempo** | Lluvia PISCO (ETL), datos de contagio por rubro proveedor | Modelo bayesiano con PyMC (fuera de línea), calibración con años análogos | — |
 
 **Si uno termina antes:** toma la siguiente tarea del otro marcada como 🔁 en su archivo, avisando primero en el grupo.

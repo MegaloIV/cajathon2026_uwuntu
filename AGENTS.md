@@ -16,7 +16,7 @@ Documentos de referencia:
 | [README.md](README.md) | Plan del backend, contrato de la API y cómo funciona cada pieza |
 | [STACK.md](STACK.md) | Tecnologías, versiones y reglas por pieza (el contrato técnico) |
 | [docs/entrevista-mentor.md](docs/entrevista-mentor.md) | Decisiones de diseño tras la entrevista con el mentor |
-| [docs/backend/](docs/backend/README.md) | Reparto de tareas del backend y contrato `tipos.py` entre motor y API |
+| [docs/backend/](docs/backend/README.md) | Reparto de tareas del backend y contrato `contract.py` entre motor y API |
 | [docs/entorno.md](docs/entorno.md) | Variables de entorno cifradas con dotenvx |
 | [Propuesta_NEG-01_UWUNTU.md](Propuesta_NEG-01_UWUNTU.md) | Propuesta entregada. **No se modifica** |
 
@@ -32,14 +32,14 @@ Documentos de referencia:
 │   │   ├── schemas/      modelos Pydantic = contrato con el frontend
 │   │   ├── domain/       motor puro: escenarios, flujo, simulación, optimizador, gracia, plan B, alerta, cartera, planificación
 │   │   ├── db/           Supabase con psycopg (SQL explícito, sin ORM)
-│   │   ├── datos/        carga al arrancar: DuckDB, Parquet, fallback offline
-│   │   └── agente/       LLM: conversación → perfil, cronograma → explicación
+│   │   ├── datasets/     carga al arrancar: DuckDB, Parquet, fallback offline
+│   │   └── agent/        LLM: conversación → perfil, cronograma → explicación
 │   ├── scripts/          ETL: un script por fuente pública → data/processed/*.parquet
 │   ├── data/             raw/ (no versionado), processed/, fallback/
 │   └── tests/            espejo de app/
 ├── frontend/             React + Vite + TypeScript (lo trabaja el equipo de frontend)
 │   ├── CONVENCIONES.md   ← leer antes de tocar el frontend
-│   └── src/              api/, features/ (auth, evaluacion, planificacion, cartera, exposicion), components/, hooks/, lib/
+│   └── src/              api/, features/ (auth, evaluation, planning, portfolio, exposure), components/, hooks/, lib/
 ├── database/             DuckDB (catálogo sobre los Parquet) y su servicio de Docker Compose
 ├── supabase/migrations/  esquema de Supabase (PostgreSQL), aplicado con `npx supabase db push`
 ├── docs/                 documentación del equipo
@@ -55,10 +55,10 @@ Documentos de referencia:
 | Parte | Qué hace | Tecnología | Dueño |
 | --- | --- | --- | --- |
 | `backend/app/api`, `schemas` | Expone el motor por HTTP y define el contrato OpenAPI | FastAPI, Pydantic v2 | Jeffry |
-| `backend/app/domain` | Calcula los 3 cronogramas, P(atraso), VP, gracia, plan B, alerta y planificación | NumPy, SciPy (`linprog` HiGHS) | Matías (`tipos.py` compartido) |
+| `backend/app/domain` | Calcula los 3 cronogramas, P(atraso), VP, gracia, plan B, alerta y planificación | NumPy, SciPy (`linprog` HiGHS) | Matías (`contract.py` compartido) |
 | `backend/app/db` | Lee y escribe en Supabase: catálogos, estado ENFEN, cartera, evaluaciones | psycopg 3 + pool | Jeffry |
-| `backend/app/datos` | Arma el `ContextoDatos` del motor al arrancar, con respaldo offline | DuckDB, pandas, pyarrow | Jeffry |
-| `backend/app/agente` | Extrae el perfil del cliente y explica el resultado; nunca decide la cuota | SDK `anthropic` | Jeffry |
+| `backend/app/datasets` | Arma el `DataContext` del motor al arrancar, con respaldo offline | DuckDB, pandas, pyarrow | Jeffry |
+| `backend/app/agent` | Extrae el perfil del cliente y explica el resultado; nunca decide la cuota | SDK `anthropic` | Jeffry |
 | `backend/scripts` | ETL de SUNAT, BCRP, ENFEN, ICEN, CENEPRED, MIDAGRI, PISCO | pandas, geopandas, xarray | Jeffry |
 | `database/` | Catálogo DuckDB con una vista por Parquet | DuckDB, Docker Compose | Jeffry |
 | `supabase/` | Esquema y autenticación de la base principal | Supabase CLI | Backend + JuanDiego (Auth) |
@@ -95,8 +95,9 @@ cd frontend && pnpm install && pnpm dev                          # http://localh
 6. **Privacidad:** el motor y el LLM nunca reciben nombres, DNI ni RUC. SUNAT solo agregado por zona y rubro. No se exige RUC al cliente.
 7. **La exposición de una zona sirve para diseñar el crédito, nunca para negarlo.**
 8. **La demo no depende de internet:** si Supabase o el LLM fallan, la API responde con `data/fallback/` (`OFFLINE_MODE`).
-9. **El contrato manda:** cualquier cambio en `backend/app/schemas/` o en `domain/tipos.py` se avisa antes del commit (al equipo de frontend o al otro integrante del backend).
+9. **El contrato manda:** cualquier cambio en `backend/app/schemas/` o en `domain/contract.py` se avisa antes del commit (al equipo de frontend o al otro integrante del backend).
 10. **La propuesta entregada no se modifica.**
+11. **El código va en inglés; lo que leen las personas, en español:** clases, funciones, variables, archivos, campos del JSON, rutas y variables de entorno en inglés; docstrings, comentarios, mensajes, textos de la interfaz y documentación en español. Glosario en [`backend/CONVENCIONES.md` §4](backend/CONVENCIONES.md#4-estilo-de-código).
 
 ## Herramientas de calidad
 

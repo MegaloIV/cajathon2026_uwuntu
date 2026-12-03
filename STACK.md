@@ -26,7 +26,7 @@ Complementa al [`README.md`](README.md) (cómo se trabaja el backend y contrato 
                         ┌──────────────────────── backend/ (FastAPI, Python) ────────────────────────┐
  React (otro equipo)    │                                                                             │
  ──── HTTP + JSON ────▶ │ app/api/  ──▶  domain/  (NumPy, SciPy: escenarios, simulación, optimizador) │
-   contrato OpenAPI     │     │           agente/ (LLM por API: perfil y explicación)                 │
+   contrato OpenAPI     │     │           agent/ (LLM por API: perfil y explicación)                 │
    /api/v1/...          │     ▼                                                                       │
                         │  app/db/  ──▶  Supabase (PostgreSQL): catálogos, cartera, estado ENFEN,     │
                         │                evaluaciones                                                  │
@@ -119,7 +119,7 @@ Versiones mínimas, verificadas en PyPI el 03/12/2026. `uv.lock` fija la versió
 | --- | --- | --- |
 | Catálogos de giros y zonas | **Supabase** | Los consulta el frontend y los puede editar el equipo |
 | Cartera sintética de la Caja (clientes, giro, zona, historial) | **Supabase** | Datos tabulares que se consultan y se cruzan |
-| Estado ENFEN vigente (y su historial de cambios) | **Supabase** | `PUT /enfen/estado` lo cambia en la demo y debe persistir |
+| Estado ENFEN vigente (y su historial de cambios) | **Supabase** | `PUT /enfen/status` lo cambia en la demo y debe persistir |
 | Evaluaciones: entrada del analista + 3 cronogramas generados | **Supabase** | Historial de lo calculado; permite mostrar evaluaciones anteriores |
 | Padrón SUNAT, series BCRP, MIDAGRI, PISCO, capas CENEPRED | **Parquet** en `data/processed/` | Datos públicos pesados, de solo lectura, procesados antes de la demo |
 | Perfiles de temporada y exposición por zona ya calculados | **Parquet** (y copia en Supabase si el frontend los necesita) | El cálculo los lee en memoria |
@@ -133,7 +133,7 @@ Versiones mínimas, verificadas en PyPI el 03/12/2026. `uv.lock` fija la versió
 - **Mapas:** el GeoJSON de exposición se genera con geopandas en `scripts/`. PostGIS (disponible en Supabase) solo se activa si hace falta hacer consultas geográficas en vivo.
 
 ### 5.3 La demo no depende de internet
-Supabase está en la nube. Si el hub se queda sin conexión, **`POST /cronogramas` debe seguir funcionando**:
+Supabase está en la nube. Si el hub se queda sin conexión, **`POST /schedules` debe seguir funcionando**:
 - Catálogos, estado ENFEN y perfiles se cargan **al arrancar** y se guardan en memoria.
 - Si Supabase no responde al arrancar, se usan las copias de `data/fallback/` (`OFFLINE_MODE=true`).
 - Guardar una evaluación en Supabase **no bloquea** la respuesta: si falla, se registra en el log y se devuelven igual los cronogramas.
@@ -151,11 +151,11 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
 
 ## 6. Reglas por pieza
 
-### 6.1 Simulación (`domain/simulacion.py`)
+### 6.1 Simulación (`domain/simulation.py`)
 - NumPy vectorizado: ~1000 trayectorias × escenario × mes en un solo arreglo, sin bucles de Python por trayectoria.
 - **Semilla fija**: `np.random.default_rng(seed)`, con la semilla en la configuración. La demo debe dar los mismos números cada vez que se corre.
 
-### 6.2 Optimizador (`domain/optimizador.py`)
+### 6.2 Optimizador (`domain/optimizer.py`)
 - **El cronograma base (estacional) se optimiza en el escenario normal**: temporada del giro, ciclo productivo e ingresos del hogar. El Niño solo entra en el plan B ([entrevista con el mentor](docs/entrevista-mentor.md)).
 - **`scipy.optimize.linprog(method="highs")`**. Es un programa lineal:
 
@@ -167,20 +167,20 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
   | Cuota acorde a la capacidad | `c_t ≥ β · E[excedente_t]` en meses con ingreso |
   | Hábito de pago | `c_t ≥ c_min`, salvo en el período de gracia |
   | Período de gracia | total: `c_t = 0`; parcial: `c_t = intereses del mes` (restricciones de igualdad, siguen siendo lineales) |
-  | Costo acotado | `Σ c_t ≤ (1 + tope) · Σ cuota_fija` |
+  | Costo acotado | `Σ c_t ≤ (1 + tope) · Σ fixed_installment` |
 
 - **Objetivo: maximizar la holgura mínima** (excedente en el peor cuantil menos la cuota). Minimizar P(atraso) directamente exige variables enteras y es más lento.
 - **La P(atraso) de cada escenario se calcula después** con las trayectorias simuladas, para mostrarla.
 - Si el problema no tiene solución: se relaja ε, se reintenta y se informa al analista en la respuesta.
 - Tests obligatorios: siempre `VP ≥ VP fijo`, y `c_t ≥ c_min` fuera del período de gracia.
 
-### 6.3 Pronóstico del flujo (`domain/flujo.py`)
+### 6.3 Pronóstico del flujo (`domain/cash_flow.py`)
 - **Fases 1 y 2:** perfil de temporada por giro (BCRP, MIDAGRI) combinado con el perfil del cliente mediante un **promedio ponderado en NumPy**: con poca información del cliente pesa más el giro; con más información, el cliente.
 - **Fase 3 (si sobra tiempo):** PyMC, pero **nunca dentro de una petición**, porque el muestreo tarda minutos. Se ajusta con un script, se guardan los parámetros en `data/processed/` y la API solo los lee.
 
-### 6.4 Agente LLM (`agente/`)
+### 6.4 Agente LLM (`agent/`)
 - SDK `anthropic`, modelo **`claude-opus-5-5`** con esfuerzo `low`. Modelo y clave se leen de `.env` (`LLM_MODEL`, `LLM_API_KEY`).
-- **Salida estructurada con Pydantic**: `client.messages.parse(..., output_format=Perfil)` devuelve el perfil ya validado. No se parsea JSON a mano.
+- **Salida estructurada con Pydantic**: `client.messages.parse(..., output_format=ClientProfile)` devuelve el perfil ya validado. No se parsea JSON a mano.
 - **Timeout de unos 15 s.** Si falla o no hay internet: el frontend muestra el formulario manual del perfil y la explicación sale de una plantilla. **La demo no depende del LLM.**
 - Antes de enviar la conversación se eliminan nombres y documentos. **El LLM no decide la cuota**: solo extrae el perfil y explica.
 
@@ -189,9 +189,9 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
 - `domain/` no importa nada de FastAPI ni de la base de datos: se prueba solo y se puede usar desde un notebook.
 - **CORS** habilitado solo para el origen del frontend React (`FRONTEND_ORIGIN` en `.env`).
 - Todo cambio en `schemas/` se avisa al equipo de frontend antes del commit.
-- `POST /cronogramas` mide y devuelve `tiempo_calculo_ms`. Debe tardar menos de 60 s; el objetivo es menos de 5 s.
-- `GET /exposicion` devuelve GeoJSON estándar, listo para Leaflet en React.
-- `GET /planificacion/zonas` (gerentes regionales) se calcula con la cartera y los datos ya cargados en memoria; no corre la simulación completa en cada petición.
+- `POST /schedules` mide y devuelve `compute_time_ms`. Debe tardar menos de 60 s; el objetivo es menos de 5 s.
+- `GET /exposure` devuelve GeoJSON estándar, listo para Leaflet en React.
+- `GET /planning/zones` (gerentes regionales) se calcula con la cartera y los datos ya cargados en memoria; no corre la simulación completa en cada petición.
 
 ---
 
@@ -219,11 +219,11 @@ OFFLINE_MODE=false       # true → usa data/fallback, sin Supabase ni LLM
 SEED=2026                # semilla de la simulación
 
 # Parámetros de la Caja (supuestos hasta que los defina)
-EPSILON_ATRASO=0.10
-ALFA_EXCEDENTE=0.60
-BETA_CAPACIDAD=0.30      # cuota mínima como % del excedente en meses con ingreso
-UMBRAL_ALERTA_ZONA=0.30  # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
-TOPE_COSTO_TOTAL=0.05
+LATE_EPSILON=0.10
+SURPLUS_ALPHA=0.60
+CAPACITY_BETA=0.30      # cuota mínima como % del excedente en meses con ingreso
+ZONE_ALERT_THRESHOLD=0.30  # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
+TOTAL_COST_CAP=0.05
 ```
 
 ---

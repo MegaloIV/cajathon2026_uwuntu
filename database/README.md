@@ -81,14 +81,14 @@ backend/data/                     (en los contenedores: /data)
 ```
 
 **Flujo:**
-1. Los scripts de ETL escriben `processed/<nombre>.parquet`. El nombre debe ir en `snake_case`.
+1. Los scripts de ETL escriben `processed/<name>.parquet`. El nombre debe ir en `snake_case`.
 2. `build_catalog.py` crea la vista `<nombre>` para cada Parquet y luego ejecuta `views/*.sql` en orden. Si una vista derivada depende de un Parquet que todavía no existe, la omite con un aviso.
 3. La API abre el catálogo **en solo lectura** y fija la carpeta de los Parquet:
 
 ```python
-con = duckdb.connect("/data/duckdb/uwuntu.duckdb", read_only=True)
-con.execute("SET file_search_path = '/data/processed'")
-con.execute("SELECT * FROM empresas_por_distrito_rubro").df()
+conn = duckdb.connect("/data/duckdb/uwuntu.duckdb", read_only=True)
+conn.execute("SET file_search_path = '/data/processed'")
+conn.execute("SELECT * FROM companies_by_district_sector").df()
 ```
 
 **Reglas:**

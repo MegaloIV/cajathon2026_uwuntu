@@ -2,9 +2,9 @@
 
 **Para:** Jeffry · **De:** Matías (motor)
 
-Hoy el motor corre con un `ContextoDatos` **sintético** (`backend/tests/conftest.py`). Todos sus números son inventados para poder programar. En la demo, cada número tiene que salir de una fuente que podamos nombrar si el jurado pregunta "¿de dónde sale este 40 %?".
+Hoy el motor corre con un `DataContext` **sintético** (`backend/tests/conftest.py`). Todos sus números son inventados para poder programar. En la demo, cada número tiene que salir de una fuente que podamos nombrar si el jurado pregunta "¿de dónde sale este 40 %?".
 
-Este documento dice, **campo por campo del `ContextoDatos`**, de dónde sacar el dato, cómo calcularlo y qué usar si no llega a tiempo. El motor no cambia: solo lee lo que tú armes en `app/datos/contexto.py`.
+Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el dato, cómo calcularlo y qué usar si no llega a tiempo. El motor no cambia: solo lee lo que tú armes en `app/datasets/context.py`.
 
 > **URLs:** las marcadas con ✅ salen de la propuesta o son portales conocidos. Las marcadas con ⚠️ hay que comprobarlas antes de escribir el script.
 
@@ -12,23 +12,23 @@ Este documento dice, **campo por campo del `ContextoDatos`**, de dónde sacar el
 
 ## 1. Resumen
 
-| Campo del `ContextoDatos` | Fuente principal | Script | Bloque | Si no llega a tiempo |
+| Campo del `DataContext` | Fuente principal | Script | Bloque | Si no llega a tiempo |
 | --- | --- | --- | --- | --- |
-| `estacionalidad` | BCRP (series de La Libertad por sector) + MIDAGRI | `bcrp_sectores.py`, `midagri_calendario.py` | 1 | Series nacionales por sector (INEI/BCRP) |
-| `prob_base` | ICEN (IGP) | `icen.py` | 1 | Tabla fija documentada como supuesto |
-| `ajuste_enfen` | Comunicados ENFEN | `enfen_estado.py` | 1 | Multiplicadores fijos documentados |
-| `exposicion_zona` | CENEPRED / SIGRID | `cenepred.py` | 2 | Exposición por defecto; zonas de 2017 (INGEMMET) en alta |
-| `riesgo_zona_mes` | SENAMHI PISCO + exposición | `pisco_lluvia.py` | 2 | Noviembre a abril fijo × exposición |
-| `golpe` | BCRP (años análogos 1998, 2017, 2023) | `golpe_analogos.py` (nuevo) | 2 | Tabla fija documentada como supuesto |
-| `rubro_proveedor` | Padrón SUNAT + tabla manual | `sunat_padron.py` | 3 | Cada giro es su propio proveedor |
-| Catálogo de giros y zonas | Padrón SUNAT (ya descargado el 24/11/2026) | `sunat_padron.py` | 1 | — |
-| Variabilidad del ingreso (σ) | BCRP / ENAHO / datos de la Caja | `variabilidad.py` (nuevo) | 2 | Constantes actuales de `simulacion.py` |
+| `seasonality` | BCRP (series de La Libertad por sector) + MIDAGRI | `bcrp_sectors.py`, `midagri_calendar.py` | 1 | Series nacionales por sector (INEI/BCRP) |
+| `base_probabilities` | ICEN (IGP) | `icen.py` | 1 | Tabla fija documentada como supuesto |
+| `enfen_adjustment` | Comunicados ENFEN | `enfen_bulletins.py` | 1 | Multiplicadores fijos documentados |
+| `zone_exposure` | CENEPRED / SIGRID | `cenepred.py` | 2 | Exposición por defecto; zonas de 2017 (INGEMMET) en alta |
+| `zone_monthly_risk` | SENAMHI PISCO + exposición | `pisco_rainfall.py` | 2 | Noviembre a abril fijo × exposición |
+| `shock` | BCRP (años análogos 1998, 2017, 2023) | `shock_analogs.py` (nuevo) | 2 | Tabla fija documentada como supuesto |
+| `supplier_business_type` | Padrón SUNAT + tabla manual | `sunat_registry.py` | 3 | Cada giro es su propio proveedor |
+| Catálogo de giros y zonas | Padrón SUNAT (ya descargado el 24/11/2026) | `sunat_registry.py` | 1 | — |
+| Variabilidad del ingreso (σ) | BCRP / ENAHO / datos de la Caja | `income_variability.py` (nuevo) | 2 | Constantes actuales de `simulation.py` |
 
 ---
 
 ## 2. Detalle por campo
 
-### 2.1 `estacionalidad`: 12 factores por giro (promedio 1.0)
+### 2.1 `seasonality`: 12 factores por giro (promedio 1.0)
 **Fuentes:**
 - **BCRP**: *Síntesis de Actividad Económica de La Libertad* (mensual, sucursal Trujillo) y **BCRPData** ✅ `https://estadisticas.bcrp.gob.pe/estadisticas/series/`. Tiene series regionales mensuales por sector (agropecuario, pesca, minería, etc.) y API para descargarlas.
 - **MIDAGRI SIEA** ⚠️ `https://siea.midagri.gob.pe/`: calendario de siembras y cosechas y producción mensual por cultivo en La Libertad. Sirve para los giros agrícolas.
@@ -39,35 +39,35 @@ Este documento dice, **campo por campo del `ContextoDatos`**, de dónde sacar el
 1. Tomar al menos 5 años de serie mensual. **Excluir los años de Niño** (1998, 2017, 2023) para quedarse con la temporada de un año normal.
 2. Dividir cada mes entre el promedio móvil de 12 meses centrado (quita la tendencia).
 3. Promediar por mes calendario y normalizar para que los 12 factores promedien 1.0.
-4. Cada giro del catálogo SUNAT usa la serie de su sector (`giro_sector`).
+4. Cada giro del catálogo SUNAT usa la serie de su sector (`business_type_sector`).
 
-**Salida:** `estacionalidad_giro.parquet` (`giro`, `mes`, `factor`, `fuente`, `serie_id`).
+**Salida:** `business_seasonality.parquet` (`business_type`, `month`, `factor`, `source`, `series_id`).
 
-**Extra para el agro:** los meses entre siembra y cosecha del calendario MIDAGRI sirven como sugerencia de `meses_sin_ingreso` para el formulario y el agente.
+**Extra para el agro:** los meses entre siembra y cosecha del calendario MIDAGRI sirven como sugerencia de `no_income_months` para el formulario y el agente.
 
-### 2.2 `prob_base`: probabilidad base de cada escenario
+### 2.2 `base_probabilities`: probabilidad base de cada escenario
 **Fuente:** **ICEN** (Índice Costero El Niño, IGP), serie mensual desde 1950. La propuesta dice "ubicar el archivo vigente" ⚠️.
 
 **Cálculo:**
 1. Para cada verano (diciembre a abril), tomar el valor máximo del ICEN.
 2. Clasificarlo con las categorías del ENFEN ⚠️ (comprobar los umbrales en la nota técnica del ENFEN): neutra, cálida débil o moderada, fuerte, extraordinaria.
-3. Asignarlo a nuestro escenario: neutra → `normal`, débil o moderada → `lluvias_fuertes`, fuerte → `nino_fuerte`, extraordinaria → `nino_extraordinario`.
-4. `prob_base` = frecuencia histórica de cada escenario.
+3. Asignarlo a nuestro escenario: neutra → `normal`, débil o moderada → `heavy_rains`, fuerte → `strong_nino`, extraordinaria → `extreme_nino`.
+4. `base_probabilities` = frecuencia histórica de cada escenario.
 
-**Salida:** `prob_base.parquet` (`escenario`, `probabilidad`, `n_anios`, `periodo`).
+**Salida:** `base_probabilities.parquet` (`scenario`, `probability`, `n_years`, `periodo`).
 
-### 2.3 `ajuste_enfen`: cómo cambian las probabilidades según el estado
+### 2.3 `enfen_adjustment`: cómo cambian las probabilidades según el estado
 **Fuente:** **comunicados oficiales del ENFEN** ✅ `https://www.gob.pe/institucion/senamhi/colecciones/1308-comunicados-enfen` (PDF; leer con `pdfplumber`).
 
 **Cálculo:** hay que comprobar si los comunicados traen una **tabla de probabilidades por magnitud** del Niño costero para el verano. Si la traen:
-- `ajuste_enfen[estado][escenario] = prob_enfen[escenario] / prob_base[escenario]`. Así no cambia el contrato y usamos la probabilidad oficial.
-- Guardar el estado vigente (`no_activo`, `vigilancia`, `alerta`), la fecha y el número de comunicado en Supabase, con copia en `data/fallback/`.
+- `enfen_adjustment[status][scenario] = enfen_prob[scenario] / base_probabilities[scenario]`. Así no cambia el contrato y usamos la probabilidad oficial.
+- Guardar el estado vigente (`inactive`, `watch`, `alert`), la fecha y el número de comunicado en Supabase, con copia en `data/fallback/`.
 
 Si no traen esa tabla: multiplicadores fijos por estado, documentados como supuesto.
 
-**Salida:** `ajuste_enfen.parquet` + tabla `estado_enfen` en Supabase.
+**Salida:** `enfen_adjustment.parquet` + tabla `enfen_status` en Supabase.
 
-### 2.4 `exposicion_zona`: peligro de inundación o huaico por distrito (0 a 1)
+### 2.4 `zone_exposure`: peligro de inundación o huaico por distrito (0 a 1)
 **Fuentes:**
 - **CENEPRED / SIGRID** ✅ `https://sigrid.cenepred.gob.pe/`: capas de susceptibilidad a inundación y a movimientos en masa (huaicos).
 - **INGEMMET**, estudio de la quebrada San Ildefonso ✅ `https://app.ingemmet.gob.pe/biblioteca/pdf/Repo-1937-31.pdf`: zonas afectadas en 2017, para validar.
@@ -75,20 +75,20 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 
 **Cálculo:** por distrito, la proporción de **negocios** (Overture) en zonas de susceptibilidad alta o muy alta. Si no se cruzan puntos, usar la proporción de área. Si hay dos capas, tomar el máximo. Validación: El Porvenir, Florencia de Mora, Trujillo y Víctor Larco (afectados en 2017) deben salir altos.
 
-**Salida:** `exposicion_zona.parquet` (`zona`, `exposicion`, `metodo`) + GeoJSON para `GET /exposicion`.
+**Salida:** `zone_exposure.parquet` (`zone`, `exposure`, `method`) + GeoJSON para `GET /exposure`.
 
-### 2.5 `riesgo_zona_mes`: probabilidad de impacto por zona y mes
+### 2.5 `zone_monthly_risk`: probabilidad de impacto por zona y mes
 **Fuente:** **SENAMHI PISCO**, lluvia mensual en grilla desde 1981, en NetCDF. Se suele descargar del IRI Data Library ⚠️ (`iridl.ldeo.columbia.edu`, colección SENAMHI PISCO).
 
 **Cálculo:**
 1. Lluvia promedio por mes en la grilla de cada distrito → forma de la temporada de lluvias (0 a 1).
-2. `riesgo_zona_mes = exposicion_zona × forma_lluvias`, como dice tu bloque 2.
+2. `zone_monthly_risk = zone_exposure × rain_profile`, como dice tu bloque 2.
 
 **Si no llega:** noviembre a abril con la forma fija de la fixture × exposición.
 
-**Salida:** `riesgo_zona_mes.parquet` (`zona`, `mes`, `riesgo`).
+**Salida:** `zone_monthly_risk.parquet` (`zone`, `month`, `risk`).
 
-### 2.6 `golpe`: cuánto cae el ingreso de cada giro en cada escenario
+### 2.6 `shock`: cuánto cae el ingreso de cada giro en cada escenario
 **Fuente:** **series mensuales del BCRP por sector en La Libertad** (las mismas de 2.1), en los **años análogos**.
 
 **Cálculo:**
@@ -98,17 +98,17 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 
 **Respaldo para contar en la demo:** Andina reporta S/ 2,491 millones en deudas mype reprogramadas por el Niño de 2017 ✅.
 
-**Salida:** `golpe.parquet` (`escenario`, `sector`, `caida`, `anio_analogo`).
+**Salida:** `shock.parquet` (`scenario`, `sector`, `drop`, `analog_year`).
 
-### 2.7 `rubro_proveedor`: contagio por proveedores (bloque 3)
+### 2.7 `supplier_business_type`: contagio por proveedores (bloque 3)
 **Fuente:** padrón SUNAT (rubros por distrito) + una **tabla manual corta** (por ejemplo, calzado ← curtiembre y cuero). Solo para los giros de la demo.
 
 ### 2.8 Variabilidad del ingreso (propuesta nueva)
-Hoy `simulacion.py` usa constantes inventadas: ±20 % de un mes a otro y ±10 % de un año a otro. Se pueden calibrar así:
+Hoy `simulation.py` usa constantes inventadas: ±20 % de un mes a otro y ±10 % de un año a otro. Se pueden calibrar así:
 - **Variación anual por giro:** desviación estándar del crecimiento interanual de la serie BCRP de su sector.
 - **Variación mensual:** **INEI ENAHO** ✅ `https://proyectos.inei.gob.pe/microdatos/` (ingresos de independientes por oficio; falta ver si alcanza la muestra para La Libertad) o el historial de los datos sintéticos de la Caja.
 
-**Esto requiere agregar un campo al `ContextoDatos`** (por ejemplo, `sigma_anual: dict[str, float]`). Lo vemos juntos como cambio de `tipos.py`.
+**Esto requiere agregar un campo al `DataContext`** (por ejemplo, `sigma_anual: dict[str, float]`). Lo vemos juntos como cambio de `contract.py`.
 
 ---
 
@@ -126,13 +126,13 @@ No entran en el motor para la final. Los dejamos anotados para contar en la demo
 
 ## 4. Reglas para todos los Parquet
 
-- Cada Parquet lleva las columnas **`fuente`** y **`fecha_descarga`**. Así, si el jurado pregunta, mostramos de dónde sale cada número.
-- Todo valor que no salga de una fuente se marca como **`supuesto`** en la columna `fuente`. Así sabemos qué falta.
+- Cada Parquet lleva las columnas **`source`** y **`downloaded_on`**. Así, si el jurado pregunta, mostramos de dónde sale cada número.
+- Todo valor que no salga de una fuente se marca como **`supuesto`** en la columna `source`. Así sabemos qué falta.
 - **Cobertura total:** todo giro y toda zona del catálogo tienen valor en cada campo. Si falta alguno, se usa el de su sector o un valor por defecto documentado (ya lo dice el contrato).
 - **Privacidad:** de SUNAT solo se guardan agregados por zona y rubro, nunca RUC ni razón social.
 
 ## 5. Orden sugerido
 
-1. **Bloque 1:** `estacionalidad` (BCRP), `prob_base` (ICEN) y `ajuste_enfen` (ENFEN). Con eso el motor deja de usar la fixture en lo que se ve en la demo.
-2. **Bloque 2:** `exposicion_zona` (CENEPRED), `riesgo_zona_mes` y `golpe` (años análogos). Son lo que necesitan el plan B y la alerta temprana.
+1. **Bloque 1:** `seasonality` (BCRP), `base_probabilities` (ICEN) y `enfen_adjustment` (ENFEN). Con eso el motor deja de usar la fixture en lo que se ve en la demo.
+2. **Bloque 2:** `zone_exposure` (CENEPRED), `zone_monthly_risk` y `shock` (años análogos). Son lo que necesitan el plan B y la alerta temprana.
 3. **Si sobra tiempo:** PISCO, variabilidad calibrada y contagio por proveedores.
