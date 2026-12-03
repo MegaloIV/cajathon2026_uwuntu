@@ -1,5 +1,7 @@
 """Punto de entrada del motor: lo que llama la API."""
 
+from dataclasses import replace
+
 import numpy as np
 
 from app.domain.cash_flow import expected_business_income
@@ -109,23 +111,30 @@ def generate_schedules(
         grace,
     )
 
+    seasonal_schedule = _build(
+        "seasonal", seasonal.installments, months, req, surplus, probs, grace
+    )
+    reserve_schedule = _build(
+        "seasonal_plan_b", seasonal.installments, months, req, surplus, probs, grace, reserve
+    )
+    notices = list(seasonal.notices)
+    if reserve is not None and not (
+        reserve_schedule.p_late["strong_nino"] < seasonal_schedule.p_late["strong_nino"]
+    ):
+        reserve_schedule = replace(seasonal_schedule, kind="seasonal_plan_b")
+        notices.append(
+            "El plan B no se ofrece: en esta zona no reduce el riesgo de atraso "
+            "frente al cronograma estacional."
+        )
+
     return ScheduleResult(
         scenarios=probs,
         enfen_status=status,
         early_warning=early_warning(req, ctx, p),
         schedules=[
             _build("fixed", fixed_installments, months, req, surplus, probs),
-            _build("seasonal", seasonal.installments, months, req, surplus, probs, grace),
-            _build(
-                "seasonal_plan_b",
-                seasonal.installments,
-                months,
-                req,
-                surplus,
-                probs,
-                grace,
-                reserve,
-            ),
+            seasonal_schedule,
+            reserve_schedule,
         ],
-        notices=seasonal.notices,
+        notices=notices,
     )

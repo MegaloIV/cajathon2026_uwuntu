@@ -117,7 +117,7 @@ def test_contract_defaults_are_compatible_and_independent():
     assert second.installments_if_accepted == []
 
 
-@pytest.mark.parametrize("household_income", [0, 10_000])
+@pytest.mark.parametrize("household_income", [0, 3_000])
 def test_agricultural_accepted_schedule_respects_grace(
     ctx, parameters, shoemaker_request, household_income
 ):
@@ -175,11 +175,28 @@ def test_offer_guarantees_for_all_businesses_and_zones(
     ctx, parameters, shoemaker_request, business_type, zone
 ):
     req = replace(shoemaker_request, business_type=business_type, zone=zone)
-    fixed, _, reserve = generate_schedules(req, "alert", ctx, parameters).schedules
+    fixed, seasonal, reserve = generate_schedules(req, "alert", ctx, parameters).schedules
     offer = reserve.plan_b
     if offer is not None:
+        assert reserve.p_late["strong_nino"] < seasonal.p_late["strong_nino"]
         accepted = np.array([value for _, value in offer.installments_if_accepted])
         assert lender_pv(accepted, req.annual_rate) >= fixed.lender_pv - 1e-9
         assert lender_pv(accepted, req.annual_rate) >= req.amount
         assert np.all(accepted >= minimum_installment(fixed.installments[0][1]))
         assert accepted.sum() <= (1 + parameters.total_cost_cap) * fixed.client_total_cost
+
+
+def test_no_offer_when_strong_nino_risk_is_equal(ctx, parameters, shoemaker_request):
+    req = replace(
+        shoemaker_request,
+        profile=replace(shoemaker_request.profile, other_household_income=100_000),
+    )
+    result = generate_schedules(req, "alert", ctx, parameters)
+    _, seasonal, reserve = result.schedules
+    assert seasonal.p_late["strong_nino"] == 0.0
+    assert reserve.plan_b is None
+    assert reserve == replace(seasonal, kind="seasonal_plan_b")
+    assert (
+        "El plan B no se ofrece: en esta zona no reduce el riesgo de atraso "
+        "frente al cronograma estacional."
+    ) in result.notices
