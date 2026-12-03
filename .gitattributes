@@ -1,0 +1,17 @@
+# Saltos de línea LF en el repositorio, también para quien trabaja en Windows.
+* text=auto eol=lf
+
+# Scripts que deben ejecutarse tal cual
+*.sh text eol=lf
+.githooks/* text eol=lf
+
+# Binarios
+*.pdf binary
+*.png binary
+*.jpg binary
+*.parquet binary
+*.duckdb binary
+
+# Archivos generados: no ensucian los diffs
+backend/uv.lock linguist-generated=true -diff
+frontend/pnpm-lock.yaml linguist-generated=true -diff

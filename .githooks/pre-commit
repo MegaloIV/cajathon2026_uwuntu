@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Revisión rápida antes de cada commit. Se activa una vez por clon:
+#   git config core.hooksPath .githooks
+# Los checks completos (pyright, pytest, build) corren en CI con cada push.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+fallo=0
+
+echo "▸ secretos y archivos prohibidos"
+.githooks/revisar-secretos || fallo=1
+
+# Backend: formato y lint con ruff (rápido)
+if printf '%s\n' "$staged" | grep -qE '^backend/.*\.(py|toml)$'; then
+  echo "▸ backend: ruff"
+  if command -v uv >/dev/null 2>&1; then
+    if ! (cd backend && uv run --quiet ruff format --check . >/dev/null && uv run --quiet ruff check --quiet .); then
+      echo "  ✗ ruff encontró problemas. Corrige con: cd backend && uv run ruff format . && uv run ruff check --fix ." >&2
+      fallo=1
+    fi
+  else
+    echo "  ! uv no está instalado: se omite ruff (CI lo revisará)" >&2
+  fi
+fi
+
+# Frontend: prettier y eslint, solo si la base de Vite ya existe con sus dependencias
+if printf '%s\n' "$staged" | grep -q '^frontend/' && [ -d frontend/node_modules ]; then
+  echo "▸ frontend: prettier y eslint"
+  mapfile -t archivos_fe < <(printf '%s\n' "$staged" | grep -E '^frontend/.*\.(ts|tsx|js|jsx|css|json|md|html)$' | sed 's#^frontend/##')
+  if [ "${#archivos_fe[@]}" -gt 0 ]; then
+    if [ -x frontend/node_modules/.bin/prettier ]; then
+      (cd frontend && node_modules/.bin/prettier --check "${archivos_fe[@]}" >/dev/null) \
+        || { echo "  ✗ prettier: corrige con: cd frontend && pnpm format" >&2; fallo=1; }
+    fi
+    (cd frontend && pnpm --silent lint) || { echo "  ✗ eslint encontró problemas" >&2; fallo=1; }
+  fi
+fi
+
+if [ "$fallo" -ne 0 ]; then
+  echo "Commit cancelado. Solo en una emergencia: git commit --no-verify (CI lo revisará igual)." >&2
+fi
+exit "$fallo"
