@@ -1,0 +1,130 @@
+@import "@fontsource-variable/figtree/wght.css";
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --font-body: "Figtree Variable";
+  --font-display: "Bricolage Grotesque Variable";
+
+  --bg: #ffffff;
+  --hoja: #f7f3f2;
+  --surface: #ffffff;
+  --surface-alt: #fafafa;
+  --sunken: #f5f3f3;
+  --sep: #eeebea;
+  --sep-strong: #dcd2d0;
+  --text: #1d1d1f;
+  --muted: #6e6a6b;
+  --faint: #9a9293;
+
+  --brand: #e81f0e;
+  --brand-bright: #f5220f;
+  --brand-hover: #c9180a;
+  --brand-soft: #fdebe8;
+  --brand-ink: #a3150a;
+  --coral: #ff6a4d;
+  --rose: #ff9a8a;
+
+  --ok: #1f8a4c;
+  --ok-soft: #e4f4ea;
+  --warn: #c2660a;
+  --warn-soft: #fdf0e0;
+  --bad: #9b1c5a;
+  --bad-soft: #f8e5ee;
+
+  --scenario-normal: #a39b9c;
+  --scenario-rains: #3b82f6;
+  --scenario-strong: #f08a24;
+  --scenario-extreme: #9b1c5a;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  caret-color: var(--brand);
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+@layer components {
+  .panel,
+  .glass {
+    position: relative;
+    background: #fff;
+    box-shadow:
+      0 1px 2px rgba(60, 20, 10, 0.04),
+      0 12px 32px -20px rgba(60, 20, 10, 0.16);
+  }
+  .glass-red {
+    position: relative;
+    color: #fff;
+    background: var(--brand);
+  }
+  .glass-on-red {
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.pressable {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms ease,
+    box-shadow 200ms ease,
+    opacity 160ms ease,
+    color 160ms ease;
+}
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition:
+      transform 280ms var(--ease-out),
+      box-shadow 280ms var(--ease-out);
+  }
+  .lift:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px -12px rgba(20, 10, 10, 0.12);
+  }
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.striped {
+  background: repeating-linear-gradient(135deg, var(--brand) 0 5px, var(--rose) 5px 10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active:not(:disabled),
+  .lift:hover {
+    transform: none;
+  }
+}
+
+::selection {
+  background: #ffd2ca;
+  color: #5a0d05;
+}
