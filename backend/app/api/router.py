@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api import (
     catalogs,
     enfen,
+    evaluations,
     exposure,
     planning,
     portfolio,
@@ -19,6 +20,7 @@ for module in (
     catalogs,
     profile,
     schedules,
+    evaluations,
     restructuring,
     portfolio,
     planning,

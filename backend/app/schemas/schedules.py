@@ -2,6 +2,7 @@
 
 from datetime import date
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field
 
@@ -156,10 +157,20 @@ class SchedulesResponse(OutputModel):
     )
     notices: list[str]
     compute_time_ms: int
+    evaluation_id: UUID | None = Field(
+        default=None,
+        description="Id con el que se guarda la evaluación (en segundo plano), para seguir el "
+        "flujo del plan B en /evaluations/{evaluation_id}/plan-b; null si no se guarda (sin "
+        "Supabase u OFFLINE_MODE)",
+    )
 
     @classmethod
     def from_domain(
-        cls, r: ScheduleResult, elapsed_ms: int, extra_notices: list[str]
+        cls,
+        r: ScheduleResult,
+        elapsed_ms: int,
+        extra_notices: list[str],
+        evaluation_id: UUID | None = None,
     ) -> "SchedulesResponse":
         return cls(
             scenarios=r.scenarios,  # pyright: ignore[reportArgumentType]
@@ -170,6 +181,7 @@ class SchedulesResponse(OutputModel):
             schedules=[ScheduleModel.from_domain(c) for c in r.schedules],
             notices=[*r.notices, *extra_notices],
             compute_time_ms=elapsed_ms,
+            evaluation_id=evaluation_id,
         )
 
 

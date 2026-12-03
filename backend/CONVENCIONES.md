@@ -111,7 +111,7 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
   | solicitud, contexto de datos, parámetros, resultado | `LoanRequest`, `DataContext`, `Parameters`, `ScheduleResult` |
   | saldo neto, cuotas de otros créditos, saldo de capital | `net_surplus`, `other_debt_payments`, `outstanding_principal` |
   | reprogramación, refinanciamiento, sobreendeudamiento | `reschedule`, `refinance`, `over_indebtedness` |
-  | plan B ofrecido / aceptado / rechazado / confirmado | `offered`, `accepted`, `rejected`, `confirmed` |
+  | plan B sin ofrecer / ofrecido / aceptado / rechazado / confirmado | `not_offered`, `offered`, `accepted`, `rejected`, `confirmed` |
   | tiempo de recuperación | `recovery_time_months` |
   | esquema Pydantic de entrada / salida | `…Request` / `…Response`, o `…Model` si es una pieza (`ScheduleModel`) |
 

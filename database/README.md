@@ -72,6 +72,7 @@ npx supabase migration list --remote="$DATABASE_URL"    # cuáles están aplicad
 | `20261203000001_perfiles` | `perfiles` (1:1 con `auth.users`), su RLS y el trigger que la llena al registrarse |
 | `20261203000002_rol_gerente_regional` | Roles de gerencia en `perfiles.rol` |
 | `20261203000003_create_base` | `zones`, `business_types`, `zone_business_types` (conteo SUNAT agregado), `enfen_status` (historial) con la vista `enfen_status_current`, y `evaluations`. RLS: con sesión se leen catálogos, ENFEN y las evaluaciones propias; solo la API escribe |
+| `20261203000004_plan_b_offer` | `evaluations.plan_b_status` (`not_offered` → `offered` → `accepted`/`rejected`; `accepted` → `confirmed`) y `plan_b_status_history` (quién, cuándo, de qué estado a cuál, nota), con check de transiciones válidas. RLS: cada asesor lee el historial de sus evaluaciones; solo la API escribe |
 
 ### Comprobar la conexión
 

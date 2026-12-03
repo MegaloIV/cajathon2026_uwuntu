@@ -7,6 +7,7 @@ from fastapi import Depends, Request
 from app.config import Settings, get_settings
 from app.datasets.context import LoadedData
 from app.datasets.enfen_status import EnfenStore
+from app.db.evaluations import EvaluationStore, PoolEvaluationStore
 from app.domain.contract import DataContext, LoanRequest, Parameters
 
 
@@ -34,6 +35,12 @@ def get_data_notices(request: Request) -> list[str]:
     return list(request.app.state.data_notices)
 
 
+def get_evaluation_store(request: Request) -> EvaluationStore | None:
+    """Evaluaciones en Supabase, o None si la API trabaja sin base (OFFLINE_MODE)."""
+    pool = getattr(request.app.state, "pool", None)
+    return None if pool is None else PoolEvaluationStore(pool)
+
+
 def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Parameters:
     return Parameters(
         late_epsilon=settings.late_epsilon,
@@ -51,3 +58,4 @@ CatalogDep = Annotated[LoadedData, Depends(get_catalog)]
 PortfolioDep = Annotated[list[LoanRequest], Depends(get_portfolio)]
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]
 ParametersDep = Annotated[Parameters, Depends(get_parameters)]
+EvaluationStoreDep = Annotated[EvaluationStore | None, Depends(get_evaluation_store)]
