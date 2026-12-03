@@ -6,6 +6,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.agent.llm import create_llm
 from app.api.router import api_router
 from app.config import Settings, get_settings
 from app.datasets.context import LoadedData, load_data
@@ -52,11 +53,16 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         app.state.enfen, enfen_notices = load_enfen_store(pool, fallback_enfen)
         app.state.data_notices = [*data.notices, *enfen_notices]
         app.state.pool = pool
+        # Cliente del LLM: None sin LLM_API_KEY o con OFFLINE_MODE (respaldos sin LLM).
+        llm = create_llm(settings)
+        app.state.llm = llm
         try:
             yield
         finally:
             if pool is not None:
                 pool.close()
+            if llm is not None:
+                llm.client.close()
 
     return lifespan
 

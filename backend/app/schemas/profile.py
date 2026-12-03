@@ -9,14 +9,22 @@ from app.schemas.common import InputModel, MonthOfYear, OutputModel, Soles
 
 
 class ClientProfileModel(InputModel):
-    strong_months: list[MonthOfYear] = Field(default_factory=list)
-    weak_months: list[MonthOfYear] = Field(default_factory=list)
+    strong_months: list[MonthOfYear] = Field(
+        default_factory=list, description="Meses en que el negocio vende más que en un mes típico"
+    )
+    weak_months: list[MonthOfYear] = Field(
+        default_factory=list, description="Meses en que el negocio vende menos que en un mes típico"
+    )
     no_income_months: list[MonthOfYear] = Field(
         default_factory=list,
         description="Ciclo productivo sin ingreso del negocio (p. ej. de la siembra a la cosecha)",
     )
-    typical_monthly_income: Soles = Field(gt=0)
-    fixed_expenses: Soles
+    typical_monthly_income: Soles = Field(
+        gt=0, description="Ventas o ingresos del negocio en un mes típico"
+    )
+    fixed_expenses: Soles = Field(
+        description="Gastos mensuales del negocio y del hogar, sin las cuotas de créditos"
+    )
     other_household_income: Soles = Field(
         default=0.0, description="Ingresos del hogar fuera del negocio (p. ej. del cónyuge)"
     )
