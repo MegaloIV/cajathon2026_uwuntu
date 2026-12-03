@@ -43,6 +43,9 @@ Documentos de referencia:
 ├── database/             DuckDB (catálogo sobre los Parquet) y su servicio de Docker Compose
 ├── supabase/migrations/  esquema de Supabase (PostgreSQL), aplicado con `npx supabase db push`
 ├── docs/                 documentación del equipo
+├── .githooks/            hooks de git del equipo: secretos, ruff, formato del commit
+├── .github/workflows/    CI en GitHub Actions
+├── .editorconfig         formato básico para cualquier editor
 ├── .env.equipo           variables compartidas, las secretas cifradas con dotenvx (sí se versiona)
 └── .env.example          referencia de variables (frontend y backend)
 ```
@@ -60,6 +63,13 @@ Documentos de referencia:
 | `database/` | Catálogo DuckDB con una vista por Parquet | DuckDB, Docker Compose | Jeffry |
 | `supabase/` | Esquema y autenticación de la base principal | Supabase CLI | Backend + JuanDiego (Auth) |
 | `frontend/` | Pantallas del asesor y de los gerentes regionales | React, Vite, TypeScript | Equipo de frontend |
+
+## Primera vez (cada clon)
+
+```bash
+git config core.hooksPath .githooks       # activa los hooks del equipo (secretos, ruff, mensaje de commit)
+```
+Después, generar el `.env` (abajo) e instalar el backend con `uv sync`.
 
 ## Cómo ejecutar
 
@@ -88,9 +98,47 @@ cd frontend && pnpm install && pnpm dev                          # http://localh
 9. **El contrato manda:** cualquier cambio en `backend/app/schemas/` o en `domain/tipos.py` se avisa antes del commit (al equipo de frontend o al otro integrante del backend).
 10. **La propuesta entregada no se modifica.**
 
+## Herramientas de calidad
+
+| Herramienta | Archivo | Cuándo corre | Qué revisa |
+| --- | --- | --- | --- |
+| EditorConfig | `.editorconfig` | Al guardar en el editor | UTF-8, saltos LF, sangría (4 en Python, 2 en el resto) |
+| Git | `.gitattributes` | Siempre | Saltos de línea LF también en Windows |
+| Hook `pre-commit` | `.githooks/pre-commit` | Cada commit | Secretos y archivos prohibidos; ruff en el backend; prettier y eslint en el frontend |
+| Hook `commit-msg` | `.githooks/commit-msg` | Cada commit | Formato del mensaje (abajo) |
+| Revisión de secretos | `.githooks/revisar-secretos` | Hook y CI | Claves, cadenas de conexión, `.env`, `.env.keys`, configuración de IA, variables sin cifrar en `.env.equipo` |
+| CI | `.github/workflows/ci.yml` | Cada push a `main` | Secretos, y lo completo: ruff, pyright y pytest del backend; prettier, lint y build del frontend |
+
+Detalle de las reglas de cada lado: [`backend/CONVENCIONES.md`](backend/CONVENCIONES.md) y [`frontend/CONVENCIONES.md`](frontend/CONVENCIONES.md). **Si CI falla en `main`, arreglarlo es la prioridad** de quien subió el commit.
+
+## Commits
+
+```text
+<tipo>(<ámbito>): <descripción>
+
+<cuerpo opcional: qué y por qué>
+```
+
+| Tipo | Para |
+| --- | --- |
+| `feat` | Funcionalidad nueva |
+| `fix` | Corrección de un error |
+| `refactor` | Cambio de código sin cambiar el comportamiento |
+| `test` | Tests |
+| `docs` | Documentación |
+| `data` | Scripts de ETL o datos de respaldo |
+| `perf` | Rendimiento |
+| `build` | Dependencias, Docker |
+| `ci` | GitHub Actions y hooks |
+| `chore` | Mantenimiento que no encaja en lo anterior |
+
+- **Ámbito** (opcional): `api`, `motor`, `db`, `datos`, `agente`, `etl`, `frontend`, `infra`, `docs`.
+- **Descripción** en español, en minúsculas, en imperativo de tercera persona (`agrega`, `corrige`, `elimina`), sin punto final y con la primera línea de 72 caracteres como máximo.
+- **Sin líneas de atribución** a herramientas de IA (`Co-Authored-By`, "Generated with…").
+- Ejemplos: `feat(motor): agrega período de gracia parcial`, `fix(api): devuelve 422 si el giro no existe`, `data(etl): agrega padrón SUNAT por distrito y rubro`.
+
 ## Forma de trabajo
 
 - **Todo se trabaja en `main`**, con commits pequeños: `git pull --rebase` antes de cada push, y los checks deben pasar.
-- Commits en español y en imperativo (`agrega …`, `corrige …`), sin líneas de atribución a herramientas.
 - Cada carpeta tiene un dueño (tabla de arriba): si hace falta tocar la de otro, se avisa primero.
 - Si una tarea depende de algo que aún no existe, se usa el mock o la fixture del contrato y se sigue: nunca se espera.

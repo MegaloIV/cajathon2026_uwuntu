@@ -177,7 +177,8 @@ Se trabaja en este orden. **No se pasa al siguiente bloque sin cerrar el punto d
 - **Se trabaja en `main`**, que debe funcionar siempre para la demo: commits pequeños, `git pull --rebase` antes de cada push y los checks pasando.
 - **Revisión cruzada:** cada uno lee los commits del otro al hacer pull, y comenta en el grupo lo que vea raro. Así los dos conocen todo el código antes de la demo.
 - **Convenciones de código:** [`backend/CONVENCIONES.md`](../../backend/CONVENCIONES.md).
-- **Commits:** en español, en imperativo: `agrega restricción de VP al optimizador`.
+- **Commits:** `<tipo>(<ámbito>): <descripción>`, por ejemplo `feat(motor): agrega restricción de VP` ([AGENTS.md](../../AGENTS.md#commits)).
+- **Hooks:** cada uno ejecuta una vez `git config core.hooksPath .githooks` en su clon.
 - **Terminado** significa: tests pasando, `ruff check`, `ruff format` y `pyright` sin errores, y subido a `main`.
 - **Variables nuevas:** se agregan a `.env.equipo` con dotenvx y se avisa en el grupo ([entorno.md](../entorno.md)).
 - **Bloqueos:** si una tarea depende del otro y no está, se usa el mock o la fixture del contrato y se sigue. Nunca se espera.

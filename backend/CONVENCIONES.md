@@ -1,118 +1,161 @@
 # Convenciones del backend
 
-Reglas para escribir código en `backend/`, para personas y agentes de IA. Las tecnologías y sus versiones están en [STACK.md](../STACK.md); el reparto de tareas, en [docs/backend/](../docs/backend/README.md).
+Reglas para escribir código en `backend/`, para personas y agentes de IA. Las tecnologías y sus versiones están en [STACK.md](../STACK.md); el reparto de tareas, en [docs/backend/](../docs/backend/README.md); las reglas comunes del repositorio (commits, secretos), en [AGENTS.md](../AGENTS.md).
 
-## Comandos
+**La mayoría de estas reglas las revisan las herramientas solas.** Lo que no se puede automatizar está marcado con 👁 y se cuida al revisar los commits del otro.
+
+---
+
+## 1. Comandos
 
 Todo se ejecuta desde `backend/` con **uv**: no se usa `pip` ni se activa el entorno a mano.
 
 ```bash
 uv sync                                   # instala dependencias (incluye el grupo dev)
 uv run uvicorn app.main:app --reload      # API en http://localhost:8000/docs
-uv run pytest                             # tests
-uv run ruff check . --fix                 # lint
-uv run ruff format .                      # formato
+uv run pytest                             # tests (-m "not lento" para saltar los lentos)
+uv run ruff format .                      # formatea
+uv run ruff check --fix .                 # lint y arreglos automáticos
 uv run pyright                            # tipos
 uv add <paquete>                          # dependencia nueva (actualiza pyproject.toml y uv.lock)
 uv add --group etl <paquete>              # dependencia solo para los scripts de ETL
-uv run --group etl python scripts/<fuente>.py
 ```
 
-**Antes de cada commit:**
+**Antes de cada commit** (el hook ya corre ruff; esto es la revisión completa):
 ```bash
-uv run ruff format . && uv run ruff check . && uv run pyright && uv run pytest
+uv run ruff format . && uv run ruff check --fix . && uv run pyright && uv run pytest
 ```
-Todo debe pasar sin errores.
 
-## Estructura y capas
+## 2. Qué revisa cada herramienta
+
+| Herramienta | Dónde corre | Qué revisa |
+| --- | --- | --- |
+| **ruff format** | hook + CI | Formato: líneas de 100, comillas dobles, imports ordenados |
+| **ruff check** | hook + CI | Errores comunes, nombres, sintaxis moderna, seguridad (SQL con f-strings), `print`, `os.environ`, código comentado, NumPy, FastAPI, pytest, **imports prohibidos por capa** |
+| **pyright** (`standard`) | CI | Tipos; en `app/` todo parámetro debe estar anotado |
+| **pytest** | CI | Tests, incluidas las garantías del motor |
+| **revisar-secretos** | hook + CI | Secretos, `.env`, `.env.keys`, configuración de IA, variables sin cifrar en `.env.equipo` |
+| **commit-msg** | hook | Formato del mensaje (ver AGENTS.md) |
+
+Configuración: `pyproject.toml` (`[tool.ruff]`, `[tool.pyright]`, `[tool.pytest]`) y `app/domain/ruff.toml` (imports prohibidos en el motor). Para ver por qué ruff marca algo: `uv run ruff rule <código>`, por ejemplo `uv run ruff rule TID251`.
+
+**No silenciar reglas a mano.** Un `# noqa` o `# type: ignore` solo con el código de la regla y un motivo: `# noqa: S608  # la tabla viene de una lista fija`. Si una regla molesta en todo el proyecto, se discute y se cambia en `pyproject.toml`.
+
+## 3. Estructura y capas
 
 ```text
 backend/
 ├── app/
 │   ├── main.py        # crea la app FastAPI y monta los routers
-│   ├── config.py      # Settings (pydantic-settings): única forma de leer variables de entorno
+│   ├── config.py      # Settings (pydantic-settings): ÚNICO módulo que lee variables de entorno
 │   ├── api/           # endpoints: validan con schemas/ y llaman a domain/, db/ o datos/
 │   ├── schemas/       # modelos Pydantic: contrato con el frontend (OpenAPI)
-│   ├── domain/        # motor de cálculo: funciones puras (tipos.py = contrato motor ↔ API)
+│   ├── domain/        # motor de cálculo puro (tipos.py = contrato motor ↔ API; motor.py = entrada)
 │   ├── db/            # Supabase con psycopg: pool y consultas SQL
 │   ├── datos/         # carga al arrancar: catálogo DuckDB, Parquet, fallback → ContextoDatos
 │   └── agente/        # LLM: perfil y explicación, con respaldo si falla
 ├── scripts/           # ETL: un script por fuente → data/processed/*.parquet
 ├── data/              # raw/ (no se versiona), processed/, fallback/, duckdb/ (no se versiona)
-└── tests/             # domain/, api/, datos/ (espejo de app/)
+└── tests/             # espejo de app/: tests/domain/test_optimizador.py ↔ app/domain/optimizador.py
 ```
 
-**Quién puede importar a quién:**
+**Quién puede importar a quién** (lo de `domain/` lo bloquea ruff con `TID251`):
 
 | Capa | Puede importar | Nunca importa |
 | --- | --- | --- |
-| `domain/` | NumPy, SciPy, la biblioteca estándar y otros módulos de `domain/` | FastAPI, Pydantic, psycopg, DuckDB, `app.config`, el SDK del LLM |
+| `domain/` | NumPy, SciPy, la biblioteca estándar, otros módulos de `domain/` | FastAPI, Pydantic, psycopg, DuckDB, el SDK del LLM, `app.config` ni ninguna otra capa de `app` |
 | `api/` | `schemas/`, `domain/`, `db/`, `datos/`, `agente/`, `config` | — |
 | `db/`, `datos/`, `agente/` | `domain.tipos`, `config` | `api/` |
 | `schemas/` | Pydantic, `domain.tipos` (solo para convertir) | `api/`, `db/` |
 
-- **`domain/` es puro:** recibe todo por parámetro (datos, parámetros, semilla) y devuelve dataclasses de `tipos.py`. Así se prueba solo y se usa desde un notebook.
-- **`api/` no tiene lógica de negocio.** Si un endpoint pasa de unas 20 líneas, la lógica va a otra capa.
-- **Conversión en el borde:** `api/` convierte el esquema Pydantic → dataclass de `tipos.py` → motor → dataclass → esquema Pydantic.
+- **`domain/` es puro:** recibe todo por parámetro (datos, parámetros, semilla) y devuelve dataclasses de `tipos.py`.
+- **`api/` no tiene lógica de negocio** 👁: si un endpoint pasa de unas 20 líneas, la lógica va a otra capa.
+- **La conversión se hace en el borde:** `api/` convierte el esquema Pydantic → dataclass de `tipos.py` → motor → dataclass → esquema Pydantic.
 
-## Estilo de código
+```python
+# ✗ en domain/: el motor no lee configuración ni datos
+from app.config import settings
+epsilon = settings.epsilon_atraso
 
-- **Idioma:** nombres del dominio en **español** y sin tildes en el código (`cuota_minima`, `generar_cronogramas`, `PlanB`); términos técnicos estándar en inglés cuando son de la herramienta (`router`, `settings`, `pool`). Docstrings, comentarios y mensajes en español.
-- **Nombres:** `snake_case` para funciones, variables y módulos; `PascalCase` para clases; `MAYUSCULAS` para constantes.
-- **Tipos en todo:** parámetros y retornos con anotaciones. `pyright` en modo `standard` sin errores. Nada de `Any` salvo en el borde con librerías sin tipos.
-- **Sintaxis moderna:** `list[int]`, `X | None`, `match` cuando aclara. Ruff (`UP`) lo corrige solo.
+# ✓ el motor recibe todo por parámetro
+def optimizar_estacional(..., p: Parametros) -> SolucionCronograma:
+    eps = p.epsilon_atraso
+```
+
+## 4. Estilo de código
+
+- **Idioma** 👁: nombres del dominio en **español sin tildes** (`cuota_minima`, `generar_cronogramas`, `PlanB`); términos técnicos de la herramienta en inglés (`router`, `settings`, `pool`). Docstrings, comentarios y mensajes de error en español.
+- **Nombres:** `snake_case` para funciones, variables y módulos; `PascalCase` para clases; `MAYUSCULAS` para constantes; `_privada` para lo que no se usa fuera del módulo.
+- **Tipos en todo:** parámetros y retornos anotados (ruff `ANN`, pyright). Sin `Any` salvo en el borde con librerías sin tipos. Arreglos de NumPy como `np.ndarray`.
+- **Sintaxis moderna:** `list[int]`, `X | None`, `collections.abc.Sequence` (ruff `UP` lo corrige solo).
 - **Dataclasses en `domain/`** (`@dataclass(frozen=True)`), **Pydantic en `schemas/`**. No se mezclan.
-- **Funciones cortas** y con un solo propósito. Mejor varias funciones con nombre claro que un comentario largo.
-- **Sin `print`:** usar `logging.getLogger(__name__)`. Nunca registrar secretos, la cadena de conexión ni datos personales.
+- **Imports absolutos** desde `app`: `from app.domain.tipos import Solicitud`; en tests, `from tests.conftest import …`.
+- **Docstrings** 👁: todo módulo empieza con uno que dice para qué sirve. Funciones públicas, con **una línea** que diga qué hacen; se agregan detalles solo si no son obvios (unidades, convenciones, supuestos).
+  ```python
+  def cuota_fija(monto: float, tea: float, plazo_meses: int) -> float:
+      """Cuota constante por el método francés."""
+  ```
+- **Funciones cortas y con un solo propósito** 👁. Mejor varias funciones con nombre claro que un comentario largo. Los comentarios explican el **porqué**, no el qué.
+- **Sin código comentado** (ruff `ERA`): para eso está git.
 
-## Reglas del dominio
+## 5. Reglas del dominio
 
-- **Dinero:** `float` en soles dentro del motor; se **redondea a 2 decimales solo al responder** en `schemas/`.
+- **Dinero:** `float` en soles dentro del motor; se **redondea a 2 decimales solo al responder** (`schemas/`) o al armar el cronograma final.
 - **Meses:** `"YYYY-MM"` en la API y en los cronogramas; meses del año como enteros `1..12`.
-- **Tasas:** en decimales (`0.35` = 35 %), nunca en porcentaje.
-- **Aleatoriedad:** siempre `np.random.default_rng(seed)` con la semilla de `Parametros`. Nunca `np.random.seed` ni `random`.
-- **Vectorizar con NumPy:** nada de bucles de Python por trayectoria o por mes en la simulación.
+- **Tasas:** en decimales (`0.35` = 35 %), nunca en porcentaje. Las cuotas se pagan al final de cada mes.
+- **Aleatoriedad:** siempre `np.random.default_rng(p.seed)` (ruff `NPY002` prohíbe `np.random.seed` y compañía).
+- **Vectorizar con NumPy** 👁: nada de bucles de Python por trayectoria o por mes en la simulación.
+- **Entradas inválidas → `ValueError`** con un mensaje que diga qué está mal (`"Giro sin datos en el contexto: 'x'"`). Si la API necesita distinguir un caso (por ejemplo, sin solución), se crea una excepción propia en `domain/`.
 - **Garantías que siempre tienen test:** `VP ≥ VP fijo`; `c_t ≥ c_min` fuera del período de gracia; el plan B solo se activa con disparador y solo en zonas de alto riesgo.
-- **El LLM nunca decide la cuota.** Solo extrae el perfil y explica.
-- **Privacidad:** el motor y el agente nunca reciben nombres, DNI ni RUC. SUNAT solo agregado por zona y rubro.
+- **El LLM nunca decide la cuota** (ruff bloquea `anthropic` en `domain/`).
+- **Privacidad** 👁: el motor y el agente nunca reciben nombres, DNI ni RUC. SUNAT solo agregado por zona y rubro.
 
-## Configuración y secretos
+## 6. Configuración, secretos y logs
 
-- **Variables de entorno solo a través de `app/config.py`** (`Settings` de pydantic-settings). Ningún otro módulo lee `os.environ`.
+- **Variables de entorno solo a través de `app/config.py`** (ruff `TID251` bloquea `os.environ` y `os.getenv` en el resto).
 - Los valores vienen de `.env`, generado desde `.env.equipo` con dotenvx ([docs/entorno.md](../docs/entorno.md)). Variable nueva = se agrega a `.env.equipo` **y** a `Settings`.
-- Nunca se escriben secretos en el código, los tests ni los logs.
+- **Logs con `logging`**, nunca `print` (ruff `T20`; los scripts de ETL sí pueden imprimir progreso):
+  ```python
+  logger = logging.getLogger(__name__)
+  logger.info("Contexto cargado: %d giros, %d zonas", len(giros), len(zonas))  # ✓ con %s, no f-string
+  ```
+- Nunca registrar secretos, la cadena de conexión ni datos personales.
 
-## Base de datos
+## 7. Base de datos
 
-- **SQL explícito con psycopg, sin ORM.** Siempre con parámetros (`%s`, `%(nombre)s`); **nunca** f-strings ni concatenación con valores.
+- **SQL explícito con psycopg, sin ORM.** Siempre con parámetros; **nunca** f-strings ni concatenación con valores (ruff `S608`):
+  ```python
+  cur.execute(f"select * from zonas where id = '{zona}'")  # ✗ inyección SQL
+  cur.execute("select * from zonas where id = %s", (zona,))  # ✓
+  ```
+- SQL en minúsculas, como en `supabase/migrations/`. Consultas largas en un string con triple comilla.
 - El esquema solo cambia con una migración en `supabase/migrations/` ([database/README.md](../database/README.md)).
 - **La API funciona sin Supabase:** si no responde, se usa `data/fallback/` (`OFFLINE_MODE`). Guardar una evaluación nunca bloquea la respuesta.
 - DuckDB siempre en `read_only=True` desde la API.
 
-## API
+## 8. API
 
 - Base `/api/v1`. Rutas en español, en plural y en `kebab-case` si llevan varias palabras (`/catalogos/giros`, `/planificacion/zonas`).
-- Cada endpoint declara `response_model` y `tags`. El OpenAPI (`/docs`) es el contrato con el frontend: **cualquier cambio en `schemas/` se avisa al equipo de frontend antes del commit**.
+- Parámetros con `Annotated[...]` (ruff `FAST002`) y `response_model` implícito por el tipo de retorno.
+- Cada router con su `tags`. El OpenAPI (`/docs`) es el contrato con el frontend: **cualquier cambio en `schemas/` se avisa al equipo de frontend antes del commit** 👁.
 - Mientras un endpoint no tenga la lógica real, devuelve un **mock con la forma exacta** del contrato.
-- Errores: `HTTPException` solo en `api/`. `domain/` lanza excepciones propias (por ejemplo, `SinSolucionError`) y `api/` las traduce a 4xx o 5xx.
+- `HTTPException` solo en `api/`: traduce `ValueError` del motor a `422` y errores inesperados a `500` sin filtrar detalles internos.
 
-## Tests
+## 9. Tests
 
-- `pytest`, en `tests/` como espejo de `app/` (`tests/domain/test_optimizador.py`).
-- Nombre que diga el comportamiento: `test_plan_b_no_se_activa_sin_disparador`.
-- El `ContextoDatos` sintético vive en `tests/conftest.py` y lo usan todos.
-- Los tests no usan internet, Supabase ni el LLM: se usan fixtures o mocks.
-- Tests lentos con `@pytest.mark.lento` (se excluyen con `uv run pytest -m "not lento"`).
+- `pytest`, en `tests/` como espejo de `app/`.
+- **El nombre dice el comportamiento:** `test_plan_b_no_se_activa_sin_disparador`, no `test_plan_b_1`.
+- El `ContextoDatos` sintético vive en `tests/conftest.py` y lo usan todos. Las fixtures no necesitan anotaciones de tipo.
+- Casos parecidos con `@pytest.mark.parametrize`, no copiando el test.
+- **Sin internet, Supabase ni LLM** en los tests: fixtures o mocks.
+- Tests de más de unos segundos con `@pytest.mark.lento`.
 
-## Datos y ETL
+## 10. Datos y ETL
 
-- Un script por fuente en `scripts/`, que se puede volver a ejecutar sin romper nada (idempotente).
+- Un script por fuente en `scripts/`, que se puede volver a ejecutar sin romper nada.
 - Salida en `data/processed/<nombre>.parquet` en `snake_case`; después se reconstruye el catálogo DuckDB.
 - `data/raw/`, los `.parquet` y los `.duckdb` **no se versionan**.
 
-## Git (se trabaja en `main`)
+## 11. Dueños
 
-- Commits **pequeños**, en español y en imperativo: `agrega restricción de VP al optimizador`.
-- **Antes de hacer push:** `git pull --rebase` y vuelve a pasar los checks.
-- No se sube nada de herramientas de IA (`.claude/`, `CLAUDE.md`, `.cursor/`…): ya están en `.gitignore`.
-- Respetar los dueños de cada carpeta ([docs/backend/README.md](../docs/backend/README.md)): si hace falta tocar la del otro, avisar primero.
+Cada carpeta tiene un dueño ([docs/backend/README.md](../docs/backend/README.md)): `domain/` es de Matías, el resto de `app/`, `scripts/` y `data/` es de Jeffry, y `domain/tipos.py` es compartido. Si hace falta tocar la del otro, se avisa primero 👁.
