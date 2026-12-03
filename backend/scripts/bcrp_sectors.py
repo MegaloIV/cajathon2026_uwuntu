@@ -151,8 +151,9 @@ def parse_json(text: str) -> dict[str, Any]:
     return payload
 
 
-def fetch(series_id: str, last_year: int) -> dict[str, Any]:
-    url = API.format(code=series_id, start=f"{FIRST_YEAR - 1}-1", end=f"{last_year}-12")
+def fetch(series_id: str, last_year: int, start_year: int = FIRST_YEAR - 1) -> dict[str, Any]:
+    """Serie mensual de BCRPData desde enero de `start_year` hasta diciembre de `last_year`."""
+    url = API.format(code=series_id, start=f"{start_year}-1", end=f"{last_year}-12")
     if not url.startswith("https://"):
         raise ValueError(f"URL inesperada: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "uwuntu-etl"})  # noqa: S310
