@@ -65,7 +65,8 @@ backend/
 | --- | --- | --- |
 | `domain/` | NumPy, SciPy, la biblioteca estándar, otros módulos de `domain/` | FastAPI, Pydantic, psycopg, DuckDB, el SDK del LLM, `app.config` ni ninguna otra capa de `app` |
 | `api/` | `schemas/`, `domain/`, `db/`, `datasets/`, `agent/`, `config` | — |
-| `db/`, `datasets/`, `agent/` | `domain.contract`, `config` | `api/` |
+| `db/` | psycopg, `domain.contract`, `config` | `api/`, `datasets/`, `agent/` |
+| `datasets/`, `agent/` | `db/`, `domain.contract`, `config` | `api/` |
 | `schemas/` | Pydantic, `domain.contract` (solo para convertir) | `api/`, `db/` |
 
 - **`domain/` es puro:** recibe todo por parámetro (datos, parámetros, semilla) y devuelve dataclasses de `contract.py`.
@@ -177,7 +178,14 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
 - **El nombre dice el comportamiento:** `test_plan_b_not_activated_without_trigger`, no `test_plan_b_1`.
 - El `DataContext` sintético vive en `tests/conftest.py` y lo usan todos. Las fixtures no necesitan anotaciones de tipo.
 - Casos parecidos con `@pytest.mark.parametrize`, no copiando el test.
-- **Sin internet, Supabase ni LLM** en los tests: fixtures o mocks.
+- **Sin internet, Supabase ni LLM** en los tests: fixtures o mocks. Los tests de la API usan `Settings` sin `.env` (`tests/api/conftest.py`).
+- **El SQL de `db/` se prueba contra un Postgres desechable** con las migraciones aplicadas (`tests/db/`). Sin `--db-url` se saltan; CI los corre siempre:
+  ```bash
+  docker run -d --rm --name pgtest -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:17
+  for f in tests/db/supabase_stub.sql ../supabase/migrations/*.sql; do docker exec -i pgtest psql -U postgres -q -v ON_ERROR_STOP=1 < "$f"; done
+  uv run pytest --db-url "host=127.0.0.1 port=55432 user=postgres password=test dbname=postgres"
+  ```
+  Nunca contra Supabase: los tests vacían tablas (la fixture se niega).
 - Tests de más de unos segundos con `@pytest.mark.lento`.
 
 ## 10. Datos y ETL

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter
 
 from app.api.deps import ContextDep, EnfenDep
-from app.datasets.enfen_status import CurrentEnfenStatus
+from app.db.enfen import CurrentEnfenStatus
 from app.domain.scenarios import scenario_probabilities
 from app.schemas.enfen import EnfenStatusResponse, EnfenStatusUpdate, ScenariosResponse
 

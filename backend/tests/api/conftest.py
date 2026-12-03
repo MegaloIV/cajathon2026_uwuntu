@@ -5,12 +5,18 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from app.main import create_app
+
+
+def offline_settings() -> Settings:
+    """Settings sin Supabase ni .env: los tests nunca tocan la base real."""
+    return Settings(_env_file=None, database_url=None, offline_mode=True)  # pyright: ignore[reportCallIssue]
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    with TestClient(create_app()) as c:
+    with TestClient(create_app(offline_settings())) as c:
         yield c
 
 

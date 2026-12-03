@@ -28,6 +28,17 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      # Postgres desechable: se le aplican supabase/migrations/ y corren los tests de app/db.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DB: host=localhost port=5432 user=postgres password=ci dbname=postgres
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -42,8 +53,14 @@ jobs:
         run: uv run ruff check --output-format=github .
       - name: Tipos
         run: uv run pyright
+      - name: Migraciones de Supabase en Postgres desechable
+        run: |
+          for f in tests/db/supabase_stub.sql ../supabase/migrations/*.sql; do
+            echo "▸ $f"
+            psql "$TEST_DB" -q -v ON_ERROR_STOP=1 -f "$f"
+          done
       - name: Tests
-        run: uv run pytest -m "not lento"
+        run: uv run pytest -m "not lento" --db-url "$TEST_DB"
 
   docker:
     name: Docker (imagen de la API y /health)

@@ -22,7 +22,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 ## Bloque 1 · Funcionalidad crítica
 
 - [x] **Supabase**: cadena *Session pooler* en `.env.equipo` y primera migración (`20261203000003_create_base.sql`, aplicada) con las tablas `business_types`, `zones`, `enfen_status` (con historial) y `evaluations`.
-- [ ] **`app/db/`**: pool de psycopg (`DB_POOL_MAX`) en el lifespan de FastAPI y funciones SQL para leer catálogos y leer/cambiar el estado ENFEN.
+- [x] **`app/db/`**: pool de psycopg (`DB_POOL_MAX`) en el lifespan de FastAPI y funciones SQL para leer catálogos y leer/cambiar el estado ENFEN.
 - [ ] **ETL `scripts/sunat_registry.py`** (padrón reducido RUC ya descargado): empresas activas por **distrito × rubro** (rubro estimado por palabras del nombre, como en el apartado 3 de la propuesta) → `data/processed/sunat_companies.parquet`. **Solo agregados**: el Parquet no guarda RUC ni razón social.
 - [ ] **Catálogos desde SUNAT**: los **giros** son los rubros detectados y las **zonas**, los distritos. Cada giro se asigna a un **sector BCRP** (agro, manufactura, comercio, servicios/turismo, etc.) en una tabla `business_type_sector`. Carga en Supabase, copia en `data/fallback/` y endpoints `GET /catalogs/business-types` y `/catalogs/zones` reales.
 - [ ] **ETL `scripts/bcrp_sectors.py`**: series mensuales de La Libertad por sector → `data/processed/business_seasonality.parquet` (giro, 12 factores con promedio 1.0). Un giro sin serie propia usa la de su sector.
@@ -31,7 +31,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [ ] **`app/datasets/context.py`**: arma el `DataContext` real al arrancar, desde DuckDB y Supabase, con fallback a `data/fallback/` si Supabase no responde (`OFFLINE_MODE`).
   - *Terminado cuando:* un test recorre todos los giros y zonas del catálogo y ninguno falta en el contexto (exposición por defecto documentada para zonas sin capa CENEPRED).
 - [x] **Conectar `POST /schedules`** a `generate_schedules` de Matías: convertir el esquema Pydantic a `LoanRequest`, y `ScheduleResult` a la respuesta. Medir y devolver `compute_time_ms`. *(Hoy con el `DataContext` de demostración; pasa a datos reales con `context.py`.)*
-- [ ] **`GET` y `PUT /enfen/status`** reales: el `PUT` guarda en Supabase, actualiza el estado en memoria y el siguiente `POST /schedules` ya lo usa. `GET /scenarios` llama a `scenario_probabilities`. *(Hecho todo salvo guardar en Supabase: hoy el estado vive solo en memoria.)*
+- [x] **`GET` y `PUT /enfen/status`** reales: el `PUT` guarda en Supabase, actualiza el estado en memoria y el siguiente `POST /schedules` ya lo usa. `GET /scenarios` llama a `scenario_probabilities`. *(Al arrancar se carga el último de Supabase; si no responde, el de respaldo con aviso.)*
 - [x] **Tests de la API** (`tests/api/`) con `TestClient`: forma de las respuestas y que el cambio de ENFEN cambie las probabilidades.
 
 - [ ] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)): `other_debt_payments` en los esquemas de `/profile` y `/schedules` y en el prompt del agente (créditos en otras entidades y cuánto paga al mes); avisar al frontend. Cuando Matías valide, `SURPLUS_ALPHA=0.40` en `.env.equipo` y `config.py`.
