@@ -1,0 +1,38 @@
+# Servicios de datos del backend.
+#
+# Se incluye desde el compose.yaml de la raíz del repositorio:
+#
+#   include:
+#     - database/compose.yaml
+#
+# Las rutas relativas de este archivo se resuelven desde database/.
+# Las variables (${...}) se leen del .env de la raíz: ver database/.env.example.
+#
+# La base principal es Supabase (en la nube): no tiene servicio aquí; la API se conecta
+# con DATABASE_URL (Session pooler del botón Connect). Ver database/README.md.
+#
+# Este servicio no arranca con un `docker compose up` normal:
+#   docker compose --profile etl run --rm duckdb-catalogo   construye el catálogo DuckDB
+
+name: uwuntu
+
+services:
+  # DuckDB no es un servidor: es una librería que corre dentro del proceso que la usa.
+  # Este servicio solo construye el catálogo (un archivo .duckdb con una vista por Parquet)
+  # y termina. La API lo abre en solo lectura desde el mismo volumen de datos.
+  duckdb-catalogo:
+    profiles: ["etl"]
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+    working_dir: /app
+    command: ["uv", "run", "--no-project", "--with", "duckdb>=2.0,<3", "python", "build_catalog.py"]
+    environment:
+      DATA_DIR: /data
+      DUCKDB_PATH: /data/duckdb/uwuntu.duckdb
+      UV_CACHE_DIR: /cache/uv
+    volumes:
+      - ./duckdb:/app:ro
+      - ${HOST_DATA_DIR:-../backend/data}:/data
+      - uv-cache:/cache/uv
+
+volumes:
+  uv-cache:
