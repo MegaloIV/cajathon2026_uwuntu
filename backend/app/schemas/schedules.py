@@ -1,0 +1,163 @@
+"""Esquemas de POST /cronogramas (funcionalidad crítica) y de su explicación."""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import Field
+
+from app.domain.contract import (
+    AlertLevel,
+    EarlyWarning,
+    EnfenStatus,
+    GracePeriod,
+    GraceType,
+    LoanRequest,
+    PlanB,
+    Scenario,
+    Schedule,
+    ScheduleResult,
+    ScheduleType,
+)
+from app.schemas.common import InputModel, Month, OutputModel, Probability, Soles, round_amount
+from app.schemas.profile import ClientProfileModel
+
+
+class ScheduleRequest(InputModel):
+    business_type: str = Field(min_length=1, examples=["footwear"])
+    zone: str = Field(min_length=1, examples=["el_porvenir"])
+    amount: float = Field(gt=0, le=1_000_000, description="Monto del préstamo en soles")
+    term_months: int = Field(ge=1, le=60)
+    annual_rate: float = Field(
+        gt=0, lt=3, description="Tasa efectiva anual en decimales (0.35 = 35 %)"
+    )
+    start_month: Month
+    profile: ClientProfileModel
+
+    def to_domain(self) -> LoanRequest:
+        year, month = (int(x) for x in self.start_month.split("-"))
+        return LoanRequest(
+            business_type=self.business_type,
+            zone=self.zone,
+            amount=self.amount,
+            term_months=self.term_months,
+            annual_rate=self.annual_rate,
+            start_month=date(year, month, 1),
+            profile=self.profile.to_domain(),
+        )
+
+
+class InstallmentModel(OutputModel):
+    month: Month
+    amount: Soles
+    interest_only: bool
+
+
+class GracePeriodModel(OutputModel):
+    kind: GraceType = Field(description="total: no paga; parcial: paga solo intereses")
+    months: list[Month]
+
+    @classmethod
+    def from_domain(cls, g: GracePeriod) -> "GracePeriodModel":
+        return cls(kind=g.kind, months=g.months)
+
+
+class PlanBModel(OutputModel):
+    """Plan de reserva: no cambia el cronograma hasta que haya disparador."""
+
+    trigger: str
+    zone: str
+    activatable_months: list[Month]
+    minimum_installment: Soles
+    recovery_months: list[Month]
+
+    @classmethod
+    def from_domain(cls, p: PlanB) -> "PlanBModel":
+        return cls(
+            trigger=p.trigger,
+            zone=p.zone,
+            activatable_months=p.activatable_months,
+            minimum_installment=round_amount(p.minimum_installment),
+            recovery_months=p.recovery_months,
+        )
+
+
+class EarlyWarningModel(OutputModel):
+    """Recomendación al asesor; nunca niega el crédito."""
+
+    level: AlertLevel
+    risk_months: list[Month]
+    max_recommended_term: int = Field(ge=1)
+    recommendation: str
+
+    @classmethod
+    def from_domain(cls, a: EarlyWarning) -> "EarlyWarningModel":
+        return cls(
+            level=a.level,
+            risk_months=a.risk_months,
+            max_recommended_term=a.max_recommended_term,
+            recommendation=a.recommendation,
+        )
+
+
+class ScheduleModel(OutputModel):
+    kind: ScheduleType
+    installments: list[InstallmentModel]
+    grace_period: GracePeriodModel | None
+    lender_pv: Soles = Field(description="Valor presente para la Caja")
+    client_total_cost: Soles
+    p_late: dict[Scenario, Probability] = Field(description="Probabilidad de atraso por escenario")
+    p_late_weighted: Probability
+    plan_b: PlanBModel | None
+
+    @classmethod
+    def from_domain(cls, c: Schedule) -> "ScheduleModel":
+        return cls(
+            kind=c.kind,
+            installments=[
+                InstallmentModel(month=m, amount=round_amount(x), interest_only=io)
+                for m, x, io in c.installments
+            ],
+            grace_period=GracePeriodModel.from_domain(c.grace_period) if c.grace_period else None,
+            lender_pv=round_amount(c.lender_pv),
+            client_total_cost=round_amount(c.client_total_cost),
+            p_late=c.p_late,  # pyright: ignore[reportArgumentType]  # Pydantic valida las claves
+            p_late_weighted=c.p_late_weighted,
+            plan_b=PlanBModel.from_domain(c.plan_b) if c.plan_b else None,
+        )
+
+
+class SchedulesResponse(OutputModel):
+    scenarios: dict[Scenario, Probability]
+    enfen_status: EnfenStatus
+    early_warning: EarlyWarningModel | None
+    schedules: list[ScheduleModel] = Field(
+        description="Siempre 3, en este orden: fijo, estacional, estacional_plan_b"
+    )
+    notices: list[str]
+    compute_time_ms: int
+
+    @classmethod
+    def from_domain(
+        cls, r: ScheduleResult, elapsed_ms: int, extra_notices: list[str]
+    ) -> "SchedulesResponse":
+        return cls(
+            scenarios=r.scenarios,  # pyright: ignore[reportArgumentType]
+            enfen_status=r.enfen_status,
+            early_warning=EarlyWarningModel.from_domain(r.early_warning)
+            if r.early_warning
+            else None,
+            schedules=[ScheduleModel.from_domain(c) for c in r.schedules],
+            notices=[*r.notices, *extra_notices],
+            compute_time_ms=elapsed_ms,
+        )
+
+
+class ExplanationRequest(InputModel):
+    business_type: str
+    zone: str
+    schedule: ScheduleModel
+
+
+class ExplanationResponse(OutputModel):
+    text: str
+    origin: Literal["llm", "template"]

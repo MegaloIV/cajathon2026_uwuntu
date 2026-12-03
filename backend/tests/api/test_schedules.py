@@ -1,0 +1,59 @@
+def test_returns_three_schedules_in_order(client, valid_payload):
+    response = client.post("/api/v1/schedules", json=valid_payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert [c["kind"] for c in data["schedules"]] == ["fixed", "seasonal", "seasonal_plan_b"]
+    assert all(len(c["installments"]) == 12 for c in data["schedules"])
+    assert data["schedules"][0]["installments"][0]["month"] == "2027-01"
+    assert data["compute_time_ms"] < 5000
+
+
+def test_seasonal_pv_not_below_fixed(client, valid_payload):
+    fixed, seasonal, _ = client.post("/api/v1/schedules", json=valid_payload).json()["schedules"]
+    assert seasonal["lender_pv"] >= fixed["lender_pv"] - 0.01
+
+
+def test_notices_that_data_is_demo(client, valid_payload):
+    notices = client.post("/api/v1/schedules", json=valid_payload).json()["notices"]
+    assert any("demostración" in a for a in notices)
+
+
+def test_uses_current_enfen_status(client, valid_payload):
+    client.put("/api/v1/enfen/status", json={"status": "alert"})
+    assert client.post("/api/v1/schedules", json=valid_payload).json()["enfen_status"] == "alert"
+
+
+def test_business_type_without_data_returns_422(client, valid_payload):
+    response = client.post(
+        "/api/v1/schedules", json={**valid_payload, "business_type": "inexistente"}
+    )
+    assert response.status_code == 422
+    assert "Giro" in response.json()["detail"]
+
+
+def test_rejects_malformed_month_and_unknown_fields(client, valid_payload):
+    assert (
+        client.post(
+            "/api/v1/schedules", json={**valid_payload, "start_month": "2027-13"}
+        ).status_code
+        == 422
+    )
+    assert client.post("/api/v1/schedules", json={**valid_payload, "amountt": 1}).status_code == 422
+
+
+def test_rejects_month_both_strong_and_weak(client, valid_payload):
+    profile = {**valid_payload["profile"], "strong_months": [1, 6], "weak_months": [6]}
+    response = client.post("/api/v1/schedules", json={**valid_payload, "profile": profile})
+    assert response.status_code == 422
+
+
+def test_template_explanation(client, valid_payload):
+    seasonal = client.post("/api/v1/schedules", json=valid_payload).json()["schedules"][1]
+    response = client.post(
+        "/api/v1/schedules/explanation",
+        json={"business_type": "footwear", "zone": "el_porvenir", "schedule": seasonal},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["origin"] == "template"
+    assert "12 cuotas" in data["text"]

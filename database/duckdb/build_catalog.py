@@ -50,35 +50,35 @@ def main() -> int:
     tmp_path = db_path.with_suffix(".building.duckdb")
     tmp_path.unlink(missing_ok=True)
 
-    con = duckdb.connect(str(tmp_path))
-    con.execute(f"SET file_search_path = '{processed.as_posix()}'")
+    conn = duckdb.connect(str(tmp_path))
+    conn.execute(f"SET file_search_path = '{processed.as_posix()}'")
 
     # 1. Una vista por cada Parquet
-    fuentes = 0
+    sources = 0
     for parquet in sorted(processed.glob("*.parquet")):
         name = parquet.stem
         if not VALID_NAME.match(name):
             print(f"AVISO: se omite '{parquet.name}': el nombre debe ser snake_case (a-z, 0-9, _)")
             continue
-        con.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT * FROM read_parquet('{parquet.name}')")
-        fuentes += 1
+        conn.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT * FROM read_parquet('{parquet.name}')")
+        sources += 1
         print(f"  vista fuente   {name}")
 
     # 2. Vistas derivadas
-    omitidas = 0
+    skipped = 0
     for sql_file in sorted(VIEWS_DIR.glob("*.sql")):
         try:
-            con.execute(sql_file.read_text(encoding="utf-8"))
+            conn.execute(sql_file.read_text(encoding="utf-8"))
             print(f"  vista derivada {sql_file.name}")
         except duckdb.Error as e:
-            omitidas += 1
+            skipped += 1
             first_line = str(e).splitlines()[0]
             print(f"AVISO: se omite {sql_file.name}: {first_line}")
 
-    con.close()
+    conn.close()
     tmp_path.replace(db_path)
-    print(f"Catálogo listo: {db_path} ({fuentes} fuentes, {omitidas} vistas derivadas omitidas)")
-    return 1 if (strict and omitidas) else 0
+    print(f"Catálogo listo: {db_path} ({sources} fuentes, {skipped} vistas derivadas omitidas)")
+    return 1 if (strict and skipped) else 0
 
 
 if __name__ == "__main__":
