@@ -23,11 +23,26 @@ supabase/.temp/
 supabase/.branches/
 
 # Datos: los Parquet se regeneran con los scripts de ETL; el catálogo DuckDB, con database/duckdb/build_catalog.py
-backend/data/raw/
+backend/data/raw/*
+!backend/data/raw/.gitkeep
 backend/data/processed/*.parquet
 backend/data/duckdb/
 *.duckdb
 *.duckdb.wal
+
+# Configuración local de herramientas de IA: nunca se versiona (la guía común es AGENTS.md)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.aider*
+.codex/
+.gemini/
+.continue/
 
 # SO / editor
 .DS_Store

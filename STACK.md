@@ -188,7 +188,7 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
 - Base `/api/v1`. Los endpoints solo validan y llaman a `domain/` o `app/db/`.
 - `domain/` no importa nada de FastAPI ni de la base de datos: se prueba solo y se puede usar desde un notebook.
 - **CORS** habilitado solo para el origen del frontend React (`FRONTEND_ORIGIN` en `.env`).
-- Todo cambio en `schemas/` se avisa al equipo de React antes del merge.
+- Todo cambio en `schemas/` se avisa al equipo de frontend antes del commit.
 - `POST /cronogramas` mide y devuelve `tiempo_calculo_ms`. Debe tardar menos de 60 s; el objetivo es menos de 5 s.
 - `GET /exposicion` devuelve GeoJSON estándar, listo para Leaflet en React.
 - `GET /planificacion/zonas` (gerentes regionales) se calcula con la cartera y los datos ya cargados en memoria; no corre la simulación completa en cada petición.

@@ -19,7 +19,7 @@ Referencias: [README del repositorio](../../README.md) (plan y contrato de la AP
 
 ## 1. Quién es dueño de qué
 
-Cada carpeta tiene un **dueño**: es quien la cambia. El otro puede proponer cambios por PR, pero no los mezcla sin su aprobación. Así casi no hay conflictos de git.
+Cada carpeta tiene un **dueño**: es quien la cambia. Si el otro necesita tocarla, avisa primero en el grupo. Así casi no hay conflictos de git.
 
 | Ruta | Dueño |
 | --- | --- |
@@ -157,7 +157,7 @@ def planificar_zonas(cartera: list[Solicitud], estado: EstadoEnfen, ctx: Context
 - Mientras el motor no esté listo, Jeffry usa un **`ContextoDatos` y un `Resultado` de prueba** con la misma forma. Mientras los datos no estén listos, Matías usa un **`ContextoDatos` sintético** en sus tests (fixture compartida en `backend/tests/conftest.py`).
 - **Cobertura total:** todo giro y toda zona del catálogo SUNAT tienen estacionalidad, exposición, riesgo por mes y golpe en el `ContextoDatos` (lo garantiza Jeffry; un giro sin serie propia usa la de su sector BCRP). El motor nunca recibe un giro o una zona sin datos.
 - **Privacidad:** el `ContextoDatos` solo tiene datos de SUNAT **agregados por zona y rubro**. Nunca un RUC ni una razón social.
-- Cambiar `tipos.py` = PR aprobado por los dos.
+- Cambiar `tipos.py` = acordado por los dos antes del commit.
 
 ## 3. Bloques y puntos de integración
 
@@ -174,9 +174,10 @@ Se trabaja en este orden. **No se pasa al siguiente bloque sin cerrar el punto d
 
 ## 4. Cómo trabajamos
 
-- **Ramas:** `main` siempre funciona para la demo. Cada tarea en `feat/<pieza>` (`feat/optimizador`, `feat/etl-bcrp`) y un PR corto a `main`.
-- **Revisión cruzada:** cada PR lo revisa **el otro**. El motor lo revisa Jeffry y la API la revisa Matías. Así los dos conocen todo el código antes de la demo.
+- **Se trabaja en `main`**, que debe funcionar siempre para la demo: commits pequeños, `git pull --rebase` antes de cada push y los checks pasando.
+- **Revisión cruzada:** cada uno lee los commits del otro al hacer pull, y comenta en el grupo lo que vea raro. Así los dos conocen todo el código antes de la demo.
+- **Convenciones de código:** [`backend/CONVENCIONES.md`](../../backend/CONVENCIONES.md).
 - **Commits:** en español, en imperativo: `agrega restricción de VP al optimizador`.
-- **Terminado** significa: tests pasando, `ruff check`, `ruff format` y `pyright` sin errores, PR aprobado y mezclado en `main`.
+- **Terminado** significa: tests pasando, `ruff check`, `ruff format` y `pyright` sin errores, y subido a `main`.
 - **Variables nuevas:** se agregan a `.env.equipo` con dotenvx y se avisa en el grupo ([entorno.md](../entorno.md)).
 - **Bloqueos:** si una tarea depende del otro y no está, se usa el mock o la fixture del contrato y se sigue. Nunca se espera.
