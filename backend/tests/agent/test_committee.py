@@ -125,3 +125,35 @@ def test_llm_failure_falls_back_to_template(facts, kwargs):
 def test_unknown_schedule_is_a_value_error(shoemaker_request, ctx, parameters):
     with pytest.raises(ValueError, match="no devolvió"):
         _facts(shoemaker_request, ctx, parameters, chosen=cast(ScheduleType, "weekly"))
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "phrase"),
+    [
+        (0.09, 0.04, "baja de 9% a 4%"),
+        (0.01, 0.04, "sube de 1% a 4%"),
+        (0.041, 0.039, "se mantiene en 4%"),
+    ],
+)
+def test_risk_sentence_says_the_real_direction(facts, before, after, phrase):
+    chosen = dataclasses.replace(facts.chosen, p_late_weighted=after)
+    fixed = dataclasses.replace(facts.fixed, p_late_weighted=before)
+    text = template_report(dataclasses.replace(facts, chosen=chosen, fixed=fixed))
+    assert f"la probabilidad de atraso {phrase}" in text
+
+
+def test_months_over_capacity_are_flagged(facts):
+    first = facts.capacity[0]
+    over = dataclasses.replace(first, installment=first.max_installment + 500)
+    text = template_report(dataclasses.replace(facts, capacity=[over, *facts.capacity[1:]]))
+    assert "la cuota supera la cuota máxima" in text
+
+
+def test_no_capacity_warning_when_every_month_fits(facts):
+    fits = [
+        dataclasses.replace(c, installment=min(c.installment, c.max_installment))
+        for c in facts.capacity
+    ]
+    assert "supera la cuota máxima" not in template_report(
+        dataclasses.replace(facts, capacity=fits)
+    )

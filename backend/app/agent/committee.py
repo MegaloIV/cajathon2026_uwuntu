@@ -336,15 +336,32 @@ def _capacity_paragraph(f: CommitteeFacts) -> str:
         f"TEA de {f.annual_rate:.0%}. {capacity} El cronograma {KIND_NAMES[c.kind]} cobra "
         f"cuotas de {template.soles(c.min_installment)} a {template.soles(c.max_installment)}"
         f", más altas en la cima del negocio y más bajas en su valle.{grace}"
+        f"{_over_capacity_sentence(f)}"
+    )
+
+
+def _over_capacity_sentence(f: CommitteeFacts) -> str:
+    """Los meses en que la cuota propuesta supera la cuota máxima: el comité tiene que verlos."""
+    over = [c for c in f.capacity if c.installment > c.max_installment + 0.01]
+    if not over:
+        return ""
+    months = _join([_month(c.month) for c in over])
+    worst = max(over, key=lambda c: c.installment - c.max_installment)
+    return (
+        f" Atención: en {months} la cuota supera la cuota máxima (la mayor diferencia es en "
+        f"{_month(worst.month)}: {template.soles(worst.installment)} frente a "
+        f"{template.soles(worst.max_installment)}); el monto pedido excede la capacidad de "
+        "pago y conviene revisarlo."
     )
 
 
 def _risk_paragraph(f: CommitteeFacts) -> str:
     c, fixed = f.chosen, f.fixed
     parts = [
-        f"Frente a la cuota fija, la probabilidad de atraso baja de {fixed.p_late_weighted:.0%}"
-        f" a {c.p_late_weighted:.0%} (en un Niño fuerte, de {fixed.p_late_strong_nino:.0%} a "
-        f"{c.p_late_strong_nino:.0%}), y el valor presente para la Caja es "
+        f"Frente a la cuota fija, la probabilidad de atraso "
+        f"{_change(fixed.p_late_weighted, c.p_late_weighted)} (en un Niño fuerte, "
+        f"{_change(fixed.p_late_strong_nino, c.p_late_strong_nino)}), y el valor presente para "
+        "la Caja es "
         f"{template.soles(c.lender_pv)}, frente a {template.soles(fixed.lender_pv)} con la "
         "cuota fija."
     ]
@@ -430,6 +447,15 @@ def build_user_message(f: CommitteeFacts) -> str:
         )
     lines.append("- Fuentes: " + "; ".join(f.sources))
     return "\n".join(lines)
+
+
+def _change(before: float, after: float) -> str:
+    """'baja de 9% a 4%', 'sube de 1% a 4%' o 'se mantiene en 4%' (en puntos porcentuales)."""
+    if round(after, 2) < round(before, 2):
+        return f"baja de {before:.0%} a {after:.0%}"
+    if round(after, 2) > round(before, 2):
+        return f"sube de {before:.0%} a {after:.0%}"
+    return f"se mantiene en {after:.0%}"
 
 
 def _sector(sector: str) -> str:
