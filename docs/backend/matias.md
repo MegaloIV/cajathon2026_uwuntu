@@ -109,3 +109,15 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 | --- | --- |
 | `generate_schedules` y `scenario_probabilities` funcionando con la fixture | Bloque 1 |
 | Backtest de cartera y `plan_zones` | Bloque 2 |
+
+## Hallazgos de los tests adversariales (03/12/2026)
+
+La API y los cargadores ya frenan estas entradas, pero el motor no se protege solo. Caso mínimo de cada uno:
+
+- [ ] **Urgente para la demo: la historia del estacional.** Con P(atraso) por caja acumulada (`fa3a81a`), el fijo atrasa menos que el estacional en 4 de los 5 casos reales, y ningún caso real tiene un plan B que baje el atraso en Niño fuerte al menos 0.01. El optimizador sigue acotando cada mes por separado y cobra más al inicio. Hay que decidir si el optimizador acota la caja acumulada o si cambia la historia. Está a la vista como `xfail` estricto en `tests/demo/test_demo_cases.py` ([casos de demo](casos-demo.md)).
+- [ ] `scenario_probabilities` con `base_probabilities["normal"] = nan` devuelve las 4 probabilidades en NaN (`total <= 0` es falso con NaN); con `heavy_rains = -0.5` devuelve probabilidades negativas.
+- [ ] `season.monthly_factors(ClientProfile([], [], [], 1000, 500), np.array([nan] + [1.0] * 11))` devuelve 12 NaN; con `[-5.0] + [2.0] * 11`, un factor de -2.5.
+- [ ] `generate_schedules` con `typical_monthly_income=inf` lanza el `ValueError` interno de SciPy (`linprog`), y con `nan` devuelve cronogramas finitos sin aviso.
+- [ ] Perfiles imposibles pasan sin error: los 12 meses sin ingreso, un mes fuerte que además es sin ingreso, `fixed_expenses` negativo.
+- [ ] `months_in_term(date(9999, 12, 1), 3)` da `['9999-12', '10000-01', '10000-02']`.
+- [ ] `simulate_restructuring(outstanding_principal=10000, total_debt=12000, annual_rate=0.35, affordable_installment=1e7, refinance_term_months=24, start_month=date(2027, 1, 1), grace_months=0, grace_kind="full")`: la opción `reschedule` trae `regular_installment=10000000.0`, pero su única cuota es de 10 253.24.
