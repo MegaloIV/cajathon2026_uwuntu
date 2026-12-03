@@ -29,6 +29,8 @@ TABLES = (
     "shock",
     "zone_exposure",
     "zone_monthly_risk",
+    "zone_main_activity",  # app/datasets/zone_activity.py
+    "zone_activity_seasonality",
 )
 MAX_BYTES = 1_000_000  # el respaldo se versiona: nada pesado
 

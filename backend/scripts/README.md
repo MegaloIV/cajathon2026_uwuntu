@@ -56,6 +56,15 @@ uv run python scripts/supplier_links.py          # valida la tabla manual y calc
 
 La tabla giro → giro proveedor es manual y versionada: `data/fallback/supplier_business_types.json` (`business_type`, `supplier_business_type`, `rationale`, `source`). El script la valida contra el catálogo (falla si un giro no existe, está repetido o le falta la justificación o la fuente) y escribe `supplier_exposure.parquet`, con la exposición del proveedor ponderada por empresas activas y un índice de co-ubicación. Necesita antes `sunat_companies.parquet` (`sunat_registry.py`) y `zone_exposure.parquet` (`cenepred.py`). `context.py` lee la tabla directamente; no hace falta correr el script para que la API la use. Método y resultado: [fuentes-datos-etl.md, 2.7](../../docs/backend/fuentes-datos-etl.md#27-supplier_business_type-contagio-por-proveedores-bloque-3).
 
+## Actividad principal de cada zona
+
+```bash
+uv run python scripts/zone_main_activity.py      # < 1 s: mezcla de giros por zona, HHI y temporada de la zona
+uv run python scripts/export_fallback.py         # copia zone_main_activity y zone_activity_seasonality a data/fallback/
+```
+
+Necesita antes `sunat_companies.parquet`, `business_types.parquet` y `zones.parquet` (`sunat_registry.py`), y también `sector_seasonality.parquet` (`bcrp_sectors.py`). De las tres últimas tablas usa la copia de `data/fallback/` si falta el Parquet. Escribe `zone_main_activity.parquet`, con la actividad principal, las 3 principales, el HHI, la amplitud de la temporada y `reliable` (al menos 30 empresas con giro identificado, `MIN_IDENTIFIED_COMPANIES`). También escribe `zone_activity_seasonality.parquet`, con 12 factores por zona. La API las lee con `app/datasets/zone_activity.py`. Método, resultado y propuesta para el motor: [fuentes-datos-etl.md, 2.11](../../docs/backend/fuentes-datos-etl.md#211-actividad-principal-de-la-zona-zone_main_activity).
+
 ## Descargas a mano (`data/raw/`)
 
 Los datos crudos no se versionan. Cada uno descarga lo que necesita en `backend/data/raw/` y anota la fecha en el nombre del archivo; el script la guarda en la columna `downloaded_on`.

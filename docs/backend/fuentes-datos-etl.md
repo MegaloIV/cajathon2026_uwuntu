@@ -306,6 +306,53 @@ No es un campo del `DataContext`: es la cartera que usan `POST /portfolio/simula
 - **Salidas:** `data/processed/portfolio.parquet` y la copia versionada `data/fallback/portfolio.json`. `scripts/load_portfolio.py` las carga en Supabase (`portfolio_loans`, migración `20261203000005_portfolio`).
 - **Al arrancar** (`app/datasets/portfolio.py`), la API busca la cartera en este orden: Supabase, el Parquet, el JSON y, si no hay ninguno, la cartera en memoria de `demo_portfolio`. Los créditos con un giro o una zona fuera del catálogo cargado se descartan y se avisan.
 
+### 2.11 Actividad principal de la zona (`zone_main_activity`)
+Decisión 3 de la [entrevista sobre el ciclo del negocio](../entrevista-ciclo-negocio.md): el perfil depende de la zona, de **la actividad principal de la zona** y del rubro ("en una zona agrícola, hasta la bodega sigue la cosecha"). Todavía no es un campo del `DataContext`.
+
+**Resultado (03/12/2026, `scripts/zone_main_activity.py`):**
+- **Mezcla de giros** de cada zona con el padrón SUNAT (§2.9), **sin `other_business`**: participación = empresas del giro ÷ empresas con giro identificado.
+- **Actividad principal:** el giro con más empresas, su participación y su sector BCRP. Si hay empate, gana el id menor. También van las **3 principales** (`top3`, texto JSON) y la **concentración** HHI = Σ participación², que va de 1/26 (todos los giros por igual) a 1 (un solo giro).
+- **Temporada de la zona:** f_zona(m) = Σ_g participación_g × f_sector(g)(m), con los factores de §2.1. Tiene 12 factores de promedio 1, y su **amplitud** es máx − mín. Un giro sin serie de su sector aporta una temporada plana.
+- **Confiabilidad:** `reliable = true` si la zona tiene **al menos 30 empresas con giro identificado**. Con 30 empresas, el error estándar de una participación de 0.3 es de unos 0.08; con 5 empresas sube a 0.2, y una sola empresa cambia la actividad principal. **34 de las 84 zonas son confiables**; reúnen el 98 % de las empresas identificadas. Las 3 zonas sin empresas identificadas (La Cuesta, Paranday y Uchumarca) quedan sin actividad principal, con HHI 0 y temporada plana.
+- **Salidas:** `zone_main_activity.parquet` (`zone`, `main_business_type`, `main_share`, `main_sector`, `top3`, `hhi`, `seasonal_amplitude`, `identified_companies`, `total_companies`, `reliable`) y `zone_activity_seasonality.parquet` (`zone`, `month`, `factor`), con su copia en `data/fallback/` (`export_fallback.py`). `app/datasets/zone_activity.py` las lee con `load_zone_activity(data_dir)`, que devuelve un `dict[str, ZoneActivity]`. Si no hay tabla, devuelve un diccionario vacío.
+
+| Zona | Actividad principal (part.) | Sector | 3 principales | HHI | Amplitud | Empresas ident. | Confiable | w propuesto |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| El Porvenir | Construcción (0.28) | `construction` | construcción 0.28 · transporte 0.17 · comercio 0.11 | 0.138 | 0.252 | 995 | sí | 0.14 |
+| Trujillo | Construcción (0.27) | `construction` | construcción 0.27 · serv. profesionales 0.14 · comercio 0.13 | 0.128 | 0.256 | 10 361 | sí | 0.13 |
+| Chocope | Transporte (0.21) | `services` | transporte 0.21 · construcción 0.18 · agrícola 0.14 | 0.125 | 0.218 | 57 | sí | 0.11 |
+| Virú | Transporte (0.24) | `services` | transporte 0.24 · construcción 0.19 · agrícola 0.18 | 0.144 | 0.211 | 369 | sí | 0.12 |
+| Huamachuco | Construcción (0.46) | `construction` | construcción 0.46 · transporte 0.17 · comercio 0.08 | 0.258 | 0.344 | 747 | sí | 0.34 |
+| Huaso | Agrícola (0.50) | `agriculture` | agrícola 0.50 · automotriz 0.25 · construcción 0.25 | 0.375 | 0.486 | 4 | **no** | 0 |
+
+**Lo que muestra (y sus límites):**
+- **La construcción encabeza 23 de las 34 zonas confiables.** En la temporada de la zona domina su pico de diciembre (1.42, la ejecución de la inversión pública), así que **31 de las 34 zonas confiables tienen el pico en diciembre** y casi todas el valle en enero. El padrón solo cuenta personas jurídicas (RUC 20), cuenta los `CONSORCIO` de obra pública como construcción y ubica cada empresa por su domicilio fiscal. Por eso el agro de Virú y Chocope (Chavimochic) solo llega al tercer lugar. Solo 3 zonas confiables tienen el agro como actividad principal: Paiján, Pacanga y Pueblo Nuevo. En esas tres, el pico de la temporada cae en mayo.
+- Para ver el ciclo agrícola, hay que ir a zonas chicas como Huaso, Marcabal o Charat, con amplitud de 0.49 a 0.93, pero tienen menos de 15 empresas y quedan marcadas como poco confiables.
+- Fuera de las zonas sin datos, el HHI de las zonas confiables va de 0.11 a 0.38 (mediana de 0.15) y la amplitud, de 0.15 a 0.41 (mediana de 0.26).
+
+**Propuesta para Matías (`monthly_factors`).** Se mezclan las dos temporadas en forma lineal, antes de aplicar los meses fuertes y flojos que declara el cliente (`season.py`). La mezcla conserva el promedio 1.
+
+```python
+# f_giro: temporada del giro (ctx.seasonality); f_zona: ZoneActivity.seasonality
+w = 0.0 if not zone.reliable else (
+    W_MAX * min(1.0, zone.hhi / HHI_REF) * min(1.0, zone.seasonal_amplitude / AMPLITUDE_REF)
+)
+f_cliente = (1 - w) * f_giro + w * np.asarray(zone.seasonality)
+```
+
+- **`W_MAX = 0.5`:** el giro del cliente siempre pesa al menos la mitad.
+- **`HHI_REF = 0.25`:** desde ese HHI, las guías de fusiones de EE. UU. (DOJ/FTC, 2010) consideran que un mercado está muy concentrado. Si la zona depende de una actividad, pesa más.
+- **`AMPLITUDE_REF = 0.5`:** cerca de la mitad de la amplitud del agro (0.92). Una zona de temporada plana casi no pesa y no aplana la temporada del giro.
+- **Una zona poco confiable no pesa (`w = 0`).**
+
+Con los datos actuales, `w` va de 0.09 a 0.41 en las zonas confiables (mediana de 0.15). Ejemplos:
+- Una **bodega en Huamachuco** (`retail`, w = 0.34) pasa de una amplitud de 0.15 a 0.22 y suma el pico de diciembre.
+- Un **zapatero en El Porvenir** (w = 0.14) baja de 0.23 a 0.20: la mezcla lineal suaviza un poco la temporada del giro cuando la de la zona es distinta.
+
+Los tres parámetros son supuestos y van en `Parameters`. Requiere agregar `zone_activity` (o solo los factores y `w` por zona) a `contract.py` y leerla en `context.py`.
+
+**Variante para discutir:** como la construcción del padrón no representa el ingreso de los hogares de la zona, `w` podría aplicarse solo cuando el sector principal es productivo y estacional (`agriculture`, `agroexport`, `fishing`, `livestock`). Así se cumple la idea de la entrevista: la demanda local sigue la cosecha o la pesca. Con el padrón actual, solo la cumplen Paiján (w = 0.09), Pacanga (0.22) y Pueblo Nuevo (0.18). Para que el agro aparezca en más zonas hay que contar los negocios informales: Overture, `places` por distrito (§2.4), o la cartera de la Caja.
+
 ---
 
 ## 3. Otros riesgos además de las lluvias (después de la final)
