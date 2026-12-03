@@ -1,0 +1,61 @@
+"""Copia a data/fallback/ las tablas procesadas chicas que necesita el `DataContext`.
+
+`data/processed/` no se versiona; `data/fallback/` sí. Con esta copia, la API arranca con
+los datos reales en el VPS o en CI aunque no se hayan corrido los scripts de ETL (regla 9:
+la demo no depende de internet). `app/datasets/context.py` lee primero `processed/` y,
+si falta, `fallback/`.
+
+Uso (desde backend/, después de correr los ETL):
+    uv run python scripts/export_fallback.py
+"""
+
+import logging
+import shutil
+from pathlib import Path
+
+logger = logging.getLogger("export_fallback")
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+# Las tablas que lee context.py. Las series largas y las geometrías no van al respaldo.
+TABLES = (
+    "business_types",
+    "zones",
+    "sector_seasonality",
+    "base_probabilities",
+    "enfen_adjustment",
+    "shock",
+    "zone_exposure",
+    "zone_monthly_risk",
+)
+MAX_BYTES = 1_000_000  # el respaldo se versiona: nada pesado
+
+
+def export(data_dir: Path = DATA_DIR) -> list[str]:
+    """Copia las tablas que existan y devuelve sus nombres."""
+    processed, fallback = data_dir / "processed", data_dir / "fallback"
+    fallback.mkdir(parents=True, exist_ok=True)
+    copied: list[str] = []
+    for name in TABLES:
+        src = processed / f"{name}.parquet"
+        if not src.is_file():
+            logger.info("  - %s: no existe (falta correr su ETL)", name)
+            continue
+        size = src.stat().st_size
+        if size > MAX_BYTES:
+            raise SystemExit(f"{name}.parquet pesa {size} bytes: demasiado para el respaldo")
+        shutil.copy2(src, fallback / src.name)
+        copied.append(name)
+        logger.info("  ✓ %s (%d KB)", name, max(1, size // 1024))
+    return copied
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logger.info("Copiando tablas procesadas a %s", DATA_DIR / "fallback")
+    copied = export()
+    logger.info("%d de %d tablas copiadas", len(copied), len(TABLES))
+
+
+if __name__ == "__main__":
+    main()

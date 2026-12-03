@@ -2,7 +2,12 @@ from datetime import date
 
 import psycopg
 
-from app.datasets.enfen_status import FALLBACK_NOTICE, EnfenStore, load_enfen_store
+from app.datasets.enfen_status import (
+    FALLBACK_NOTICE,
+    EnfenStore,
+    load_enfen_store,
+    read_fallback_status,
+)
 from app.db.enfen import CurrentEnfenStatus
 from app.db.pool import Pool
 
@@ -47,3 +52,25 @@ def test_demo_change_is_saved():
     store = EnfenStore(FALLBACK, saved.append)
     new = store.update("inactive", None, date(2026, 12, 3))
     assert saved == [new]
+
+
+def test_reads_the_saved_enfen_bulletin(tmp_path):
+    (tmp_path / "fallback").mkdir()
+    (tmp_path / "fallback" / "enfen_status.json").write_text(
+        '{"status": "alert", "expected_magnitude": "extraordinary",'
+        ' "source": "Comunicado Oficial ENFEN N.° 21-2026", "issued_on": "2026-11-30"}'
+    )
+    s = read_fallback_status(tmp_path)
+    assert s is not None
+    assert (s.status, s.expected_magnitude, s.issued_on) == (
+        "alert",
+        "extraordinary",
+        date(2026, 11, 30),
+    )
+
+
+def test_invalid_or_missing_bulletin_gives_none(tmp_path):
+    assert read_fallback_status(tmp_path) is None
+    (tmp_path / "fallback").mkdir()
+    (tmp_path / "fallback" / "enfen_status.json").write_text('{"status": "panic"}')
+    assert read_fallback_status(tmp_path) is None

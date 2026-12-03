@@ -1,6 +1,7 @@
 """Cliente de pruebas de la API (con el lifespan, que carga el contexto)."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,10 +9,21 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
+NO_DATA_DIR = Path(__file__).parent / "sin_datos"  # no existe a propósito
+
 
 def offline_settings() -> Settings:
-    """Settings sin Supabase ni .env: los tests nunca tocan la base real."""
-    return Settings(_env_file=None, database_url=None, offline_mode=True)  # pyright: ignore[reportCallIssue]
+    """Settings sin Supabase ni .env: los tests nunca tocan la base real.
+
+    `data_dir` apunta a una carpeta sin datos: los tests de la API usan siempre el
+    catálogo de demostración, aunque se hayan corrido los ETL en esta máquina.
+    """
+    return Settings(
+        _env_file=None,  # pyright: ignore[reportCallIssue]
+        database_url=None,
+        offline_mode=True,
+        data_dir=NO_DATA_DIR,
+    )
 
 
 @pytest.fixture

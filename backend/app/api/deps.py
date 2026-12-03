@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from app.config import Settings, get_settings
+from app.datasets.context import LoadedData
 from app.datasets.enfen_status import EnfenStore
 from app.domain.contract import DataContext, LoanRequest, Parameters
 
@@ -14,8 +15,13 @@ def get_context(request: Request) -> DataContext:
     return request.app.state.context
 
 
+def get_catalog(request: Request) -> LoadedData:
+    """Giros y zonas cargados al arrancar (reales o de demostración)."""
+    return request.app.state.catalog
+
+
 def get_portfolio(request: Request) -> list[LoanRequest]:
-    """Cartera de créditos vigentes (por ahora, la de demostración)."""
+    """Cartera de créditos vigentes (por ahora, sintética sobre el catálogo cargado)."""
     return request.app.state.portfolio
 
 
@@ -41,6 +47,7 @@ def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Para
 
 ContextDep = Annotated[DataContext, Depends(get_context)]
 EnfenDep = Annotated[EnfenStore, Depends(get_enfen)]
+CatalogDep = Annotated[LoadedData, Depends(get_catalog)]
 PortfolioDep = Annotated[list[LoanRequest], Depends(get_portfolio)]
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]
 ParametersDep = Annotated[Parameters, Depends(get_parameters)]

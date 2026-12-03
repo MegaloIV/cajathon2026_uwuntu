@@ -6,11 +6,14 @@ primero en memoria, para que el recálculo nunca dependa de internet, y después
 Supabase.
 """
 
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 from threading import Lock
+from typing import get_args
 
 from psycopg import Error as PsycopgError
 from psycopg_pool import PoolTimeout
@@ -27,6 +30,29 @@ FALLBACK_NOTICE = (
 )
 
 SaveFn = Callable[[CurrentEnfenStatus], None]
+
+
+def read_fallback_status(data_dir: Path) -> CurrentEnfenStatus | None:
+    """Último comunicado ENFEN guardado por `scripts/enfen_bulletins.py`, o None si no hay."""
+    path = data_dir / "fallback" / "enfen_status.json"
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        status, magnitude = raw["status"], raw.get("expected_magnitude")
+        if status not in get_args(EnfenStatus) or (
+            magnitude is not None and magnitude not in get_args(Magnitude)
+        ):
+            raise ValueError(f"Estado o magnitud desconocidos: {status!r}, {magnitude!r}")
+        return CurrentEnfenStatus(
+            status=status,
+            expected_magnitude=magnitude,
+            source=str(raw["source"]),
+            issued_on=date.fromisoformat(raw["issued_on"]),
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        logger.warning("No se pudo leer %s; se usa el estado de demostración", path, exc_info=True)
+        return None
 
 
 class EnfenStore:

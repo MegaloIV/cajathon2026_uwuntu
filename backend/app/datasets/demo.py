@@ -6,6 +6,7 @@ que la API devuelva respuestas coherentes con el motor real. Se reemplaza por
 módulo es real: las respuestas que lo usan lo avisan en `notices`.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -121,7 +122,7 @@ ZONES: tuple[DemoZone, ...] = (
 )
 
 # Temporada de lluvias en el norte: noviembre a abril (índice 0 = enero).
-_RAIN_PATTERN = np.array([0.6, 0.7, 0.7, 0.5, 0.1, 0.0, 0.0, 0.0, 0.0, 0.05, 0.2, 0.4])
+RAIN_PATTERN = np.array([0.6, 0.7, 0.7, 0.5, 0.1, 0.0, 0.0, 0.0, 0.0, 0.05, 0.2, 0.4])
 
 _SHOCK = {
     "normal": {"agriculture": 0.0, "footwear": 0.0, "seasonal_retail": 0.0, "beach_tourism": 0.0},
@@ -145,14 +146,14 @@ _SHOCK = {
     },
 }
 
-_BASE_PROBABILITIES = {
+BASE_PROBABILITIES = {
     "normal": 0.60,
     "heavy_rains": 0.25,
     "strong_nino": 0.10,
     "extreme_nino": 0.05,
 }
 
-_ENFEN_ADJUSTMENT = {
+ENFEN_ADJUSTMENT = {
     "inactive": {
         "normal": 1.0,
         "heavy_rains": 1.0,
@@ -186,9 +187,9 @@ def demo_context() -> DataContext:
         zone_exposure=exposure,
         supplier_business_type={g.id: g.id for g in BUSINESS_TYPES},
         shock={sc: dict(v) for sc, v in _SHOCK.items()},
-        zone_monthly_risk={z: _RAIN_PATTERN * e for z, e in exposure.items()},
-        base_probabilities=dict(_BASE_PROBABILITIES),
-        enfen_adjustment={st: dict(v) for st, v in _ENFEN_ADJUSTMENT.items()},
+        zone_monthly_risk={z: RAIN_PATTERN * e for z, e in exposure.items()},
+        base_probabilities=dict(BASE_PROBABILITIES),
+        enfen_adjustment={st: dict(v) for st, v in ENFEN_ADJUSTMENT.items()},
     )
 
 
@@ -211,21 +212,36 @@ def _annuity(amount: float, annual_rate: float, term_months: int) -> float:
     return amount * r / (1 - (1 + r) ** -term_months)
 
 
-def demo_portfolio(n: int = 150, seed: int = 2026) -> list[LoanRequest]:
+def demo_portfolio(
+    n: int = 150,
+    seed: int = 2026,
+    seasonality: Mapping[str, np.ndarray] | None = None,
+    zone_weights: Mapping[str, float] | None = None,
+) -> list[LoanRequest]:
     """Cartera sintética y reproducible para el backtest y la planificación.
 
-    Las zonas pesan según su saldo y los ingresos se dimensionan para que la cuota sea
-    del 20 % al 38 % del saldo neto (el experto pide 30-40 %): hay clientes holgados y
-    ajustados, pero ninguno con un crédito imposible de pagar desde el inicio.
+    Sirve para el catálogo de demostración (por defecto) o para el real: `seasonality`
+    da los giros con su temporada y `zone_weights` cuánto pesa cada zona (saldo o
+    empresas activas). Los ingresos se dimensionan para que la cuota sea del 20 % al 38 %
+    del saldo neto (el experto pide 30-40 %): hay clientes holgados y ajustados, pero
+    ninguno con un crédito imposible de pagar desde el inicio.
     """
+    if seasonality is None:
+        seasonality = {g.id: np.asarray(g.seasonality, dtype=float) for g in BUSINESS_TYPES}
+    if zone_weights is None:
+        zone_weights = {z.id: z.portfolio_balance for z in ZONES}
+    type_ids = list(seasonality)
+    zone_ids = list(zone_weights)
+    weights = np.array([max(float(zone_weights[z]), 0.0) for z in zone_ids])
+    probs = weights / weights.sum() if weights.sum() > 0 else None
+
     rng = np.random.default_rng(seed)
-    weights = np.array([z.portfolio_balance for z in ZONES])
-    zones = rng.choice(len(ZONES), size=n, p=weights / weights.sum())
-    types = rng.choice(len(BUSINESS_TYPES), size=n)
+    zones = rng.choice(len(zone_ids), size=n, p=probs)
+    types = rng.choice(len(type_ids), size=n)
     loans: list[LoanRequest] = []
     for zone_index, type_index in zip(zones, types, strict=True):
-        business = BUSINESS_TYPES[int(type_index)]
-        order = np.argsort(business.seasonality)
+        business = type_ids[int(type_index)]
+        order = np.argsort(seasonality[business])
         amount = float(
             np.clip(round(rng.lognormal(np.log(12_000), 0.5) / 500) * 500, 3_000, 40_000)
         )
@@ -238,8 +254,8 @@ def demo_portfolio(n: int = 150, seed: int = 2026) -> list[LoanRequest]:
         income = max(fixed_expenses + other_debt + net_surplus - household, fixed_expenses + 500)
         loans.append(
             LoanRequest(
-                business_type=business.id,
-                zone=ZONES[int(zone_index)].id,
+                business_type=business,
+                zone=zone_ids[int(zone_index)],
                 amount=amount,
                 term_months=term,
                 annual_rate=rate,

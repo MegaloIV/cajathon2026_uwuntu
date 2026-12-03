@@ -8,19 +8,20 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.config import Settings, get_settings
+from app.datasets.context import LoadedData, load_data
 from app.datasets.demo import (
-    DEMO_NOTICE,
     INITIAL_ENFEN_STATUS,
     INITIAL_STATUS_DATE,
     INITIAL_STATUS_SOURCE,
-    demo_context,
     demo_portfolio,
 )
-from app.datasets.enfen_status import load_enfen_store
+from app.datasets.enfen_status import load_enfen_store, read_fallback_status
 from app.db.enfen import CurrentEnfenStatus
 from app.db.pool import create_pool
+from app.domain.contract import LoanRequest
 
-_FALLBACK_ENFEN = CurrentEnfenStatus(
+# Si no hay comunicado guardado en data/fallback/ (p. ej. en los tests de la API).
+_DEMO_ENFEN = CurrentEnfenStatus(
     status=INITIAL_ENFEN_STATUS,
     expected_magnitude=None,
     source=INITIAL_STATUS_SOURCE,
@@ -28,16 +29,28 @@ _FALLBACK_ENFEN = CurrentEnfenStatus(
 )
 
 
+def _portfolio(data: LoadedData) -> list[LoanRequest]:
+    """Cartera sintética sobre el catálogo cargado, hasta tener los datos de la Caja."""
+    if data.is_demo:
+        return demo_portfolio()
+    return demo_portfolio(
+        seasonality=data.context.seasonality,
+        zone_weights={z.id: max(z.active_companies, 1) for z in data.zones},
+    )
+
+
 def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """Carga los datos una sola vez al arrancar: nunca en medio de una petición."""
         pool = create_pool(settings)
-        # Bloque 1: reemplazar por el DataContext real (app/datasets/context.py).
-        app.state.context = demo_context()
-        app.state.portfolio = demo_portfolio()
-        app.state.enfen, enfen_notices = load_enfen_store(pool, _FALLBACK_ENFEN)
-        app.state.data_notices = [DEMO_NOTICE, *enfen_notices]
+        data = load_data(settings.data_dir)
+        app.state.catalog = data
+        app.state.context = data.context
+        app.state.portfolio = _portfolio(data)
+        fallback_enfen = read_fallback_status(settings.data_dir) or _DEMO_ENFEN
+        app.state.enfen, enfen_notices = load_enfen_store(pool, fallback_enfen)
+        app.state.data_notices = [*data.notices, *enfen_notices]
         app.state.pool = pool
         try:
             yield
