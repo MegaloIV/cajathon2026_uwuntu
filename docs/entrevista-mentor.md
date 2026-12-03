@@ -60,7 +60,10 @@ Para **créditos que ya existen**, se usa el plan B adaptado a la zona.
 | 11 | **Indicador de éxito**: además de P(atraso) y VP, mostrar **mora y refinanciaciones evitadas** en la cartera | Cartera (README 6.7) |
 
 ## 3. Preguntas que quedan abiertas
-- **Roles:** la migración de autenticación tiene `analista` y `supervisor`. ¿Se agrega `gerente_regional` (y `gerente_negocios`) para la vista de planificación, o el supervisor cumple ese papel?
-- **¿La Caja ofrece período de gracia** en los productos de capital de trabajo, o solo en créditos agrícolas?
+
+La [entrevista con el experto financiero](entrevista-experto-financiero.md) respondió algunas y cambió la activación del plan B: **se ofrece y el cliente lo acepta**, nunca se activa solo.
+
+- ~~**Roles:** ¿se agrega `gerente_regional` (y `gerente_negocios`)?~~ Sí: PR #2.
+- ~~**¿La Caja ofrece período de gracia** en capital de trabajo, o solo en créditos agrícolas?~~ El crédito agrícola se paga al vencimiento (cosecha); el refinanciamiento admite gracia de hasta 3 meses.
 - **Umbral de "zona de alta probabilidad"** para el plan B y la alerta temprana (supuesto: `ZONE_ALERT_THRESHOLD=0.30`).
 - **Valor de β** (cuota mínima como % del excedente esperado; supuesto: `CAPACITY_BETA=0.30`).

@@ -34,6 +34,8 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [ ] **`GET` y `PUT /enfen/status`** reales: el `PUT` guarda en Supabase, actualiza el estado en memoria y el siguiente `POST /schedules` ya lo usa. `GET /scenarios` llama a `scenario_probabilities`. *(Hecho todo salvo guardar en Supabase: hoy el estado vive solo en memoria.)*
 - [x] **Tests de la API** (`tests/api/`) con `TestClient`: forma de las respuestas y que el cambio de ENFEN cambie las probabilidades.
 
+- [ ] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)): `other_debt_payments` en los esquemas de `/profile` y `/schedules` y en el prompt del agente (créditos en otras entidades y cuánto paga al mes); avisar al frontend. Cuando Matías valide, `SURPLUS_ALPHA=0.40` en `.env.equipo` y `config.py`.
+
 **✅ Integración 1 (con Matías):** `POST /schedules` real de punta a punta en menos de 5 s.
 
 ## Bloque 2 · Demo completa
@@ -55,10 +57,13 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 
 **✅ Integración 2 (con Matías y el equipo de React):** ensayo completo de los 4 puntos de la demo contra el VPS.
 
+- [ ] **Plan B ofrecido y aceptado** (experto financiero): estados `offered`, `accepted`, `rejected`, `confirmed` en Supabase (migración nueva) y endpoints para que el asesor envíe la simulación y confirme. Antes de confirmar, la respuesta recuerda revisar sobreendeudamiento (créditos nuevos en otras entidades). El motor no activa nada solo.
+
 ## Bloque 3 · Si sobra tiempo
 
 - [ ] ETL `scripts/pisco_rainfall.py` (NetCDF con xarray): lluvia por zona en 1998, 2017 y 2023, para combinar con el disparador del plan B.
 - [ ] Datos de contagio: giro → giro proveedor y su exposición (SUNAT).
+- [ ] **`POST /restructuring/simulation`** (si se aprueba): expone `reschedule` y `refinance` de Matías para créditos que ya existen.
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Desafío NEG-01 · Equipo UWUNTU · Cajathon Caja Trujillo 2026**
 
-> **Cuotas que resisten la temporada y el clima.** Cronogramas de pago a la medida del negocio, con un plan B pactado que se activa con el aviso oficial del ENFEN.
+> **Cuotas que resisten la temporada y el clima.** Cronogramas de pago a la medida del negocio, con un plan B de reserva que se habilita con el aviso oficial del ENFEN y que el cliente decide si acepta.
 
 Este README explica **cómo vamos a trabajar el backend**. El documento completo de la propuesta está en [`Propuesta_NEG-01_UWUNTU.md`](Propuesta_NEG-01_UWUNTU.md) (versión Markdown del PDF).
 
@@ -29,11 +29,13 @@ Las bases (5.2) exigen al menos **3/5 en funcionalidad crítica** para optar a p
 - **VP para la Caja ≥ VP con cuota fija**, garantizado por construcción.
 - **Siempre hay cuota mínima** (hábito de pago), salvo en un **período de gracia** justificado por el ciclo productivo.
 - **Factores internos en el cronograma, factores externos en el plan B.** La temporada del giro, el ciclo productivo y los ingresos del hogar se planifican en el cronograma base. El Niño y las lluvias **no bajan las cuotas por adelantado**: si el Niño no llega, el cliente pagaría poco teniendo liquidez y ese dinero se desvía.
-- **El plan B solo se activa con un disparador externo** (alerta ENFEN o emergencia en la zona) y **solo en zonas con alta probabilidad de impacto**, nunca a pedido del cliente.
+- **El plan B se ofrece, nunca se impone.** Solo se habilita con un disparador externo (alerta ENFEN o emergencia en la zona) y **solo en zonas con alta probabilidad de impacto**. Entonces el asesor le envía la simulación al cliente, y se aplica **solo si el cliente la acepta** y el asesor la confirma tras revisar que no haya sobreendeudamiento ([entrevista con el experto](docs/entrevista-experto-financiero.md): las reprogramaciones de oficio de la pandemia generaron quejas).
+- **Cuota de 30 % a 40 % del saldo neto** del hogar (ingresos − gastos del negocio y del hogar − cuotas de otros créditos), como se evalúa hoy.
 - **Capacidad de pago del hogar**: se considera el ingreso de la unidad familiar (por ejemplo, el negocio del cónyuge), no solo el del titular.
 - **No se exige RUC**: la mayoría de microempresarios es informal.
 - **Privacidad:** el agente no recibe nombres ni documentos. SUNAT solo se usa agregado por zona y rubro.
 - **La exposición de una zona sirve para diseñar el crédito (plazo y cronograma), nunca para negarlo.**
+- **No reemplaza la evaluación del asesor:** cubre la parte cuantitativa (flujo del hogar) y parte de la cualitativa. El récord en las centrales de riesgo lo sigue revisando el asesor.
 
 ---
 
@@ -222,7 +224,7 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 
 ### 6.3 Simulación (`domain/simulation.py`)
 - ~1000 trayectorias de ingreso mensual por cliente y escenario (vectorizado con NumPy).
-- Excedente = ingreso − gastos fijos.
+- Excedente (saldo neto) = ingreso del negocio + otros ingresos del hogar − gastos fijos − **cuotas de otros créditos** (`other_debt_payments`, pendiente en el contrato).
 
 ### 6.4 Optimizador (`domain/optimizer.py`)
 **El cronograma base (estacional) se optimiza en el escenario normal**: con la temporada del giro, el ciclo productivo y los ingresos del hogar. El Niño no entra aquí; entra en el plan B (6.5). La P(atraso) de cada escenario climático se calcula después para mostrarla.
@@ -233,7 +235,7 @@ Variables: cuota `c_t` de cada mes. Restricciones:
 | --- | --- |
 | Caja no pierde valor | `VP(c) ≥ VP(cuota fija)` |
 | Cuota pagable | `P(c_t > excedente_t) ≤ ε` en el escenario normal (ε lo fija la Caja). Con muestras: `c_t ≤ cuantil_ε(excedente_t)` → queda **lineal** |
-| Cuota ≤ % del excedente proyectado | `c_t ≤ α · E[excedente_t]` |
+| Cuota ≤ % del excedente proyectado | `c_t ≤ α · E[excedente_t]`; α = **0.40** (30–40 % del saldo neto, según el experto; hoy 0.60 hasta validarlo) |
 | **Cuota acorde a la capacidad** | `c_t ≥ β · E[excedente_t]` en meses con ingreso: no dejar liquidez ociosa que se desvíe |
 | Hábito de pago | `c_t ≥ c_min`, salvo en el período de gracia |
 | Período de gracia | **total**: `c_t = 0`; **parcial**: `c_t = intereses del mes`, en los meses sin ingreso del ciclo productivo. Parcial si los otros ingresos del hogar cubren los intereses |
@@ -245,6 +247,7 @@ Tres salidas: **fijo** (francés), **estacional** (optimizador, sin plan B) y **
 
 ### 6.5 Plan B (`domain/plan_b.py`)
 - Es un plan **de reserva, pactado desde el inicio**: el cronograma no cambia mientras no haya disparador.
+- **El disparador lo habilita; el cliente decide.** Con el disparador, el asesor le envía la simulación del plan B; se aplica solo si el cliente la acepta y el asesor la confirma después de revisar que no tenga créditos nuevos en otras entidades (sobreendeudamiento). El motor no activa nada solo.
 - **Solo para zonas con alta probabilidad de impacto** (`ZONE_ALERT_THRESHOLD`): el Niño no afecta a todo el país por igual.
 - Disparador: ENFEN en **alerta** **o** zona en **estado de emergencia** (se combina con lluvia local PISCO para no depender solo del aviso nacional).
 - Meses activables: la **temporada de lluvias** (en el norte, de noviembre a marzo o abril).
@@ -252,8 +255,14 @@ Tres salidas: **fijo** (francés), **estacional** (optimizador, sin plan B) y **
 - La diferencia se recupera en los **meses fuertes del giro**, manteniendo `VP ≥ VP fijo`.
 - No aumenta el monto prestado ni abre crédito nuevo.
 
+### 6.9 Reprogramación y refinanciamiento (propuesto, `domain/restructuring.py`)
+Para créditos que **ya existen**, cuando el golpe ya llegó ([entrevista con el experto](docs/entrevista-experto-financiero.md)). Prioridad por decidir.
+- **Reprogramación (`reschedule`):** saldo de capital + TEA + la cuota que el cliente puede pagar según la nueva evaluación → plazo nuevo. No aplica si la capacidad es cero.
+- **Refinanciamiento (`refinance`):** toda la deuda como crédito nuevo, con período de gracia de hasta 3 meses.
+- Compara para los dos lados: cuota y costo total (cliente), VP y tiempo de recuperación (Caja). Siempre a pedido o con la aceptación del cliente.
+
 ### 6.6 Agente LLM (`agent/`)
-- `profile.py`: conversación → JSON validado con Pydantic (`strong_months`, `weak_months`, `typical_monthly_income`, `fixed_expenses`). Antes de enviar, **se eliminan nombres/documentos**.
+- `profile.py`: conversación → JSON validado con Pydantic (`strong_months`, `weak_months`, `typical_monthly_income`, `fixed_expenses`, `other_household_income` y, cuando entre al contrato, `other_debt_payments`). Pregunta como el asesor: cuaderno de ventas, gastos del negocio y del hogar, créditos en otras entidades. Antes de enviar, **se eliminan nombres/documentos**.
 - `explanation.py`: recibe el cronograma elegido y lo explica en lenguaje simple.
 - Si no hay internet o falla la API → formulario manual del perfil y explicación por plantilla. La demo no depende del LLM.
 
@@ -335,7 +344,7 @@ LLM_MODEL=
 DATA_DIR=./data                # relativo a backend/; en Docker siempre es /data
 OFFLINE_MODE=false             # true → usa data/fallback y desactiva el LLM
 LATE_EPSILON=0.10              # umbral de probabilidad de atraso por mes
-SURPLUS_ALPHA=0.60             # cuota máxima como % del excedente proyectado
+SURPLUS_ALPHA=0.60             # cuota máxima como % del excedente proyectado (pasa a 0.40 tras validarlo)
 CAPACITY_BETA=0.30             # cuota mínima como % del excedente en meses con ingreso
 ZONE_ALERT_THRESHOLD=0.30      # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
 TOTAL_COST_CAP=0.05            # costo extra máximo para el cliente vs cuota fija
@@ -363,10 +372,13 @@ Cada respuesta cambia lo que construimos. Mientras no lleguen, trabajamos con el
 | # | Pregunta | Supuesto mientras tanto |
 | --- | --- | --- |
 | 1 | ¿Los datos sintéticos traen **giro y zona** de cada cliente + historial de pagos mes a mes? | Los generamos nosotros con las fuentes públicas |
-| 2 | ¿El ajuste pactado se trata como **condición original** o como **reprogramación**? | Condición original; el backend no modela provisiones |
-| 3 | ¿Qué **indicador** define que un cronograma es mejor: mora a 30 días, pérdida esperada, VP o retención? | P(atraso) ponderada por escenario + VP + refinanciaciones evitadas (lo que el mentor destacó); el objetivo del optimizador es configurable |
-| 4 | ¿La Caja ofrece **período de gracia** en capital de trabajo o solo en crédito agrícola? | Se permite cuando el perfil tiene meses sin ingreso |
-| 5 | ¿Qué **roles** usan la herramienta? La autenticación tiene `analista` y `supervisor` | Se agrega un rol de gerente (regional o de negocios) para la planificación |
+| 2 | ¿El ajuste pactado se trata como **condición original** o como **reprogramación**? | Reprogramación **preaprobada y voluntaria**: el cliente la acepta (experto). El backend no modela provisiones |
+| 3 | ¿Qué **indicador** define que un cronograma es mejor? | **Respondida:** un punto intermedio entre la cuota del cliente y la recuperación de la Caja. Mostramos cuota y costo total (cliente), VP y tiempo de recuperación (Caja), P(atraso) y refinanciaciones evitadas |
+| 4 | ¿La Caja ofrece **período de gracia** en capital de trabajo o solo en crédito agrícola? | **Respondida:** el crédito agrícola se paga al vencimiento (cosecha) y el refinanciamiento admite gracia de hasta 3 meses. Mantenemos la gracia cuando el perfil tiene meses sin ingreso |
+| 5 | ¿Qué **roles** usan la herramienta? La autenticación tiene `analista` y `supervisor` | Se agregan los roles de gerente de negocios y regional (PR #2) |
+| 6 | ¿Con qué **tasa** se descuenta el VP y se incluye la **pérdida esperada**? | Sin respuesta: TEA del crédito, sin pérdida esperada |
+| 7 | ¿Cuánto **más** puede pagar el cliente en total frente a la cuota fija? | Sin respuesta: `TOTAL_COST_CAP=0.05` |
+| 8 | ¿Entra el **simulador de reprogramación y refinanciamiento** (6.9)? | Bloque 3, salvo que el equipo decida subirlo |
 
 Otras dependencias:
 - Internet en el hub para ENFEN y LLM → hay **respaldo con datos guardados** (`OFFLINE_MODE`).
@@ -374,4 +386,5 @@ Otras dependencias:
 ### Fuera de alcance
 - Integración con los sistemas de la Caja.
 - Redacción legal de la cláusula del plan B.
+- Consulta a centrales de riesgo (Sentinel, Equifax): el récord histórico lo revisa el asesor.
 - Validación con clientes reales (siguiente paso: piloto).

@@ -9,6 +9,7 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 - La simulación usa **semilla fija** (`np.random.default_rng(p.seed)`): mismos números en cada corrida de la demo.
 - El LLM **no** decide la cuota: el motor recibe un `ClientProfile` ya armado.
 - **Factores internos en el cronograma, externos en el plan B** ([entrevista con el mentor](../entrevista-mentor.md)): el cronograma estacional se optimiza en el escenario normal; el Niño nunca baja las cuotas por adelantado.
+- **El plan B se ofrece, no se activa solo** ([entrevista con el experto](../entrevista-experto-financiero.md)): el motor arma el cronograma con plan B y dice cuándo está disponible; aplicarlo lo decide el cliente.
 
 ---
 
@@ -57,7 +58,8 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
   - Disparador: alerta del ENFEN **o** emergencia en la zona.
   - Durante los meses activos, cuota = `c_min`; la diferencia se recupera en los **meses fuertes del giro**, manteniendo `VP ≥ VP fijo`.
   - Nunca aumenta el monto prestado.
-  - *Tests:* sin disparador no se activa; con disparador cumple VP y `c_min`; en zona de bajo riesgo no hay plan B.
+  - *Tests:* sin disparador no se ofrece; con disparador cumple VP y `c_min`; en zona de bajo riesgo no hay plan B.
+  - **No se activa solo:** `plan_b` describe la oferta (meses activables, cuota mínima, recuperación). Que el cliente la acepte se registra fuera del motor.
 - [ ] **`domain/early_warning.py`**: alerta temprana. Si el plazo se cruza con meses de `zone_monthly_risk ≥ zone_alert_threshold`, devolver el nivel, los meses de riesgo y el **plazo máximo para terminar antes de la temporada**, con la recomendación (capital de trabajo corto, préstamo pequeño durante las lluvias, normal después). **Nunca niega el crédito.**
 - [ ] **`domain/portfolio.py`** 🔁: backtest de la cartera sintética con fijo / estacional / estacional + plan B → % en atraso en el escenario Niño, **refinanciaciones evitadas** y VP para la Caja de cada uno. Debe correr la cartera completa en un tiempo razonable para la demo (vectorizar por cliente si hace falta).
 - [ ] **`domain/planning.py`** 🔁 → `plan_zones(...)`: por zona × mes, riesgo, cartera expuesta, `lending_target_factor` (menor en meses de riesgo de zonas expuestas) y `collection_weight`. Es la vista que más valoró el mentor, para los gerentes regionales.
@@ -67,6 +69,10 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
   - Salida: un reporte de qué combinaciones no mejoran y por qué (por ejemplo, giros sin temporada marcada).
 - [ ] **Casos de demo**: elegir 3 o 4 negocios de **giros y zonas distintos** (uno agrícola con período de gracia, comercio de campaña, una zona muy expuesta con alerta temprana y otra poco expuesta) que muestren bien la diferencia entre cronogramas. Dejarlos como tests de regresión con los números esperados.
 - [ ] **Revisar los supuestos** (`LATE_EPSILON`, `SURPLUS_ALPHA`, `CAPACITY_BETA`, `ZONE_ALERT_THRESHOLD`, `TOTAL_COST_CAP`) y anotar cuáles se pueden explicar en la demo y cuáles faltan definir con la Caja.
+- [ ] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)):
+  - **`other_debt_payments`** en `ClientProfile` (`contract.py`, con Jeffry) y restarlo en el excedente de `cash_flow.py` y `simulation.py`. *Test:* el ejemplo del experto (ingresos S/ 5,000, egresos S/ 3,000, cuotas de otros créditos S/ 300 → saldo neto S/ 1,700).
+  - **Validar `SURPLUS_ALPHA=0.40`** (30–40 % del saldo neto) en todos los giros × zonas con `CAPACITY_BETA=0.30`: cuántos casos relajan ε o caen al fijo. Si son muchos, proponer bajar β. Avisar a Jeffry para cambiar el `.env.equipo`.
+  - **Tiempo de recuperación** en `metrics.py` (por ejemplo, el mes en que se recupera el 50 % y el 100 % del capital en valor presente): es el indicador de la Caja que pidió el experto.
 
 **✅ Integración 2 (con Jeffry y el equipo de React):** ensayo completo de los 4 puntos de la demo.
 
@@ -77,6 +83,11 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 - [ ] Contagio por rubro proveedor en el escenario de cada cliente.
 
 ---
+
+- [ ] **`domain/restructuring.py`** (si el equipo lo aprueba): simulador para créditos que ya existen.
+  - `reschedule`: saldo de capital, TEA y cuota que el cliente puede pagar → plazo nuevo (método francés). Error claro si la cuota no cubre los intereses.
+  - `refinance`: toda la deuda como crédito nuevo, con gracia total o parcial de hasta 3 meses.
+  - Devuelve cuota, plazo, costo total, VP y tiempo de recuperación de cada opción.
 
 ## Lo que necesitas de Jeffry
 | Qué | Cuándo | Mientras tanto |

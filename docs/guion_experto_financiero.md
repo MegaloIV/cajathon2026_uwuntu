@@ -3,6 +3,8 @@
 **Equipo UWUNTU · Desafío NEG-01 · Cajathon Caja Trujillo 2026**
 Duración estimada: **20 minutos** (unos 8 de presentación, 10 de preguntas y 2 de cierre)
 
+> **Ya se hizo la conversación.** Resumen y decisiones en [entrevista-experto-financiero.md](entrevista-experto-financiero.md). Ojo: el experto pidió que el plan B **no** se active automáticamente (3.4): se ofrece y el cliente lo acepta.
+
 > Los montos del ejemplo del zapatero son **ilustrativos**, para que se entienda la idea. No son resultados del sistema ni datos de clientes reales.
 
 ---

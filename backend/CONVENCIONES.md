@@ -108,6 +108,10 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
   | P(atraso), VP para la Caja, costo total | `p_late`, `lender_pv`, `client_total_cost` |
   | cartera, planificación, exposición, perfil | `portfolio`, `planning`, `exposure`, `profile` |
   | solicitud, contexto de datos, parámetros, resultado | `LoanRequest`, `DataContext`, `Parameters`, `ScheduleResult` |
+  | saldo neto, cuotas de otros créditos, saldo de capital | `net_surplus`, `other_debt_payments`, `outstanding_principal` |
+  | reprogramación, refinanciamiento, sobreendeudamiento | `reschedule`, `refinance`, `over_indebtedness` |
+  | plan B ofrecido / aceptado / rechazado / confirmado | `offered`, `accepted`, `rejected`, `confirmed` |
+  | tiempo de recuperación | `recovery_time_months` |
   | esquema Pydantic de entrada / salida | `…Request` / `…Response`, o `…Model` si es una pieza (`ScheduleModel`) |
 
   Palabra nueva: se agrega aquí en el mismo commit. Los ámbitos de los commits (`motor`, `datos`, `agente`) siguen en español: son vocabulario del equipo, no código.

@@ -163,7 +163,7 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
   | --- | --- |
   | La Caja no pierde valor | `VP(c) ≥ VP(cuota fija)` |
   | Cuota pagable | `c_t ≤ cuantil_ε(excedente_t)` en el escenario normal, con el cuantil calculado de la simulación |
-  | Cuota ≤ % del excedente | `c_t ≤ α · E[excedente_t]` |
+  | Cuota ≤ % del excedente | `c_t ≤ α · E[excedente_t]`, con α entre 0.30 y 0.40 del saldo neto ([experto](docs/entrevista-experto-financiero.md)) |
   | Cuota acorde a la capacidad | `c_t ≥ β · E[excedente_t]` en meses con ingreso |
   | Hábito de pago | `c_t ≥ c_min`, salvo en el período de gracia |
   | Período de gracia | total: `c_t = 0`; parcial: `c_t = intereses del mes` (restricciones de igualdad, siguen siendo lineales) |
@@ -220,7 +220,7 @@ SEED=2026                # semilla de la simulación
 
 # Parámetros de la Caja (supuestos hasta que los defina)
 LATE_EPSILON=0.10
-SURPLUS_ALPHA=0.60
+SURPLUS_ALPHA=0.60      # pasa a 0.40 (30–40 % del saldo neto) cuando Matías lo valide
 CAPACITY_BETA=0.30      # cuota mínima como % del excedente en meses con ingreso
 ZONE_ALERT_THRESHOLD=0.30  # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
 TOTAL_COST_CAP=0.05

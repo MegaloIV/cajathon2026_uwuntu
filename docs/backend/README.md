@@ -11,6 +11,8 @@
 
 **Tras la entrevista con el mentor** ([docs/entrevista-mentor.md](../entrevista-mentor.md)): el Niño no baja las cuotas del cronograma base (va en el plan B, solo en zonas de alto riesgo); se agregan el período de gracia, la capacidad de pago del hogar, la alerta temprana y la planificación para gerentes regionales.
 
+**Tras la entrevista con el experto financiero** ([docs/entrevista-experto-financiero.md](../entrevista-experto-financiero.md)): el plan B **se ofrece y el cliente lo acepta**, nunca se activa solo; la cuota máxima baja a 30–40 % del saldo neto (`SURPLUS_ALPHA=0.40`, tras validarlo); el excedente descuenta las **cuotas de otros créditos** (`other_debt_payments`, cambio de contrato); y queda propuesto un **simulador de reprogramación y refinanciamiento** para créditos que ya existen.
+
 La idea: **Matías construye el motor como funciones puras** (sin FastAPI ni base de datos) y **Jeffry le da los datos y lo expone en la API**. Se tocan en un solo punto, el contrato de la sección 2, y cada uno puede avanzar sin esperar al otro.
 
 Referencias: [README del repositorio](../../README.md) (plan y contrato de la API), [STACK.md](../../STACK.md) (tecnologías y reglas), [entorno.md](../entorno.md) (variables).

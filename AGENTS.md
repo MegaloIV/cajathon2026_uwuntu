@@ -6,7 +6,7 @@ Guía del repositorio para agentes de IA y para quien llegue nuevo al equipo. Ex
 
 **Cajathon Caja Trujillo 2026 · Desafío NEG-01 · Equipo UWUNTU.** Cronogramas de pago a la medida de cada negocio (formal o informal) que resisten la temporada y el clima:
 - Un **cronograma estacional**, ajustado a la temporada del giro, al ciclo productivo (con período de gracia) y a los ingresos del hogar.
-- Un **plan B de reserva** que solo se activa con el aviso oficial del ENFEN, y solo en zonas con alto riesgo de impacto.
+- Un **plan B de reserva** que se habilita con el aviso oficial del ENFEN, solo en zonas con alto riesgo de impacto, y que **se aplica solo si el cliente lo acepta**.
 - Una **alerta temprana** para créditos nuevos y una vista de **planificación** para gerentes regionales.
 
 Documentos de referencia:
@@ -16,6 +16,7 @@ Documentos de referencia:
 | [README.md](README.md) | Plan del backend, contrato de la API y cómo funciona cada pieza |
 | [STACK.md](STACK.md) | Tecnologías, versiones y reglas por pieza (el contrato técnico) |
 | [docs/entrevista-mentor.md](docs/entrevista-mentor.md) | Decisiones de diseño tras la entrevista con el mentor |
+| [docs/entrevista-experto-financiero.md](docs/entrevista-experto-financiero.md) | Evaluación de crédito, reprogramación y refinanciamiento según el experto financiero |
 | [docs/backend/](docs/backend/README.md) | Reparto de tareas del backend y contrato `contract.py` entre motor y API |
 | [docs/entorno.md](docs/entorno.md) | Variables de entorno cifradas con dotenvx |
 | [Propuesta_NEG-01_UWUNTU.md](Propuesta_NEG-01_UWUNTU.md) | Propuesta entregada. **No se modifica** |
@@ -96,13 +97,14 @@ cd frontend && pnpm install && pnpm dev                          # http://localh
 2. **Configuración de herramientas de IA:** nunca se suben `.claude/`, `CLAUDE.md`, `.cursor/`, `.mcp.json` ni similares. Ya están en `.gitignore`; si aparecen en `git status`, algo está mal.
 3. **El LLM no decide la cuota:** solo extrae el perfil y explica. La cuota la decide el optimizador.
 4. **Garantías del motor**, siempre con test: `VP ≥ VP fijo`; cuota mínima fuera del período de gracia; plan B solo con disparador y solo en zonas de alto riesgo.
-5. **Factores internos en el cronograma, factores externos en el plan B:** el Niño no baja las cuotas por adelantado.
-6. **Privacidad:** el motor y el LLM nunca reciben nombres, DNI ni RUC. SUNAT solo agregado por zona y rubro. No se exige RUC al cliente.
-7. **La exposición de una zona sirve para diseñar el crédito, nunca para negarlo.**
-8. **La demo no depende de internet:** si Supabase o el LLM fallan, la API responde con `data/fallback/` (`OFFLINE_MODE`).
-9. **El contrato manda:** cualquier cambio en `backend/app/schemas/` o en `domain/contract.py` se avisa antes del commit (al equipo de frontend o al otro integrante del backend).
-10. **La propuesta entregada no se modifica.**
-11. **El código va en inglés; lo que leen las personas, en español:** clases, funciones, variables, archivos, campos del JSON, rutas y variables de entorno en inglés; docstrings, comentarios, mensajes, textos de la interfaz y documentación en español. Glosario en [`backend/CONVENCIONES.md` §4](backend/CONVENCIONES.md#4-estilo-de-código).
+5. **Nada se reprograma sin el cliente:** el plan B y cualquier reprogramación se ofrecen con una simulación y se aplican solo si el cliente acepta. Nunca de oficio.
+6. **Factores internos en el cronograma, factores externos en el plan B:** el Niño no baja las cuotas por adelantado.
+7. **Privacidad:** el motor y el LLM nunca reciben nombres, DNI ni RUC. SUNAT solo agregado por zona y rubro. No se exige RUC al cliente.
+8. **La exposición de una zona sirve para diseñar el crédito, nunca para negarlo.**
+9. **La demo no depende de internet:** si Supabase o el LLM fallan, la API responde con `data/fallback/` (`OFFLINE_MODE`).
+10. **El contrato manda:** cualquier cambio en `backend/app/schemas/` o en `domain/contract.py` se avisa antes del commit (al equipo de frontend o al otro integrante del backend).
+11. **La propuesta entregada no se modifica.**
+12. **El código va en inglés; lo que leen las personas, en español:** clases, funciones, variables, archivos, campos del JSON, rutas y variables de entorno en inglés; docstrings, comentarios, mensajes, textos de la interfaz y documentación en español. Glosario en [`backend/CONVENCIONES.md` §4](backend/CONVENCIONES.md#4-estilo-de-código).
 
 ## Herramientas de calidad
 
