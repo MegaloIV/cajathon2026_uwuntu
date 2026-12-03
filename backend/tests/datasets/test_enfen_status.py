@@ -58,7 +58,8 @@ def test_reads_the_saved_enfen_bulletin(tmp_path):
     (tmp_path / "fallback").mkdir()
     (tmp_path / "fallback" / "enfen_status.json").write_text(
         '{"status": "alert", "expected_magnitude": "extraordinary",'
-        ' "source": "Comunicado Oficial ENFEN N.° 21-2026", "issued_on": "2026-11-30"}'
+        ' "source": "Comunicado Oficial ENFEN N.° 21-2026", "issued_on": "2026-11-30"}',
+        encoding="utf-8",
     )
     s = read_fallback_status(tmp_path)
     assert s is not None
@@ -72,5 +73,7 @@ def test_reads_the_saved_enfen_bulletin(tmp_path):
 def test_invalid_or_missing_bulletin_gives_none(tmp_path):
     assert read_fallback_status(tmp_path) is None
     (tmp_path / "fallback").mkdir()
-    (tmp_path / "fallback" / "enfen_status.json").write_text('{"status": "panic"}')
+    (tmp_path / "fallback" / "enfen_status.json").write_text(
+        '{"status": "panic"}', encoding="utf-8"
+    )
     assert read_fallback_status(tmp_path) is None

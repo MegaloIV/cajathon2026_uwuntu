@@ -115,6 +115,13 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 La API y los cargadores ya frenan estas entradas, pero el motor no se protege solo. Caso mínimo de cada uno:
 
 - [ ] **Urgente para la demo: la historia del estacional.** Con P(atraso) por caja acumulada (`fa3a81a`), el fijo atrasa menos que el estacional en 4 de los 5 casos reales, y ningún caso real tiene un plan B que baje el atraso en Niño fuerte al menos 0.01. El optimizador sigue acotando cada mes por separado y cobra más al inicio. Hay que decidir si el optimizador acota la caja acumulada o si cambia la historia. Está a la vista como `xfail` estricto en `tests/demo/test_demo_cases.py` ([casos de demo](casos-demo.md)).
+
+  **Medido el 03/12/2026 (JuanDiego), con el contexto real y los perfiles de `validate_engine`.** Se probaron las dos salidas propuestas y ninguna sirve:
+
+  1. *Acotar la caja acumulada en el optimizador* (añadir `Σ_{τ≤t} c_τ + s ≤ cuantil_ε(caja_t)` al LP): el programa la acepta, pero los dos `xfail` siguen fallando. Con ahorro perfecto, cualquier cronograma que siga la temporada acumula menos colchón que uno plano, así que el fijo gana por construcción y ninguna restricción lo cambia.
+  2. *Factor de retención ρ en `p_late`* (el hogar conserva solo una fracción del excedente): con ρ = 0 se recupera la métrica anterior y el estacional gana o empata; con ρ ≥ 0.3 **todo empata en 0.005**. Con cualquier ahorro significativo los dos cronogramas son igual de seguros.
+
+  Y el orden de magnitud importa: P(atraso) en el escenario normal va de 0.005 a 0.04. **Ahí no hay riesgo que reducir con ningún cronograma.** La ventaja del estacional, si existe, está en los escenarios de Niño y en otros indicadores (cuota contra capacidad mes a mes, VP, tiempo de recuperación), no en P(atraso) normal. La decisión de fondo es si la demo compara en el escenario normal o en el estresado.
 - [ ] `scenario_probabilities` con `base_probabilities["normal"] = nan` devuelve las 4 probabilidades en NaN (`total <= 0` es falso con NaN); con `heavy_rains = -0.5` devuelve probabilidades negativas.
 - [ ] `season.monthly_factors(ClientProfile([], [], [], 1000, 500), np.array([nan] + [1.0] * 11))` devuelve 12 NaN; con `[-5.0] + [2.0] * 11`, un factor de -2.5.
 - [ ] `generate_schedules` con `typical_monthly_income=inf` lanza el `ValueError` interno de SciPy (`linprog`), y con `nan` devuelve cronogramas finitos sin aviso.
