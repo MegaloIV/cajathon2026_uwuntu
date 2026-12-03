@@ -61,3 +61,27 @@ Entrada: `beach_tourism`, `florencia_de_mora`, S/ 8,000 desde 2026-07; ingreso S
 | Plan B (sin oferta; repite estacional) | 0.56 | 0.68 | 8,000 | 6 |
 
 Alerta baja: recomienda **6 meses**, antes de **enero de 2027**, cuando el riesgo sintético cruza el umbral 0.30 en esta zona. Se relaja ε a 0.30. El plan B se descarta porque las cuotas si acepta elevan la P(atraso) bajo Niño fuerte de 0.68 a 0.70. La tercera salida repite el estacional y se agrega el aviso: «El plan B no se ofrece: en esta zona no reduce el riesgo de atraso frente al cronograma estacional.» La historia es anticipar el plazo y ofrecer un plan B solo cuando reduce ese riesgo.
+
+---
+
+## Casos con los datos reales (API)
+
+Los casos de arriba prueban el motor con la fixture sintética. Estos prueban **lo que se va a mostrar**: los mismos datos que sirve la API en el VPS (padrón SUNAT, BCRP, ICEN, ENFEN, CENEPRED y la lluvia de CHIRPS; en CI, la copia de `backend/data/fallback/`). Están en [`backend/data/demo/cases.json`](../../backend/data/demo/cases.json), con la entrada lista para `POST /schedules` y lo que hay que contar de cada uno. Regresión: `backend/tests/demo/test_demo_cases.py`, que los corre por la API.
+
+Todos con ENFEN en `alert`, plazo de 12 meses y crédito que empieza en **diciembre de 2026**, el mes de la demo y de la evaluación. P(atraso) ponderada por escenario:
+
+| Caso | Giro · zona | Exposición | P(atraso) fijo → estacional | Gracia | Plan B (P(atraso) strong_nino) | Alerta temprana |
+| --- | --- | ---: | --- | --- | --- | --- |
+| Agricultor | agricultura · Chocope | 0.94 | 1.00 → 0.04 | total, en la siembra | casi no cambia (0.036 → 0.031) | alta |
+| Panadería | panadería · El Porvenir | 0.99 | 0.36 → 0.22 | — | ofrecido (0.301 → 0.265) | alta |
+| Confecciones | confecciones · Florencia de Mora | 0.99 | 0.35 → 0.24 | — | ofrecido (0.278 → 0.250) | alta |
+| Zapatero | calzado · El Porvenir | 0.99 | 0.59 → 0.37 | — | no se ofrece | alta |
+| Bodega | bodega · Huaso (sierra) | 0.25 | 0.10 → 0.08 | — | no se ofrece | — |
+
+En los cinco el VP del estacional es igual al del fijo.
+
+El test exige en todos los casos que el estacional atrase menos que el fijo sin bajar el VP. Además revisa la gracia, la alerta y, donde se espera plan B, que baje el atraso en Niño fuerte **al menos 0.01**. Así un caso que quede al límite se detecta antes del ensayo.
+
+- **Zapatero:** era el caso estrella, pero hoy no recibe plan B. Con las series nacionales, la caída del sector calzado sale 0 en lluvias fuertes y en Niño fuerte. Hay que decidirlo con Matías: un golpe local o que cada escenario caiga al menos como el anterior.
+- **Bodega en la sierra:** sin alerta ni plan B aunque el ENFEN esté en alerta. Muestra que el Niño no baja las cuotas por adelantado y que la exposición no niega el crédito.
+- **Los casos dependen de los datos.** Con la forma de la temporada de NASA POWER, la panadería recibía plan B empezando en enero de 2027; con la de CHIRPS, no. Al cambiar un ETL, este test dice qué historia de la demo cambió.

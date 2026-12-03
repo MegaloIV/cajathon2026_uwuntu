@@ -18,9 +18,9 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 | `base_probabilities` | ICEN (IGP) | `icen.py` | 1 | Tabla fija documentada como supuesto |
 | `enfen_adjustment` | Comunicados ENFEN | `enfen_bulletins.py` ✅ | 1 | Multiplicadores fijos documentados |
 | `zone_exposure` | CENEPRED / SIGRID (escenario de riesgo FEN) + Overture | `cenepred.py` ✅ | 2 | Exposición por defecto; zonas de 2017 (INGEMMET) en alta |
-| `zone_monthly_risk` | NASA POWER (en vez de SENAMHI PISCO) + exposición | `zone_monthly_risk.py` ✅ | 2 | Noviembre a abril fijo × exposición |
+| `zone_monthly_risk` | CHIRPS v3.0 (en vez de SENAMHI PISCO; respaldo: NASA POWER) + exposición | `zone_rainfall.py`, `zone_monthly_risk.py` ✅ | 2 | Noviembre a abril fijo × exposición |
 | `shock` | BCRP (años análogos 1998, 2017, 2023) | `shock_analogs.py` ✅ | 2 | Tabla fija documentada como supuesto |
-| `supplier_business_type` | Padrón SUNAT + tabla manual | `sunat_registry.py` | 3 | Cada giro es su propio proveedor |
+| `supplier_business_type` | Padrón SUNAT + tabla manual | `supplier_links.py` ✅ | 3 | Cada giro es su propio proveedor |
 | Catálogo de giros y zonas | Padrón SUNAT (descargado el 03/12/2026) y límites distritales HDX COD-AB + OSM | `districts.py`, `sunat_registry.py` ✅ | 1 | — |
 | Variabilidad del ingreso (σ) | BCRP / ENAHO / datos de la Caja | `income_variability.py` (nuevo) | 2 | Constantes actuales de `simulation.py` |
 
@@ -139,11 +139,70 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 
 **Salida:** `zone_monthly_risk.parquet` (`zone`, `month`, `risk`).
 
-**Resultado (03/12/2026, `scripts/zone_monthly_risk.py`):**
+**Resultado (03/12/2026, `scripts/zone_monthly_risk.py` con NASA POWER; hoy es el respaldo):**
 - **PISCO no se usó:** el IRI Data Library ahora pide iniciar sesión. En su lugar, **NASA POWER** (API pública, sin clave): climatología mensual de `PRECTOTCORR` (lluvia corregida, mm/día) de 2001 a 2025, grilla MERRA-2 de 0.5° × 0.625°, una sola consulta regional para La Libertad.
 - **Método:** cada distrito toma la celda más cercana a su punto; forma de la temporada = lluvia del mes ÷ la del mes más lluvioso; `risk = exposure × rain_profile`. **No se multiplica por la probabilidad del escenario:** el motor ya la aplica (pondera P(atraso) por escenario y, en planificación, escala el riesgo con el estado ENFEN). Multiplicarla aquí la contaría dos veces y dejaría todas las zonas bajo `ZONE_ALERT_THRESHOLD` (0.30).
 - **Resultado:** el pico es marzo en casi todas las celdas. En Trujillo la forma es ene 0.66, feb 0.68, mar 1.00, abr 0.65, may 0.27, jun a sep ≤ 0.16, oct 0.47, nov 0.54, dic 0.53. 75 zonas tienen al menos un mes con riesgo ≥ 0.30 y 39 llegan a 0.60.
-- **Límites:** MERRA-2 es gruesa y en la costa mezcla la lluvia de la sierra vecina. Para los huaicos tiene sentido (las quebradas bajan de la sierra), pero octubre sale con riesgo ≥ 0.30 en 41 zonas costeras, un mes antes de la temporada de noviembre a abril del supuesto original.
+- **Límites:** MERRA-2 es gruesa y en la costa mezcla la lluvia de la sierra vecina. Para los huaicos tiene sentido (las quebradas bajan de la sierra), pero octubre sale con riesgo ≥ 0.30 en 41 zonas (casi todas de la costa), un mes antes de la temporada de noviembre a abril del supuesto original.
+
+**Resultado (03/12/2026, `scripts/zone_rainfall.py` con CHIRPS v3.0; es la fuente vigente):**
+- **Fuente:** **CHIRPS v3.0** del Climate Hazards Center (UC Santa Barbara): lluvia mensual en mm a 0.05° (≈ 5.5 km) desde 1981, satélite más estaciones. Pública por HTTPS, sin clave ni registro (`data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/netcdf/`). Se eligió porque es 10 veces más fina que MERRA-2, cubre 1998, 2017 y 2023 con la misma serie y no pide cuenta. **PISCO sigue sin usarse:** el IRI Data Library pide iniciar sesión, no se encontró una copia abierta (por ejemplo, en Zenodo) y su versión estable termina en 2016, sin 2017 ni 2023.
+- **Descarga:** solo el recuadro de La Libertad (−79.8 a −76.8, −9.1 a −6.8; 46 × 60 píxeles) y los meses de enero de 1991 a abril de 2023 (388), leídos por rangos de bytes del NetCDF mundial (8.3 GB) con netCDF4. Baja ≈ 40 bloques comprimidos en ≈ 2.5 minutos; el recorte queda en `data/raw/chirps_v3_monthly_la_libertad_AAAA-MM-DD.npz` (3 MB).
+- **Lluvia por zona:** promedio de los píxeles de tierra cuyo centro cae dentro del distrito (DuckDB spatial). Los 6 distritos sin ningún centro de píxel de tierra adentro (más chicos que un píxel o pegados al mar: Alto Trujillo, Florencia de Mora, Jequetepeque, La Esperanza, Moche y Víctor Larco Herrera) toman el píxel de tierra más cercano a su punto.
+- **Climatología** (`zone_rainfall_climatology.parquet`): promedio de 1991 a 2020 por mes. **Años análogos** (`zone_rainfall_analogs.parquet`): lluvia de enero a abril de 1998, 2017 y 2023 y `ratio_to_climatology` = lluvia ÷ climatología del mes, con el escenario del ICEN (1998 `extreme_nino`, 2017 `heavy_rains`, 2023 `strong_nino`). El divisor tiene un piso de 1 mm.
+- **CHIRPS en la costa desértica:** de Pacasmayo a Virú da entre 45 y 155 mm al año, repartidos casi parejo entre los 12 meses (Trujillo: de 4 a 8 mm todos los meses, incluido julio), cuando las estaciones de la costa registran apenas unos milímetros al año fuera de los Niños. Es un piso de ruido del producto, no lluvia. Por eso:
+  - **Forma de la temporada:** las 29 zonas con menos de 200 mm al año toman la forma del distrito no árido más cercano (`profile_zone`): Trujillo, Víctor Larco Herrera, Moche, Salaverry y Laredo, la de Poroto; El Porvenir, Alto Trujillo, Florencia de Mora, La Esperanza, Huanchaco y el valle de Chicama, la de Simbal; Ascope y Casa Grande, la de Sinsicap; Pacasmayo y Chepén, la de Cascas; Virú la de Carabamba; Chao y Guadalupito la de Santiago de Chuco. Es la lluvia de la sierra baja que baja por las quebradas y causa los huaicos. La forma con su propia lluvia saldría plana (mayo igual que marzo).
+  - **Anomalías de la costa:** el piso de ruido infla la climatología, así que los cocientes de la costa salen **por debajo** de lo que llovió de verdad. Sirven para comparar años y zonas, no como medida absoluta.
+
+**Cómo cambió la forma de la temporada** (`zone_monthly_risk.py` usa CHIRPS si existe `zone_rainfall_climatology.parquet`; si no, NASA POWER como antes):
+
+| Zona | Fuente | Ene | Feb | Mar | Abr | May | Jun | Jul | Ago | Sep | Oct | Nov | Dic |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Trujillo | NASA POWER | 0.66 | 0.68 | 1.00 | 0.65 | 0.27 | 0.06 | 0.16 | 0.04 | 0.15 | **0.47** | 0.54 | 0.53 |
+| Trujillo | CHIRPS (forma de Poroto) | 0.51 | 0.74 | 1.00 | 0.47 | 0.12 | 0.10 | 0.04 | 0.12 | 0.11 | **0.23** | 0.26 | 0.27 |
+| Huamachuco | NASA POWER | 0.71 | 0.72 | 1.00 | 0.72 | 0.34 | 0.10 | 0.17 | 0.08 | 0.18 | 0.53 | 0.63 | 0.60 |
+| Huamachuco | CHIRPS (propia) | 0.64 | 0.83 | 1.00 | 0.64 | 0.24 | 0.06 | 0.03 | 0.05 | 0.23 | 0.57 | 0.50 | 0.70 |
+
+- **Octubre deja de salir alto en la costa:** las zonas con riesgo ≥ 0.30 en octubre bajan de 41 a 3, y las 3 son de la sierra oriental (Huamachuco, Pataz y Sartimbamba), donde octubre sí es el inicio de las lluvias (Huamachuco: 112 mm en octubre frente a 198 en marzo). En la costa la temporada se concentra de enero a abril; noviembre y diciembre también bajan (Trujillo 0.26 y 0.27).
+- Los meses-zona con riesgo ≥ 0.30 bajan de 387 a 226. Siguen 75 zonas con algún mes ≥ 0.30 y 39 con alguno ≥ 0.60, porque el pico de la forma sigue siendo 1 y el máximo del riesgo es la exposición.
+
+**Cuánto más llovió en los años análogos** (cociente sobre la climatología 1991-2020; "ene-abr" = lluvia de enero a abril ÷ climatología de enero a abril):
+
+| Zona | Año (escenario) | Ene | Feb | Mar | Abr | Ene-abr | mm ene-abr / normal |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| El Porvenir | 1998 (`extreme_nino`) | 2.2 | 3.2 | 2.0 | 0.1 | 2.1 | 70 / 33 |
+| El Porvenir | 2017 (`heavy_rains`) | 1.6 | 0.7 | 2.3 | 0.0 | 1.4 | 45 / 33 |
+| El Porvenir | 2023 (`strong_nino`) | 3.8 | 1.0 | 1.5 | 1.1 | 1.8 | 60 / 33 |
+| Trujillo | 1998 | 3.2 | 2.8 | 2.0 | 0.0 | 2.2 | 60 / 27 |
+| Trujillo | 2017 | 1.7 | 0.6 | 1.9 | 0.2 | 1.2 | 32 / 27 |
+| Trujillo | 2023 | 4.0 | 1.2 | 1.7 | 1.0 | 2.1 | 56 / 27 |
+| Huanchaco | 1998 | 1.1 | 3.4 | 2.5 | 0.5 | 2.3 | 79 / 35 |
+| Huanchaco | 2017 | 1.8 | 0.3 | 2.7 | 0.0 | 1.5 | 52 / 35 |
+| Huanchaco | 2023 | 4.3 | 0.9 | 1.5 | 1.2 | 1.8 | 62 / 35 |
+| Chocope | 1998 | 0.6 | 4.6 | 2.9 | 0.7 | 2.7 | 63 / 24 |
+| Chocope | 2017 | 2.6 | 0.3 | 4.8 | 0.0 | 2.3 | 55 / 24 |
+| Chocope | 2023 | 4.6 | 1.1 | 3.2 | 1.6 | 2.6 | 62 / 24 |
+| Huamachuco (sierra) | 1998 | 1.5 | 1.5 | 1.5 | 1.5 | 1.5 | 926 / 615 |
+| Huamachuco (sierra) | 2017 | 1.4 | 0.6 | 1.3 | 0.9 | 1.1 | 652 / 615 |
+| Huamachuco (sierra) | 2023 | 2.3 | 0.9 | 1.0 | 1.1 | 1.3 | 770 / 615 |
+
+- En la costa, 1998 y 2023 duplican la lluvia de enero a abril; 2017 la duplica en Chocope y el valle de Chicama, pero en Trujillo, El Porvenir y Huanchaco solo llega a 1.2-1.5. **CHIRPS no ve bien 2017 en Trujillo**, aunque fue el año de los huaicos de El Porvenir: esos huaicos bajaron de las quebradas, y es probable que el satélite capte mal la lluvia de las nubes bajas y cálidas de la costa. En 2017 febrero sale seco (0.3 a 0.7) en las cinco zonas.
+- En la sierra el Niño no siempre llueve más: Huamachuco sube 1.5 en 1998, pero 2017 y 2023 quedan cerca de lo normal. En promedio, las 55 zonas no áridas tienen 1.6 en 1998, 1.1 en 2017 y 1.4 en 2023 (de enero a abril); las 29 de la costa árida, 3.5, 1.9 y 2.0.
+
+**Propuesta para el disparador del plan B** (solo documento; el motor y `plan_b.py` no cambian):
+- **Lo que no cambia:** el disparador (alerta del ENFEN o emergencia en la zona) habilita el plan B en las zonas y meses con riesgo ≥ `ZONE_ALERT_THRESHOLD`, y se aplica solo si el cliente acepta.
+- **Lo nuevo: "impacto confirmado por lluvia" en la zona.** Con el disparador activo, una zona queda confirmada si su lluvia **acumulada desde enero** supera **2 veces su climatología** del mismo período (costa árida, las 29 zonas con `profile_zone` distinto) o **1.75 veces** (el resto), medida al cierre de febrero, marzo o abril. Se acumula desde enero porque un solo mes es muy ruidoso; se empieza en febrero porque enero solo da falsas alarmas.
+- **Qué hace la confirmación:** el asesor contacta primero a los clientes de las zonas confirmadas y la planificación las marca. **No es requisito:** una zona sin confirmación conserva el plan B habilitado por el ENFEN (2017 en Trujillo no se habría confirmado). Tampoco reemplaza la aceptación del cliente.
+- **Calibración con los datos** (veranos normales del ICEN entre 1991 y 2020: 18; una zona "salta" si alguno de febrero, marzo o abril supera el umbral):
+
+  | Zonas | Umbral | Saltan en veranos normales | 1998 | 2017 | 2023 |
+  | --- | --- | --- | --- | --- | --- |
+  | Costa árida (29) | 2.0 | 12.6 % | 24 | 15 | 20 |
+  | No árida (55) | 1.75 | 6.6 % | 23 | 0 | 17 |
+
+  Además salta 1993 (lluvias fuertes según el ICEN: 23 zonas de la costa y 15 de las otras). En los demás veranos de lluvias fuertes o Niño de 1991 a 2020 (1992, 1995, 1997, 2002, 2007, 2012, 2015, 2016 y 2019) no salta ninguna zona. Con el ENFEN en alerta como condición previa, las falsas alarmas de los veranos normales casi no cuentan, porque en esos veranos no hay alerta. Si se quiere menos ruido, medir desde marzo: la costa baja a 2.7 % de falsas alarmas, pero confirma 14 zonas en 2023 en vez de 20.
+- **Primeras confirmaciones:** en 1998, 22 de las 24 zonas costeras confirmadas ya lo estaban al cierre de febrero; en 2017, las 15 al cierre de marzo; en 2023, 19 de 20 al cierre de febrero.
+- **Para hacerlo operativo (pendiente):** un ETL que lea la temporada en curso con CHIRPS preliminar (sale 2 días después de cada péntada; el final, hacia la tercera semana del mes siguiente) y guarde `zone`, `month`, `cumulative_ratio`, `confirmed`. La API lo mostraría en planificación; no hace falta tocar el motor.
 
 ### 2.6 `shock`: cuánto cae el ingreso de cada giro en cada escenario
 **Fuente:** **series mensuales del BCRP por sector en La Libertad** (las mismas de 2.1), en los **años análogos**.
@@ -166,6 +225,47 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 ### 2.7 `supplier_business_type`: contagio por proveedores (bloque 3)
 **Fuente:** padrón SUNAT (rubros por distrito) + una **tabla manual corta** (por ejemplo, calzado ← curtiembre y cuero). Solo para los giros de la demo.
 
+**Resultado (03/12/2026, `data/fallback/supplier_business_types.json` y `scripts/supplier_links.py`):**
+- **Tabla manual versionada**, una fila por cada uno de los 27 giros (`business_type`, `supplier_business_type`, `rationale`, `source`). **9 giros tienen un proveedor** distinto; los otros 18 son su propio proveedor, porque su insumo viene de fuera de la región o ya está en el mismo giro. Si no hay fuente, `source` dice `supuesto`.
+- **`context.py`** la lee con `read_table` y la usa para los giros del catálogo; las filas con un giro que no existe, o repetidas, se descartan y se avisan en `notices`. Sin tabla, cada giro es su propio proveedor (se avisa como supuesto).
+- **Exposición del proveedor** (`data/processed/supplier_exposure.parquet`) = media de la exposición de las zonas donde están las empresas del giro proveedor, ponderada por empresas activas (`sunat_companies` × `zone_exposure`).
+- **Co-ubicación** (evidencia, columna `colocation_index`) = Σ_z p_giro(z) · LQ_proveedor(z): mayor que 1 si el giro está donde se concentran sus proveedores. Calzado ← cuero da **3.47**: los talleres están en los distritos donde hay 3.5 veces más curtiembres que en el promedio de la región (El Porvenir y La Esperanza).
+
+| Giro | ← Proveedor | Por qué | Fuente | Exp. proveedor (empresas) | Co-ubicación |
+| --- | --- | --- | --- | --- | --- |
+| Calzado (`footwear`) | Cuero e insumos (`leather`) | Cuero, suelas y hormas de las curtiembres de El Porvenir y La Esperanza | Benites Gutiérrez et al. (2023), clúster cuero y calzado de Trujillo; padrón SUNAT | 0.926 (35) | 3.47 |
+| Cuero (`leather`) | Pecuario (`livestock`) | Cueros de vacuno y caprino de camales y crianza | supuesto | 0.931 (260) | 0.89 |
+| Panadería (`bakery`) | Molinos y alimentos (`food_processing`) | La harina viene de los molinos; el trigo es casi todo importado | Midagri (DGESEP): la producción nacional cubre ≈ 9 % del trigo | 0.892 (184) | 0.96 |
+| Molinos y alimentos (`food_processing`) | Agrícola (`agriculture`) | Piladoras de arroz e ingenios dependen de la cosecha del valle | supuesto | 0.862 (1003) | 1.92 |
+| Agroexportadora (`agroexport`) | Agrícola (`agriculture`) | Empacan palta, espárrago y arándano de fundos y productores | supuesto | 0.862 (1003) | 1.92 |
+| Pecuario (`livestock`) | Molinos y alimentos (`food_processing`) | El alimento balanceado es el principal insumo de la crianza | supuesto | 0.892 (184) | 1.48 |
+| Ferretería (`hardware_store`) | Construcción (`construction`) | Dependencia de demanda: vende sobre todo a obras | supuesto | 0.919 (5992) | 0.99 |
+| Restaurante (`restaurant`) | Agrícola (`agriculture`) | Verduras, arroz y limón; en 2017 se dispararon por cultivos perdidos y vías cortadas | INEI, Informe Técnico N.° 04 (precios, marzo 2017): alimentos +2.85 % por el Niño costero | 0.862 (1003) | 0.93 |
+| Bodega (`grocery`) | Comercio en general (`general_trade`) | Se abastecen de distribuidoras y mayoristas | supuesto | 0.937 (2446) | 1.02 |
+| Los otros 18 giros (confecciones, muebles, imprenta, metalmecánica, agrícola, pesca, minería, construcción, transporte, turismo, salud, educación, automotriz, servicios, comercio, otras industrias, otros) | El mismo giro | Insumo de fuera de la región o dentro del mismo giro | supuesto | Confecciones: 0.967 (119) | — |
+
+**Límites:**
+- El padrón ubica cada empresa por su **domicilio fiscal**: el agro aparece en Trujillo aunque los fundos estén en los valles. Por eso la exposición del proveedor discrimina poco (0.86 a 0.98): casi todos los proveedores están en el área metropolitana, que tiene exposición cercana a 1.
+- Una sola relación por giro. La pesca también abastece a los restaurantes (cevicherías); se eligió el agro por la evidencia de 2017.
+- Cuero y calzado comparten el sector BCRP `footwear`, y su golpe nacional es 0 en `heavy_rains` y `strong_nino` (§2.6). El contagio no puede crear un golpe que la serie no tiene (ver la propuesta).
+
+**Propuesta para Matías (el motor todavía no usa este campo).** Hoy `cash_flow.drop_by_scenario` calcula `golpe[escenario][giro] × exposición(zona) × perfil de lluvia`. Dos opciones, de menor a mayor cambio:
+
+1. **Golpe del proveedor, sin cambiar el contrato.** El golpe de un giro en un escenario es el máximo entre el suyo y el de su proveedor por un factor de contagio λ:
+   ```python
+   supplier = ctx.supplier_business_type.get(req.business_type, req.business_type)
+   shocks = np.array([
+       max(ctx.shock[sc][req.business_type], p.supplier_contagion * ctx.shock[sc][supplier])
+       for sc in SCENARIOS
+   ])
+   ```
+   `ctx.shock` ya está indexado por giro, así que basta con `supplier_business_type`. λ (`supplier_contagion`) iría a `Parameters` como supuesto (0.5). Con λ = 0.5, en `strong_nino`: ferretería pasa de 0 a 0.078 (construcción 0.155); restaurante, de 0.006 a 0.035 (agro 0.069); pecuario, de 0.012 a 0.049. **Calzado, panadería y confecciones no cambian**: calzado comparte sector con el cuero, la panadería ya cae más que los molinos y confecciones es su propio proveedor. Si el giro es su propio proveedor, la fórmula deja el golpe igual.
+2. **Exposición del proveedor (el caso del zapatero), con cambio de contrato.** Se agrega `supplier_exposure: dict[str, float]` al `DataContext` (giro proveedor → exposición, de `supplier_exposure.parquet`) y, solo si el proveedor es otro giro, la exposición efectiva combina la de la zona y la del proveedor como dos golpes independientes:
+   `e_efectiva = 1 − (1 − e_zona) × (1 − λ × e_proveedor)`.
+   Nunca baja la exposición, no pasa de 1 y no cuenta dos veces cuando el giro es su propio proveedor. Ejemplo: un zapatero en una zona con exposición 0.5 y λ = 0.5 queda en 1 − 0.5 × (1 − 0.5 × 0.926) = 0.73. En el área metropolitana de Trujillo (exposición de 0.81 a 1) cambia poco, porque el cliente ya comparte el peligro de su proveedor. Requiere avisar el cambio de `contract.py`, agregar `supplier_exposure` a `scripts/export_fallback.py` y leerlo en `context.py`.
+
+Recomendación: **la opción 1 ya**, porque no toca el contrato y usa datos que ya están. La opción 2 solo vale la pena si además se resuelve el golpe local del calzado (por ejemplo, con un piso en los escenarios de Niño para los giros con proveedor en zonas de alta exposición); si no, el término de exposición multiplica un golpe de 0. λ no tiene fuente: es un supuesto que se puede calibrar con la caída de 2017 en El Porvenir si la Caja tiene datos de su cartera de calzado.
+
 ### 2.9 Catálogo de giros y zonas (padrón SUNAT)
 **Resultado (03/12/2026, `scripts/districts.py` y `scripts/sunat_registry.py`):**
 - **Zonas = los 84 distritos de La Libertad.** Límites de HDX COD-AB (IGN, 83 distritos, vigentes desde 2020) más **Alto Trujillo (130112)**, creado después: su polígono sale de OpenStreetMap (relación 21119880) y se resta de El Porvenir y Huanchaco. Los 84 UBIGEO coinciden con los del padrón. `districts.parquet` es GeoParquet (WKB, EPSG:4326) y sirve para cruzar con CENEPRED y Overture.
@@ -181,6 +281,30 @@ Hoy `simulation.py` usa constantes inventadas: ±20 % de un mes a otro y ±10 % 
 - **Variación mensual:** **INEI ENAHO** ✅ `https://proyectos.inei.gob.pe/microdatos/` (ingresos de independientes por oficio; falta ver si alcanza la muestra para La Libertad) o el historial de los datos sintéticos de la Caja.
 
 **Esto requiere agregar un campo al `DataContext`** (por ejemplo, `sigma_anual: dict[str, float]`). Lo vemos juntos como cambio de `contract.py`.
+
+### 2.10 Cartera sintética (`portfolio_loans`)
+No es un campo del `DataContext`: es la cartera que usan `POST /portfolio/simulation`, `GET /planning/zones` y `GET /exposure` mientras no lleguen los datos de la Caja. **Ningún crédito es real** y la API lo avisa en `notices`.
+
+**Resultado (03/12/2026, `scripts/synthetic_portfolio.py`, semilla 2026):** 600 créditos en 46 distritos y 26 giros, S/ 8.2 millones, 86.2 % sin RUC.
+- **Zona:** proporcional a las empresas activas del padrón SUNAT (`zones.parquet`).
+- **Giro:** según la mezcla de giros **de esa zona** (`sunat_companies.parquet`). `other_business` (el 50 % del padrón, nombres que no dicen el rubro) no entra: se supone que se reparte como los giros identificados. Una zona sin giros identificados usa la mezcla de toda la región. Calzado y cuero son el 7.3 % de los giros identificados de El Porvenir y el 0.3 % de los de Trujillo.
+- **Sin RUC (`has_ruc = false`): 86.8 %**, la informalidad de las mypes en 2024 (ComexPerú, *Las micro y pequeñas empresas en el Perú. Resultados en 2024*, con la ENAHO 2024 del INEI; informal = sin RUC). No hay cifra publicada para La Libertad: los departamentos van del 83 % al 93.5 % (Piura), y La Libertad no está entre los más ni los menos informales. Se usa la nacional.
+- **Monto, plazo, tasa y perfil:** la misma lógica que `demo_portfolio`: monto lognormal con mediana de S/ 12 000 (de S/ 3 000 a S/ 40 000), plazos de 6 a 24 meses, TEA del 28 % al 42 %, y el ingreso se dimensiona para que la cuota sea del 20 % al 38 % del saldo neto (el experto pide 30-40 %). Meses fuertes y flojos: los 3 más altos y los 3 más bajos de la temporada BCRP del giro (§2.1). Sin meses sin ingreso.
+- **Vigente en diciembre de 2026:** cada crédito empezó en uno de los meses de su plazo que terminan en 2026-12, para que todos tengan saldo en la planificación.
+- **Tamaño:** se midió en esta máquina (8 núcleos, mediana de 3, escenario `strong_nino`). `POST /portfolio/simulation` crece lineal, unos 4 ms por crédito; `GET /planning/zones` no pasa de 0.03 s.
+
+  | Créditos | `/portfolio/simulation` | `/planning/zones` |
+  | --- | --- | --- |
+  | 300 | 1.3 s | 0.01 s |
+  | **600** | **2.4 s** | **0.02 s** |
+  | 800 | 3.2 s | 0.02 s |
+  | 1000 | 4.1 s | 0.02 s |
+
+  Se eligió 600: deja margen para un VPS más lento que esta máquina.
+- **Supuestos discutibles:** los clientes sin RUC siguen la mezcla de giros de las empresas con RUC 20 (no hay padrón de informales); el padrón ubica cada empresa por su domicilio fiscal, así que el Cercado de Trujillo recibe el 49 % de la cartera y construcción (que incluye los consorcios) es el giro más común; montos y perfiles no cambian con el RUC.
+- **Privacidad:** sin nombres, DNI ni RUC; solo `has_ruc`.
+- **Salidas:** `data/processed/portfolio.parquet` y la copia versionada `data/fallback/portfolio.json`. `scripts/load_portfolio.py` las carga en Supabase (`portfolio_loans`, migración `20261203000005_portfolio`).
+- **Al arrancar** (`app/datasets/portfolio.py`), la API busca la cartera en este orden: Supabase, el Parquet, el JSON y, si no hay ninguno, la cartera en memoria de `demo_portfolio`. Los créditos con un giro o una zona fuera del catálogo cargado se descartan y se avisan.
 
 ---
 
