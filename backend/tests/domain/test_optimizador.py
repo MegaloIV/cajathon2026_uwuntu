@@ -10,8 +10,7 @@ from app.domain.metricas import cuota_fija, vp_caja
 from app.domain.motor import generar_cronogramas
 from app.domain.optimizador import cuota_minima
 from app.domain.tipos import PerfilCliente, Solicitud
-
-from ..conftest import ESTACIONALIDAD, EXPOSICION_ZONA
+from tests.conftest import ESTACIONALIDAD, EXPOSICION_ZONA
 
 
 def _cuotas(crono) -> np.ndarray:
