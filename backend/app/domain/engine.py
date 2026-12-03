@@ -13,6 +13,7 @@ from app.domain.contract import (
     ScheduleResult,
     ScheduleType,
 )
+from app.domain.grace import GracePlan, grace_period, plan_grace
 from app.domain.metrics import client_total_cost, fixed_installment, lender_pv, p_late
 from app.domain.optimizer import optimize_seasonal, round_installments
 from app.domain.scenarios import scenario_probabilities
@@ -36,13 +37,20 @@ def _build(
     req: LoanRequest,
     surplus: np.ndarray,
     probs: dict[str, float],
+    grace: GracePlan | None = None,
 ) -> Schedule:
     p_sc = p_late(installments, surplus)
     p_late_by_scenario = {sc: float(p_sc[i]) for i, sc in enumerate(SCENARIOS)}
+    interest_only = (
+        grace.mask if grace is not None and grace.kind == "partial" else np.zeros(len(months), bool)
+    )
     return Schedule(
         kind=kind,
-        installments=[(m, float(c), False) for m, c in zip(months, installments, strict=True)],
-        grace_period=None,
+        installments=[
+            (m, float(c), bool(io))
+            for m, c, io in zip(months, installments, interest_only, strict=True)
+        ],
+        grace_period=grace_period(grace, months),
         lender_pv=lender_pv(installments, req.annual_rate),
         client_total_cost=client_total_cost(installments),
         p_late=p_late_by_scenario,
@@ -67,8 +75,14 @@ def generate_schedules(
         np.full(req.term_months, fixed_installment(req.amount, req.annual_rate, req.term_months))
     )
     has_income = expected_business_income(req, ctx) > 0
+    grace = plan_grace(req, has_income)
     seasonal = optimize_seasonal(
-        fixed_installments, req.annual_rate, surplus[SCENARIOS.index("normal")], has_income, p
+        fixed_installments,
+        req.annual_rate,
+        surplus[SCENARIOS.index("normal")],
+        has_income,
+        p,
+        grace,
     )
 
     return ScheduleResult(
@@ -77,8 +91,8 @@ def generate_schedules(
         early_warning=None,
         schedules=[
             _build("fixed", fixed_installments, months, req, surplus, probs),
-            _build("seasonal", seasonal.installments, months, req, surplus, probs),
-            _build("seasonal_plan_b", seasonal.installments, months, req, surplus, probs),
+            _build("seasonal", seasonal.installments, months, req, surplus, probs, grace),
+            _build("seasonal_plan_b", seasonal.installments, months, req, surplus, probs, grace),
         ],
         notices=seasonal.notices,
     )

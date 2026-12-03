@@ -73,7 +73,9 @@ def p_late(installments: Sequence[float] | np.ndarray, surplus: np.ndarray) -> n
     """Probabilidad de que alguna cuota supere el excedente del mes.
 
     excedente tiene forma (..., N, T); devuelve una probabilidad por cada
-    índice anterior (por ejemplo, una por escenario si es (E, N, T)).
+    índice anterior (por ejemplo, una por escenario si es (E, N, T)). Un mes con
+    cuota cero (gracia total) nunca cuenta como atraso.
     """
     c = np.asarray(installments, dtype=float)
-    return np.mean(np.any(c > surplus, axis=-1), axis=-1)
+    late = (c > surplus) & (c > 0)
+    return np.mean(np.any(late, axis=-1), axis=-1)

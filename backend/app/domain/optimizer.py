@@ -7,21 +7,27 @@ Variables: c_1..c_T (cuotas) y s (holgura mínima). Objetivo: maximizar s.
 
     VP(c) ≥ VP(fijo)                        la Caja no pierde valor
     c_t ≤ cuantil_ε(excedente_t)            cuota pagable
-    c_t ≤ α · E[excedente_t]                cuota ≤ % del excedente
+    c_t ≤ α · E[excedente_t]                capacidad: 30–40 % del saldo neto (experto)
     c_t ≥ min(β · E[excedente_t], fijo)     en meses con ingreso (sin liquidez ociosa)
-    c_t ≥ c_min                             hábito de pago
+    c_t ≥ c_min                             hábito de pago, salvo en la gracia
+    c_t = 0  |  c_t = intereses del mes     gracia total | parcial
     Σ c ≤ (1 + tope) · Σ fijo               costo acotado
     c_t + s ≤ cuantil_ε(excedente_t)        en meses con ingreso
+
+Si no hay solución, se relaja en este orden y siempre se avisa: ε por pasos;
+solo la regla de capacidad (α); sin límites de pago (con el monto máximo
+recomendable); y como último recurso, el cronograma fijo.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from scipy.optimize import linprog
 
 from app.domain.contract import Parameters
-from app.domain.metrics import discount_factors
+from app.domain.grace import GracePlan
+from app.domain.metrics import discount_factors, monthly_rate
 
 # Cuota mínima como fracción de la cuota fija. No está en Parameters todavía:
 # hay que acordarlo con Jeffry (contract.py) y con la Caja.
@@ -30,6 +36,11 @@ MINIMUM_INSTALLMENT_FRACTION = 0.25
 EPSILON_STEPS = (0.15, 0.20, 0.30, 0.50)
 # Margen por redondear las cuotas a céntimos.
 CENT = 0.01
+# Pasos de la búsqueda binaria del monto máximo (precisión ~ 1e-4 del monto).
+MAX_AMOUNT_ITERATIONS = 14
+
+# payable: cuantil ε y α · media; capacity: solo α · media; free: sin tope por mes.
+Limits = Literal["payable", "capacity", "free"]
 
 
 @dataclass(frozen=True)
@@ -45,7 +56,65 @@ def round_installments(installments: np.ndarray) -> np.ndarray:
 
 
 def minimum_installment(fixed_installment: float) -> float:
+    """Cuota mínima fuera del período de gracia."""
     return round(MINIMUM_INSTALLMENT_FRACTION * fixed_installment, 2)
+
+
+def _interest_only_rows(
+    amount: float, annual_rate: float, mask: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Igualdades c_i = r · saldo_i en los meses de gracia parcial.
+
+    saldo_i = A·(1+r)^i − Σ_{k<i} c_k·(1+r)^(i−1−k), así que
+    c_i + r · Σ_{k<i} c_k·(1+r)^(i−1−k) = r · A · (1+r)^i.
+    """
+    r = monthly_rate(annual_rate)
+    t = mask.size
+    idx = np.flatnonzero(mask)
+    a_eq = np.zeros((idx.size, t + 1))
+    b_eq = np.zeros(idx.size)
+    for row, i in enumerate(idx):
+        a_eq[row, i] = 1.0
+        k = np.arange(i)
+        a_eq[row, k] = r * (1 + r) ** (i - 1 - k)
+        b_eq[row] = r * amount * (1 + r) ** i
+    return a_eq, b_eq
+
+
+def _bounds(
+    fixed_installments: np.ndarray,
+    normal_surplus: np.ndarray,
+    has_income: np.ndarray,
+    p: Parameters,
+    epsilon: float | None,
+    limits: Limits,
+    use_beta: bool,
+    grace: GracePlan | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Cota inferior, superior y cuantil de cada mes."""
+    t = fixed_installments.size
+    mean = normal_surplus.mean(axis=0)
+    lb = np.full(t, minimum_installment(float(fixed_installments[0])))
+    if use_beta:
+        # β nunca obliga a pagar más que la cuota fija: si el excedente es grande
+        # frente al préstamo, forzar β · E[excedente] haría prepagar el crédito.
+        floor_ = np.minimum(p.capacity_beta * mean, fixed_installments)
+        lb[has_income] = np.maximum(lb[has_income], floor_[has_income])
+
+    if limits == "payable" and epsilon is not None:
+        q = np.quantile(normal_surplus, epsilon, axis=0)
+        ub = np.minimum(q, p.surplus_alpha * mean)
+    elif limits == "capacity":
+        q = mean
+        ub = p.surplus_alpha * mean
+    else:
+        q = mean
+        ub = np.full(t, np.inf)
+
+    if grace is not None:
+        lb[grace.mask] = 0.0
+        ub[grace.mask] = 0.0 if grace.kind == "full" else np.inf
+    return lb, ub, q
 
 
 def _solve(
@@ -55,26 +124,15 @@ def _solve(
     has_income: np.ndarray,
     p: Parameters,
     epsilon: float | None,
+    limits: Limits = "payable",
     use_beta: bool = True,
+    grace: GracePlan | None = None,
 ) -> np.ndarray | None:
     t = fixed_installments.size
     d = discount_factors(annual_rate, t)
-    mean = normal_surplus.mean(axis=0)
-    c_min = minimum_installment(float(fixed_installments[0]))
-
-    lb = np.full(t, c_min)
-    if use_beta:
-        # β nunca obliga a pagar más que la cuota fija: si el excedente es grande
-        # frente al préstamo, forzar β · E[excedente] haría prepagar el crédito.
-        floor_ = np.minimum(p.capacity_beta * mean, fixed_installments)
-        lb[has_income] = np.maximum(lb[has_income], floor_[has_income])
-
-    if epsilon is None:
-        ub = np.full(t, np.inf)
-        q = mean
-    else:
-        q = np.quantile(normal_surplus, epsilon, axis=0)
-        ub = np.minimum(q, p.surplus_alpha * mean)
+    lb, ub, q = _bounds(
+        fixed_installments, normal_surplus, has_income, p, epsilon, limits, use_beta, grace
+    )
     if np.any(ub < lb):
         return None
 
@@ -96,11 +154,18 @@ def _solve(
         rows.append(row)
         rhs.append(float(q[i]))
 
+    a_eq = b_eq = None
+    if grace is not None and grace.kind == "partial":
+        amount = float(d @ fixed_installments)
+        a_eq, b_eq = _interest_only_rows(amount, annual_rate, grace.mask)
+
     s_bounds = (None, None) if has_income.any() else (0.0, 0.0)
     res = linprog(
         obj,
         A_ub=np.vstack(rows),
         b_ub=np.array(rhs),
+        A_eq=a_eq,
+        b_eq=b_eq,
         bounds=[
             (float(lo), None if np.isinf(hi) else float(hi)) for lo, hi in zip(lb, ub, strict=True)
         ]
@@ -112,23 +177,69 @@ def _solve(
     return np.asarray(res.x[:t])
 
 
+def max_affordable_amount(
+    fixed_installments: np.ndarray,
+    annual_rate: float,
+    normal_surplus: np.ndarray,
+    has_income: np.ndarray,
+    p: Parameters,
+    grace: GracePlan | None = None,
+) -> float:
+    """Monto máximo con el que se cumple la regla de capacidad (cuota ≤ α del excedente).
+
+    Búsqueda binaria sobre la escala del crédito con el mismo programa lineal.
+    """
+    amount = float(discount_factors(annual_rate, fixed_installments.size) @ fixed_installments)
+    lo, hi = 0.0, 1.0
+    for _ in range(MAX_AMOUNT_ITERATIONS):
+        mid = (lo + hi) / 2
+        x = _solve(
+            fixed_installments * mid,
+            annual_rate,
+            normal_surplus,
+            has_income,
+            p,
+            None,
+            "capacity",
+            grace=grace,
+        )
+        lo, hi = (mid, hi) if x is not None else (lo, mid)
+    return lo * amount
+
+
+def _over_capacity_notice(max_amount: float, p: Parameters) -> str:
+    if max_amount < 1:
+        return (
+            "El excedente del hogar no alcanza para pagar en algunos meses, ni con la "
+            "cuota mínima. Revisar gastos, otros créditos o el período de gracia. "
+            "El cronograma estacional mostrado solo respeta VP, cuota mínima y costo total."
+        )
+    return (
+        f"El crédito supera la capacidad de pago (cuota de hasta {p.surplus_alpha:.0%} "
+        f"del excedente promedio). Con este plazo, el monto máximo recomendable es "
+        f"S/ {max_amount:,.0f}. El cronograma estacional mostrado solo respeta VP, "
+        "cuota mínima y costo total."
+    )
+
+
 def optimize_seasonal(
     fixed_installments: np.ndarray,
     annual_rate: float,
     normal_surplus: np.ndarray,
     has_income: np.ndarray,
     p: Parameters,
+    grace: GracePlan | None = None,
 ) -> ScheduleSolution:
     """Cronograma estacional que el cliente pueda pagar en casi todas las trayectorias.
 
     normal_surplus: (N, T) simulado en el escenario normal.
     has_income: (T,) bool, meses en que el negocio tiene ingreso.
-    Si no hay solución relaja ε; si aun así no hay, quita el límite de cuota
-    pagable; como último recurso devuelve el cronograma fijo. Siempre avisa.
+    grace: meses con gracia total o parcial (ver grace.py), o None.
     """
-    steps: Sequence[float] = [p.late_epsilon] + [e for e in EPSILON_STEPS if e > p.late_epsilon]
+    args = (fixed_installments, annual_rate, normal_surplus, has_income, p)
+    steps = [p.late_epsilon] + [e for e in EPSILON_STEPS if e > p.late_epsilon]
     for eps in steps:
-        x = _solve(fixed_installments, annual_rate, normal_surplus, has_income, p, eps)
+        x = _solve(*args, eps, "payable", grace=grace)
         if x is not None:
             notices = []
             if eps != p.late_epsilon:
@@ -138,15 +249,22 @@ def optimize_seasonal(
                 )
             return ScheduleSolution(round_installments(x), eps, notices)
 
+    x = _solve(*args, None, "capacity", grace=grace)
+    if x is not None:
+        notice = (
+            f"Ningún cronograma es pagable en el {1 - EPSILON_STEPS[-1]:.0%} de los casos "
+            f"simulados; se respeta la regla de capacidad (cuota de hasta "
+            f"{p.surplus_alpha:.0%} del excedente promedio)."
+        )
+        return ScheduleSolution(round_installments(x), None, [notice])
+
     for use_beta in (True, False):
-        x = _solve(fixed_installments, annual_rate, normal_surplus, has_income, p, None, use_beta)
+        x = _solve(*args, None, "free", use_beta, grace)
         if x is not None:
-            notice = (
-                "El excedente proyectado no alcanza para una cuota pagable en todos "
-                "los meses: el cronograma estacional solo respeta VP, cuota mínima "
-                "y costo total. Revisar monto o plazo."
+            max_amount = max_affordable_amount(*args, grace)
+            return ScheduleSolution(
+                round_installments(x), None, [_over_capacity_notice(max_amount, p)]
             )
-            return ScheduleSolution(round_installments(x), None, [notice])
 
     return ScheduleSolution(
         fixed_installments.copy(),

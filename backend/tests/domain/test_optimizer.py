@@ -30,7 +30,9 @@ def _check_rules(res, req, p):
         assert installments.size == req.term_months
         assert sched.lender_pv >= fixed.lender_pv - 1e-9
         assert sched.lender_pv >= req.amount - 1e-6
-        assert np.all(installments >= c_min - 1e-9)
+        grace = set(sched.grace_period.months) if sched.grace_period else set()
+        outside_grace = np.array([m not in grace for m, _, _ in sched.installments])
+        assert np.all(installments[outside_grace] >= c_min - 1e-9)
         assert sched.client_total_cost <= (1 + p.total_cost_cap) * fixed.client_total_cost + 1e-6
         assert 0 <= sched.p_late_weighted <= 1
 
@@ -113,3 +115,37 @@ def test_time_with_36_months(ctx, parameters, shoemaker_request):
     assert time.perf_counter() - started < 5.0
     assert len(res.schedules[1].installments) == 36
     assert lender_pv(_installments(res.schedules[1]), req.annual_rate) >= req.amount - 1e-6
+
+
+@pytest.mark.parametrize("alpha", [0.60, 0.40])
+def test_rules_hold_with_expert_capacity_cap(ctx, parameters, shoemaker_request, alpha):
+    """El experto pide cuota ≤ 30–40 % del saldo neto: las garantías se cumplen igual."""
+    p = replace(parameters, surplus_alpha=alpha)
+    for business_type, zone in itertools.product(SEASONALITY, ZONE_EXPOSURE):
+        req = replace(shoemaker_request, business_type=business_type, zone=zone)
+        _check_rules(generate_schedules(req, "alert", ctx, p), req, p)
+
+
+def test_over_capacity_notice_suggests_max_amount(ctx, parameters, shoemaker_request):
+    profile = replace(shoemaker_request.profile, typical_monthly_income=4_000.0)
+    req = replace(shoemaker_request, profile=profile)
+    res = generate_schedules(req, "inactive", ctx, replace(parameters, surplus_alpha=0.40))
+    notice = " ".join(res.notices)
+    assert "monto máximo recomendable" in notice
+    max_amount = float(notice.split("S/ ")[1].split(".")[0].replace(",", ""))
+    assert 0 < max_amount < req.amount
+
+
+def test_max_affordable_amount_fits_without_notices(ctx, parameters, shoemaker_request):
+    from app.domain.optimizer import max_affordable_amount
+    from app.domain.simulation import simulate_surplus
+
+    p = replace(parameters, surplus_alpha=0.40)
+    profile = replace(shoemaker_request.profile, typical_monthly_income=4_000.0)
+    req = replace(shoemaker_request, profile=profile)
+    normal = simulate_surplus(req, ctx, p)[0]
+    fixed = np.full(12, fixed_installment(req.amount, req.annual_rate, 12))
+    max_amount = max_affordable_amount(fixed, req.annual_rate, normal, np.ones(12, bool), p)
+    fits = replace(req, amount=0.95 * max_amount)
+    res = generate_schedules(fits, "inactive", ctx, p)
+    assert not any("monto máximo" in n for n in res.notices)
