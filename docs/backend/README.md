@@ -47,6 +47,7 @@ import numpy as np
 Scenario = Literal["normal", "heavy_rains", "strong_nino", "extreme_nino"]
 EnfenStatus = Literal["inactive", "watch", "alert"]
 ScheduleType = Literal["fixed", "seasonal", "seasonal_plan_b"]
+RestructuringKind = Literal["reschedule", "refinance"]
 GraceType = Literal["full", "partial"]        # total: no paga; parcial: solo intereses
 AlertLevel = Literal["low", "medium", "high"]
 
@@ -99,6 +100,21 @@ class Parameters:                       # de .env: LATE_EPSILON, SURPLUS_ALPHA, 
 class GracePeriod:
     kind: GraceType
     months: list[str]                    # "YYYY-MM"
+
+
+@dataclass(frozen=True)
+class RestructuringOption:
+    """Alternativa simulada, sujeta a evaluación y aceptación del cliente."""
+
+    kind: RestructuringKind
+    installments: list[tuple[str, float, bool]]
+    term_months: int
+    regular_installment: float
+    grace_period: GracePeriod | None
+    client_total_cost: float
+    lender_pv: float
+    recovery_time_months: int | None
+    notices: list[str]
 
 
 @dataclass(frozen=True)
@@ -172,6 +188,9 @@ class ZoneMonthPlan:                      # una fila de la vista de planificaci�
 
 
 # Las funciones que la API llama (las implementa Matías):
+def reschedule(outstanding_principal: float, annual_rate: float, affordable_installment: float, start_month: date, max_term_months: int = 60) -> RestructuringOption: ...
+def refinance(total_debt: float, annual_rate: float, term_months: int, start_month: date, grace_months: int = 0, grace_kind: GraceType = "full") -> RestructuringOption: ...
+def simulate_restructuring(outstanding_principal: float, total_debt: float, annual_rate: float, affordable_installment: float, refinance_term_months: int, start_month: date, grace_months: int = 0, grace_kind: GraceType = "full") -> list[RestructuringOption]: ...
 def scenario_probabilities(status: EnfenStatus, ctx: DataContext) -> dict[str, float]: ...
 def generate_schedules(req: LoanRequest, status: EnfenStatus, ctx: DataContext, p: Parameters) -> ScheduleResult: ...
 def simulate_portfolio(portfolio: list[LoanRequest], scenario: Scenario, status: EnfenStatus, ctx: DataContext, p: Parameters, n_paths: int = 200) -> PortfolioResult: ...

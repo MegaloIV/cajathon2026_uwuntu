@@ -14,6 +14,7 @@ import numpy as np
 Scenario = Literal["normal", "heavy_rains", "strong_nino", "extreme_nino"]
 EnfenStatus = Literal["inactive", "watch", "alert"]
 ScheduleType = Literal["fixed", "seasonal", "seasonal_plan_b"]
+RestructuringKind = Literal["reschedule", "refinance"]
 GraceType = Literal["full", "partial"]  # total: no paga; parcial: solo intereses
 AlertLevel = Literal["low", "medium", "high"]
 
@@ -89,6 +90,21 @@ class Parameters:
 class GracePeriod:
     kind: GraceType
     months: list[str]  # "YYYY-MM"
+
+
+@dataclass(frozen=True)
+class RestructuringOption:
+    """Alternativa simulada, sujeta a evaluación y aceptación del cliente."""
+
+    kind: RestructuringKind
+    installments: list[tuple[str, float, bool]]
+    term_months: int
+    regular_installment: float
+    grace_period: GracePeriod | None
+    client_total_cost: float
+    lender_pv: float
+    recovery_time_months: int | None
+    notices: list[str]
 
 
 @dataclass(frozen=True)
