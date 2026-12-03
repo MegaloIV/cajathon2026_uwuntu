@@ -76,7 +76,7 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 
 - [ ] **De la entrevista sobre el ciclo del negocio** ([resumen](../entrevista-ciclo-negocio.md), sección 3). Son propuestas: decidir con Jeffry antes de tocar el contrato.
   - **Anclar el ingreso al mes de la evaluación** (decisión 1): hoy `monthly_factors` interpreta `typical_monthly_income` como el promedio de los meses con ingreso. Propuesta: `evaluation_month` en `ClientProfile` e ingreso del mes *m* = ingreso evaluado × f(*m*) / f(mes de evaluación). *Test:* el mismo cliente evaluado en su mes fuerte y en su mes flojo da cuotas distintas en el valle.
-  - **Fase del ciclo** (decisión 2): de los factores combinados, la fase de cada mes (creciente, cima, declive, valle) para mostrarla al asesor.
+  - **Fase del ciclo** (decisión 2): *hecha en la API* (`app/agent/cycle.py`, con tu `monthly_factors`, sin tocar `domain/`). Revisar si el criterio (cima = cuarto superior del rango del cliente) te parece bien.
   - **Actividad principal de la zona** (decisión 3): cuánto pesa la temporada de la actividad principal de la zona frente a la del giro en `monthly_factors`.
   - **Valle y factor por producto** (decisiones 5 y 6): preguntas abiertas para la Caja; no cambiar `SURPLUS_ALPHA` ni `CAPACITY_BETA` hasta tener respuesta.
 

@@ -68,7 +68,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 
 - [ ] **Sustento para el comité de créditos** (decisión 4): explicación con las cifras del motor (características del cliente → comportamiento del perfil y sus fuentes → fase del ciclo → cuota máxima por mes → comparación con la cuota fija). El LLM solo redacta; sin LLM, plantilla.
 - [ ] **`evaluation_month`** en los esquemas de `/profile` y `/schedules` y en el prompt del agente (decisión 1), cuando Matías lo tenga en `ClientProfile`.
-- [ ] **Fase del ciclo en la respuesta de `/schedules`** (decisión 2): esquema con la fase (creciente, cima, declive, valle) y los factores de los 12 meses.
+- [x] **Fase del ciclo en la respuesta de `/schedules`** (decisión 2): esquema con la fase (creciente, cima, declive, valle) y los factores de los 12 meses. *(`app/agent/cycle.py` clasifica la curva de `monthly_factors` por nivel dentro del rango del cliente: cima el cuarto superior, valle el inferior, y en medio creciente o declive según la pendiente. `relative_to_evaluation` = ingreso del mes ÷ el de hoy. Aviso en `docs/avisos-frontend.md`.)*
 - [ ] **Actividad principal de la zona** (decisión 3): tabla `zone_main_activity` desde el padrón SUNAT, en el `DataContext` y en el respaldo.
 - [x] **Revertir un cambio** (decisión 8): acción `revert` (`confirmed → reverted`) en la migración y en `/evaluations/{id}/plan-b`. *(Migración `20261203000006_plan_b_revert`; `allowed_actions` trae `revert` con el plan B confirmado. Aviso en `docs/avisos-frontend.md`.)*
 

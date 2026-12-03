@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 03/12/2026 | [Fase del ciclo en `POST /schedules`](#2026-12-03-fase-del-ciclo-en-post-schedules) | Nuevo |
 | 03/12/2026 | [Acción `revert` en el plan B](#2026-12-03-acción-revert-en-el-plan-b) | Nuevo |
 | 03/12/2026 | [La API pide sesión de Supabase Auth](#2026-12-03-la-api-pide-sesión-de-supabase-auth) | **Acción requerida** |
 | 03/12/2026 | [Los giros y las zonas son los reales](#2026-12-03-los-giros-y-las-zonas-son-los-reales) | **Acción requerida** |
@@ -30,6 +31,28 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | — | [Cambios propuestos tras la entrevista del ciclo del negocio](#propuestos-no-implementar-todavía) | Propuesto |
 
 ---
+
+## 2026-12-03: Fase del ciclo en `POST /schedules`
+
+**Nuevo.** De la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md) (decisión 2): el asesor tiene que ver en qué parte de su ciclo está el cliente hoy y hacia dónde va.
+
+- La respuesta de `POST /schedules` trae el campo **`cycle`**; el resto no cambia:
+  ```json
+  "cycle": {
+    "evaluation_month": "2026-12",
+    "current_phase": "peak",
+    "amplitude": 0.41,
+    "months": [
+      {"month": "2026-12", "factor": 1.15, "phase": "peak", "relative_to_evaluation": 1.0},
+      {"month": "2027-01", "factor": 1.16, "phase": "peak", "relative_to_evaluation": 1.01},
+      "… 12 meses desde el de la evaluación"
+    ]
+  }
+  ```
+- **`phase`** puede ser `rising`, `peak`, `falling`, `valley` o `flat`. En pantalla: creciente, cima, declive, valle y parejo (el negocio casi no tiene temporada).
+- **`relative_to_evaluation`** es el ingreso esperado de ese mes dividido por el de hoy. Si hoy el cliente puede pagar S/ 700, en un mes con 1.5 podría pagar unos S/ 1,050. Es `null` si hoy el cliente no tiene ingreso, por ejemplo en la siembra.
+- **Para dibujar:** una curva de 12 meses con `factor` (o `relative_to_evaluation`), coloreada por `phase` y con el mes de hoy marcado, junto al cronograma estacional. Así se ve que las cuotas altas caen en la cima.
+- **La forma puede cambiar** cuando Matías decida anclar el ingreso al mes de la evaluación (`evaluation_month` en el perfil, todavía en discusión). Si cambia, sale un aviso nuevo.
 
 ## 2026-12-03: Acción `revert` en el plan B
 
@@ -148,5 +171,4 @@ Salen de la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md#
 | Propuesta | Qué cambiaría en el frontend |
 | --- | --- |
 | `evaluation_month` en el perfil | Un campo más en el formulario: el mes en que se evalúa al cliente (por defecto, el actual) |
-| Fase del ciclo en `POST /schedules` | Mostrar si el cliente está en creciente, cima, declive o valle, y la curva de 12 meses de su perfil junto al cronograma |
 | Sustento para el comité de créditos | Una vista o un documento para imprimir que explique por qué el cronograma no es una cuota igual cada mes |

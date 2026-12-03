@@ -148,6 +148,36 @@ class ScheduleModel(OutputModel):
         )
 
 
+CyclePhase = Literal["rising", "peak", "falling", "valley", "flat"]
+
+
+class CycleMonthModel(OutputModel):
+    month: Month
+    factor: float = Field(
+        ge=0, description="Ingreso esperado del mes ÷ promedio de los meses con ingreso"
+    )
+    phase: CyclePhase
+    relative_to_evaluation: float | None = Field(
+        ge=0,
+        description="Ingreso esperado del mes ÷ el del mes de la evaluación: si hoy el cliente "
+        "puede pagar X, ese mes podría pagar X × este valor. null si hoy no tiene ingreso",
+    )
+
+
+class BusinessCycleModel(OutputModel):
+    """En qué parte de su ciclo está el negocio (entrevista sobre el ciclo del negocio)."""
+
+    evaluation_month: Month = Field(description="Mes en que se evalúa al cliente (hoy)")
+    current_phase: CyclePhase = Field(
+        description="rising (creciente), peak (cima), falling (declive), valley (valle) o "
+        "flat (parejo: el negocio casi no tiene temporada)"
+    )
+    amplitude: float = Field(
+        ge=0, description="Máximo − mínimo de los factores: qué tan marcada es la temporada"
+    )
+    months: list[CycleMonthModel] = Field(description="12 meses desde el mes de la evaluación")
+
+
 class SchedulesResponse(OutputModel):
     scenarios: dict[Scenario, Probability]
     enfen_status: EnfenStatus
@@ -163,6 +193,10 @@ class SchedulesResponse(OutputModel):
         "flujo del plan B en /evaluations/{evaluation_id}/plan-b; null si no se guarda (sin "
         "Supabase u OFFLINE_MODE)",
     )
+    cycle: BusinessCycleModel | None = Field(
+        default=None,
+        description="Ciclo del negocio desde hoy: la fase actual y los próximos 12 meses",
+    )
 
     @classmethod
     def from_domain(
@@ -171,6 +205,7 @@ class SchedulesResponse(OutputModel):
         elapsed_ms: int,
         extra_notices: list[str],
         evaluation_id: UUID | None = None,
+        cycle: BusinessCycleModel | None = None,
     ) -> "SchedulesResponse":
         return cls(
             scenarios=r.scenarios,  # pyright: ignore[reportArgumentType]
@@ -182,6 +217,7 @@ class SchedulesResponse(OutputModel):
             notices=[*r.notices, *extra_notices],
             compute_time_ms=elapsed_ms,
             evaluation_id=evaluation_id,
+            cycle=cycle,
         )
 
 

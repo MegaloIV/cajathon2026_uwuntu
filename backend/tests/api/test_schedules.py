@@ -1,3 +1,6 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 
 
@@ -92,3 +95,14 @@ def test_plan_b_offer_shows_installments_if_accepted(client, valid_payload):
         assert set(plan_b["activatable_months"]) <= {
             i["month"] for i in plan_b["installments_if_accepted"]
         }
+
+
+def test_response_says_where_the_business_is_in_its_cycle(client, valid_payload):
+    cycle = client.post("/api/v1/schedules", json=valid_payload).json()["cycle"]
+    today = datetime.now(tz=ZoneInfo("America/Lima")).strftime("%Y-%m")
+    assert cycle["evaluation_month"] == today
+    assert len(cycle["months"]) == 12
+    assert cycle["months"][0]["month"] == today
+    assert cycle["months"][0]["relative_to_evaluation"] == 1.0
+    assert cycle["current_phase"] == cycle["months"][0]["phase"]
+    assert cycle["current_phase"] in {"rising", "peak", "falling", "valley", "flat"}
