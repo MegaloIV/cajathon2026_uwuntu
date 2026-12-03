@@ -43,6 +43,17 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 
 **Salida:** `business_seasonality.parquet` (`business_type`, `month`, `factor`, `source`, `series_id`).
 
+**Resultado (03/12/2026, `scripts/bcrp_sectors.py`):**
+- **BCRPData no tiene índices mensuales por sector de La Libertad.** De la región solo publica turismo (hasta 2019), agroexportación (hasta 2022), pesca industrial, minería, electricidad e impuestos. La *Síntesis* de la sucursal Trujillo está detrás de una protección antibots y no se puede bajar por script. Por eso se usó el respaldo de la tabla 1: series **nacionales** por sector, y de La Libertad solo `tourism` y `agroexport`. Cada fila dice su `geography`.
+- **15 sectores:** `agriculture`, `livestock`, `agroexport`, `fishing`, `manufacturing`, `footwear`, `apparel`, `bakery`, `furniture`, `printing`, `metalworking`, `construction`, `retail`, `services`, `tourism`. Ese id va en `business_types.bcrp_sector`. Las series completas quedan en `bcrp_series.parquet` para `shock_analogs.py` (§2.6).
+- **Años:** de 2006 a septiembre de 2026, sin los años de Niño (2017, 2023) ni los de la pandemia (2020, 2021), que tampoco son un año normal; quedan 16 años (13 en las series de La Libertad). 1998 queda fuera del rango.
+- **Corrección al paso 2:** los años excluidos se quitan **antes** del promedio móvil. Si no, el Niño de 2017 baja el promedio de fines de 2016 y comienzos de 2018 e infla sus factores. Con la corrección, los factores cambian hasta 0.09 (pesca) y 0.03 (calzado).
+- **Para el motor (Matías):**
+  - La temporada nacional de producción es **más suave que la de la fixture**. Calzado va de 0.92 a 1.10, frente a 0.7 a 1.5 en la fixture. Mide lo que produce la industria del país, no lo que vende un zapatero de El Porvenir, así que los meses fuertes y flojos que cuenta el cliente siguen pesando más.
+  - `fishing` sigue las temporadas de anchoveta (pesca industrial), no la artesanal.
+  - `tourism` son pernoctaciones de toda La Libertad (incluye viajes de negocios): casi plana. Para turismo de playa haría falta otra fuente.
+  - La columna `std` (dispersión de cada mes entre años) sirve para calibrar la variabilidad del §2.8.
+
 **Extra para el agro:** los meses entre siembra y cosecha del calendario MIDAGRI sirven como sugerencia de `no_income_months` para el formulario y el agente.
 
 ### 2.2 `base_probabilities`: probabilidad base de cada escenario
