@@ -25,6 +25,8 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2",
     "httpx>=0.29",
+    "hypothesis>=6.170.27",
+    "schemathesis>=4.34.4",
 ]
 etl = [
     "xarray>=2026.12",
