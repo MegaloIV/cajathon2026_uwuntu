@@ -1,0 +1,84 @@
+"""Punto de entrada del motor: lo que llama la API."""
+
+import numpy as np
+
+from app.domain.cash_flow import expected_business_income
+from app.domain.contract import (
+    SCENARIOS,
+    DataContext,
+    EnfenStatus,
+    LoanRequest,
+    Parameters,
+    Schedule,
+    ScheduleResult,
+    ScheduleType,
+)
+from app.domain.metrics import client_total_cost, fixed_installment, lender_pv, p_late
+from app.domain.optimizer import optimize_seasonal, round_installments
+from app.domain.scenarios import scenario_probabilities
+from app.domain.season import months_in_term
+from app.domain.simulation import simulate_surplus
+
+
+def _validate(req: LoanRequest, ctx: DataContext) -> None:
+    if req.business_type not in ctx.seasonality:
+        raise ValueError(f"Giro sin datos en el contexto: {req.business_type!r}")
+    if req.zone not in ctx.zone_exposure:
+        raise ValueError(f"Zona sin datos en el contexto: {req.zone!r}")
+    if req.amount <= 0 or req.term_months <= 0:
+        raise ValueError("Monto y plazo deben ser positivos")
+
+
+def _build(
+    kind: ScheduleType,
+    installments: np.ndarray,
+    months: list[str],
+    req: LoanRequest,
+    surplus: np.ndarray,
+    probs: dict[str, float],
+) -> Schedule:
+    p_sc = p_late(installments, surplus)
+    p_late_by_scenario = {sc: float(p_sc[i]) for i, sc in enumerate(SCENARIOS)}
+    return Schedule(
+        kind=kind,
+        installments=[(m, float(c), False) for m, c in zip(months, installments, strict=True)],
+        grace_period=None,
+        lender_pv=lender_pv(installments, req.annual_rate),
+        client_total_cost=client_total_cost(installments),
+        p_late=p_late_by_scenario,
+        p_late_weighted=min(1.0, sum(probs[sc] * p_late_by_scenario[sc] for sc in SCENARIOS)),
+        plan_b=None,
+    )
+
+
+def generate_schedules(
+    req: LoanRequest, status: EnfenStatus, ctx: DataContext, p: Parameters
+) -> ScheduleResult:
+    """Los 3 cronogramas (fijo, estacional, estacional + plan B) con su riesgo.
+
+    Bloque 1: el de plan B es igual al estacional y no hay alerta temprana.
+    """
+    _validate(req, ctx)
+    probs = scenario_probabilities(status, ctx)
+    _, months = months_in_term(req.start_month, req.term_months)
+    surplus = simulate_surplus(req, ctx, p)  # (E, N, T)
+
+    fixed_installments = round_installments(
+        np.full(req.term_months, fixed_installment(req.amount, req.annual_rate, req.term_months))
+    )
+    has_income = expected_business_income(req, ctx) > 0
+    seasonal = optimize_seasonal(
+        fixed_installments, req.annual_rate, surplus[SCENARIOS.index("normal")], has_income, p
+    )
+
+    return ScheduleResult(
+        scenarios=probs,
+        enfen_status=status,
+        early_warning=None,
+        schedules=[
+            _build("fixed", fixed_installments, months, req, surplus, probs),
+            _build("seasonal", seasonal.installments, months, req, surplus, probs),
+            _build("seasonal_plan_b", seasonal.installments, months, req, surplus, probs),
+        ],
+        notices=seasonal.notices,
+    )
