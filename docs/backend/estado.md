@@ -13,6 +13,7 @@ Estado del backend al 03/12/2026. Sirve para responder al jurado sin inventar: q
 - **Plan B como oferta:** solo se ofrece si baja el atraso en un Niño fuerte, y solo se aplica si el cliente acepta.
 - **Alerta temprana** para créditos nuevos, **backtest de cartera**, **planificación** por zona y mes, y **simulador de reprogramación y refinanciamiento**.
 - **Validado** en los 27 giros × 84 zonas del catálogo con el contexto real (`docs/backend/validacion-motor.md`).
+- **Entradas imposibles rechazadas:** el motor valida monto, TEA, importes del perfil y estacionalidad antes de calcular, así que no devuelve NaN ni revienta si lo llaman desde un notebook o un script (`tests/domain/test_robustness.py`).
 - **4 casos de demo** con tests de regresión (`docs/backend/casos-demo.md`).
 
 ### Datos reales (fuentes públicas, copia en `backend/data/fallback/`)

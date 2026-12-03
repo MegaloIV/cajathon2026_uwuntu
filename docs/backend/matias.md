@@ -68,7 +68,7 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
   - **se espera** (si no se cumple, se revisa y se explica): el estacional baja la P(atraso) en el escenario normal frente al fijo, y el plan B la baja en el escenario Niño.
   - Salida: un reporte de qué combinaciones no mejoran y por qué (por ejemplo, giros sin temporada marcada).
 - [x] **Casos de demo**: elegir 3 o 4 negocios de **giros y zonas distintos** (uno agrícola con período de gracia, comercio de campaña, una zona muy expuesta con alerta temprana y otra poco expuesta) que muestren bien la diferencia entre cronogramas. Dejarlos como tests de regresión con los números esperados.
-- [ ] **Revisar los supuestos** (`LATE_EPSILON`, `SURPLUS_ALPHA`, `CAPACITY_BETA`, `ZONE_ALERT_THRESHOLD`, `TOTAL_COST_CAP`) y anotar cuáles se pueden explicar en la demo y cuáles faltan definir con la Caja.
+- [x] **Revisar los supuestos** (`LATE_EPSILON`, `SURPLUS_ALPHA`, `CAPACITY_BETA`, `ZONE_ALERT_THRESHOLD`, `TOTAL_COST_CAP`) y anotar cuáles se pueden explicar en la demo y cuáles faltan definir con la Caja. *(Tabla "Parámetros por confirmar con la Caja" en [estado.md](estado.md).)*
 - [x] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)):
   - **`other_debt_payments`** en `ClientProfile` (`contract.py`, con Jeffry) y restarlo en el excedente de `cash_flow.py` y `simulation.py`. *Test:* el ejemplo del experto (ingresos S/ 5,000, egresos S/ 3,000, cuotas de otros créditos S/ 300 → saldo neto S/ 1,700).
   - **Validar `SURPLUS_ALPHA=0.40`** (30–40 % del saldo neto) en todos los giros × zonas con `CAPACITY_BETA=0.30`: cuántos casos relajan ε o caen al fijo. Si son muchos, proponer bajar β. Avisar a Jeffry para cambiar el `.env.equipo`.
@@ -85,7 +85,7 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 ## Bloque 3 · Si sobra tiempo
 
 - [ ] Modelo jerárquico bayesiano (PyMC) por giro × zona, **ajustado fuera de línea** con un script. Los parámetros se guardan en `data/processed/` y `cash_flow.py` solo los lee. Nunca se muestrea durante una petición.
-- [ ] Calibrar el golpe de cada escenario con años análogos (1998, 2017, 2023) en las series del BCRP y la lluvia de PISCO.
+- [x] Calibrar el golpe de cada escenario con años análogos (1998, 2017, 2023) en las series del BCRP y la lluvia de PISCO. *(`scripts/shock_analogs.py`; la tabla está en [estado.md](estado.md). Límite anotado ahí: en 9 de 15 sectores la caída no crece de lluvias a Niño extremo.)*
 - [ ] Contagio por rubro proveedor en el escenario de cada cliente.
 
 ---
@@ -112,7 +112,7 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 
 ## Hallazgos de los tests adversariales (03/12/2026)
 
-La API y los cargadores ya frenan estas entradas, pero el motor no se protege solo. Caso mínimo de cada uno:
+La API y los cargadores ya frenan estas entradas, pero el motor no se protege solo. Caso mínimo de cada uno. **Los seis de validación quedaron resueltos el 03/12/2026 con guardas en `domain/` y tests en `tests/domain/test_robustness.py`; el primero sigue abierto porque es una decisión, no un arreglo.**
 
 - [ ] **Urgente para la demo: la historia del estacional.** Con P(atraso) por caja acumulada (`fa3a81a`), el fijo atrasa menos que el estacional en 4 de los 5 casos reales, y ningún caso real tiene un plan B que baje el atraso en Niño fuerte al menos 0.01. El optimizador sigue acotando cada mes por separado y cobra más al inicio. Hay que decidir si el optimizador acota la caja acumulada o si cambia la historia. Está a la vista como `xfail` estricto en `tests/demo/test_demo_cases.py` ([casos de demo](casos-demo.md)).
 
@@ -122,9 +122,9 @@ La API y los cargadores ya frenan estas entradas, pero el motor no se protege so
   2. *Factor de retención ρ en `p_late`* (el hogar conserva solo una fracción del excedente): con ρ = 0 se recupera la métrica anterior y el estacional gana o empata; con ρ ≥ 0.3 **todo empata en 0.005**. Con cualquier ahorro significativo los dos cronogramas son igual de seguros.
 
   Y el orden de magnitud importa: P(atraso) en el escenario normal va de 0.005 a 0.04. **Ahí no hay riesgo que reducir con ningún cronograma.** La ventaja del estacional, si existe, está en los escenarios de Niño y en otros indicadores (cuota contra capacidad mes a mes, VP, tiempo de recuperación), no en P(atraso) normal. La decisión de fondo es si la demo compara en el escenario normal o en el estresado.
-- [ ] `scenario_probabilities` con `base_probabilities["normal"] = nan` devuelve las 4 probabilidades en NaN (`total <= 0` es falso con NaN); con `heavy_rains = -0.5` devuelve probabilidades negativas.
-- [ ] `season.monthly_factors(ClientProfile([], [], [], 1000, 500), np.array([nan] + [1.0] * 11))` devuelve 12 NaN; con `[-5.0] + [2.0] * 11`, un factor de -2.5.
-- [ ] `generate_schedules` con `typical_monthly_income=inf` lanza el `ValueError` interno de SciPy (`linprog`), y con `nan` devuelve cronogramas finitos sin aviso.
-- [ ] Perfiles imposibles pasan sin error: los 12 meses sin ingreso, un mes fuerte que además es sin ingreso, `fixed_expenses` negativo.
-- [ ] `months_in_term(date(9999, 12, 1), 3)` da `['9999-12', '10000-01', '10000-02']`.
-- [ ] `simulate_restructuring(outstanding_principal=10000, total_debt=12000, annual_rate=0.35, affordable_installment=1e7, refinance_term_months=24, start_month=date(2027, 1, 1), grace_months=0, grace_kind="full")`: la opción `reschedule` trae `regular_installment=10000000.0`, pero su única cuota es de 10 253.24.
+- [x] `scenario_probabilities` con `base_probabilities["normal"] = nan` devuelve las 4 probabilidades en NaN (`total <= 0` es falso con NaN); con `heavy_rains = -0.5` devuelve probabilidades negativas. *(Resuelto: `scenarios.py` rechaza probabilidades base no finitas o negativas antes de normalizar.)*
+- [x] `season.monthly_factors(ClientProfile([], [], [], 1000, 500), np.array([nan] + [1.0] * 11))` devuelve 12 NaN; con `[-5.0] + [2.0] * 11`, un factor de -2.5. *(Resuelto: `season.py` exige 12 factores finitos, no negativos y de promedio positivo.)*
+- [x] `generate_schedules` con `typical_monthly_income=inf` lanza el `ValueError` interno de SciPy (`linprog`), y con `nan` devuelve cronogramas finitos sin aviso. *(Resuelto: `_validate` exige monto, TEA e importes del perfil finitos.)*
+- [x] Perfiles imposibles pasan sin error: los 12 meses sin ingreso, un mes fuerte que además es sin ingreso, `fixed_expenses` negativo. *(Resuelto: `_validate` rechaza importes negativos, los 12 meses sin ingreso y un mes declarado fuerte y sin ingreso a la vez.)*
+- [x] `months_in_term(date(9999, 12, 1), 3)` da `['9999-12', '10000-01', '10000-02']`. *(Resuelto: `months_in_term` rechaza un plazo que pase del año 9999 o no positivo.)*
+- [x] `simulate_restructuring(outstanding_principal=10000, total_debt=12000, annual_rate=0.35, affordable_installment=1e7, refinance_term_months=24, start_month=date(2027, 1, 1), grace_months=0, grace_kind="full")`: la opción `reschedule` trae `regular_installment=10000000.0`, pero su única cuota es de 10 253.24. *(Resuelto: `_build` informa una cuota que el cliente realmente paga.)*

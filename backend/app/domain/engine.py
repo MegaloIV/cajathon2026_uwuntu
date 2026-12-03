@@ -1,6 +1,7 @@
 """Punto de entrada del motor: lo que llama la API."""
 
 from dataclasses import replace
+from math import isfinite
 
 import numpy as np
 
@@ -39,6 +40,23 @@ def _validate(req: LoanRequest, ctx: DataContext) -> None:
         raise ValueError(f"Zona sin datos en el contexto: {req.zone!r}")
     if req.amount <= 0 or req.term_months <= 0:
         raise ValueError("Monto y plazo deben ser positivos")
+    if not isfinite(req.amount) or not isfinite(req.annual_rate):
+        raise ValueError("Monto y TEA deben ser finitos")
+    profile = req.profile
+    declared = {
+        "el ingreso típico": profile.typical_monthly_income,
+        "los gastos fijos": profile.fixed_expenses,
+        "los otros ingresos del hogar": profile.other_household_income,
+        "las cuotas de otros créditos": profile.other_debt_payments,
+    }
+    for label, value in declared.items():
+        if not isfinite(value) or value < 0:
+            raise ValueError(f"Valor inválido en {label}: debe ser finito y no negativo")
+    if len(set(profile.no_income_months)) >= 12:
+        raise ValueError("El perfil no deja ningún mes con ingreso del negocio")
+    contradictory = sorted(set(profile.no_income_months) & set(profile.strong_months))
+    if contradictory:
+        raise ValueError(f"Meses declarados fuertes y sin ingreso a la vez: {contradictory}")
 
 
 def _build(

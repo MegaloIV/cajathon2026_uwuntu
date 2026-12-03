@@ -128,6 +128,9 @@ def test_agricultural_accepted_schedule_respects_grace(
         amount=18_000 if household_income else shoemaker_request.amount,
         profile=replace(
             shoemaker_request.profile,
+            # Un mes sin ingreso del negocio no puede ser a la vez un mes fuerte.
+            strong_months=[m for m in shoemaker_request.profile.strong_months if m not in (1, 2)],
+            weak_months=[m for m in shoemaker_request.profile.weak_months if m not in (1, 2)],
             no_income_months=[1, 2],
             other_household_income=household_income,
         ),

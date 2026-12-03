@@ -55,11 +55,17 @@ def _build(
         installments.append((month, payment, interest_only))
         balance = balance * (1 + rate) - payment
     amounts = [payment for _, payment, _ in installments]
+    # La cuota que se informa tiene que ser una que el cliente realmente paga: con
+    # plazo de un mes, o si la gracia cubre todo menos la última, no hay cuota regular
+    # y se informa la que cierra el crédito.
+    regular = [
+        payment for index, payment in enumerate(amounts) if grace_months <= index < term_months - 1
+    ]
     return RestructuringOption(
         kind=kind,
         installments=installments,
         term_months=term_months,
-        regular_installment=regular_installment,
+        regular_installment=regular[0] if regular else amounts[-1],
         grace_period=GracePeriod(grace_kind, months[:grace_months]) if grace_months else None,
         client_total_cost=client_total_cost(amounts),
         lender_pv=lender_pv(amounts, annual_rate),

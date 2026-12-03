@@ -19,7 +19,11 @@ K_CONFIDENCE = 4.0
 
 def months_in_term(start_month: date, term_months: int) -> tuple[np.ndarray, list[str]]:
     """Índice de mes calendario (0 = enero) y etiqueta "YYYY-MM" de cada cuota."""
+    if term_months <= 0:
+        raise ValueError("El plazo debe ser de al menos un mes")
     base = start_month.year * 12 + (start_month.month - 1)
+    if (base + term_months - 1) // 12 > 9999:
+        raise ValueError("El plazo termina después del año 9999")
     absolute = base + np.arange(term_months)
     labels = [f"{a // 12:04d}-{a % 12 + 1:02d}" for a in absolute.tolist()]
     return absolute % 12, labels
@@ -41,8 +45,16 @@ def monthly_factors(profile: ClientProfile, business_seasonality: np.ndarray) ->
     interpreta como el promedio de los meses en que sí hay ingreso.
     """
     business_type = np.asarray(business_seasonality, dtype=float)
-    if business_type.shape != (12,) or business_type.mean() <= 0:
-        raise ValueError("La estacionalidad del giro debe tener 12 factores positivos")
+    if (
+        business_type.shape != (12,)
+        or not np.all(np.isfinite(business_type))
+        or np.any(business_type < 0)
+        or business_type.mean() <= 0
+    ):
+        raise ValueError(
+            "La estacionalidad del giro debe tener 12 factores finitos, no negativos "
+            "y de promedio positivo"
+        )
 
     client = np.ones(12)
     client[_indices(profile.strong_months)] = STRONG_MONTH_WEIGHT
