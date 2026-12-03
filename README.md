@@ -315,6 +315,16 @@ uv run uvicorn app.main:app --reload             # http://localhost:8000/docs
 uv run pytest
 ```
 
+Con Docker (igual que en el VPS), desde la raíz:
+
+```bash
+docker compose up --build -d                                # API en http://localhost:8000/docs
+docker compose --profile etl run --rm duckdb-catalogo       # (re)construye el catálogo DuckDB
+docker compose restart api                                  # para que la API abra el catálogo nuevo
+```
+
+La imagen (`backend/Dockerfile`) instala solo las dependencias de producción desde `uv.lock`, corre sin root y monta `backend/data` en `/data` en solo lectura. Usa **un solo proceso** de uvicorn: el estado ENFEN vive en memoria hasta que se guarde en Supabase.
+
 Convenciones de código: [`backend/CONVENCIONES.md`](backend/CONVENCIONES.md). Guía general del repositorio: [`AGENTS.md`](AGENTS.md).
 
 Variables de entorno principales (`.env.equipo`):
@@ -322,13 +332,13 @@ Variables de entorno principales (`.env.equipo`):
 ```dotenv
 LLM_API_KEY=
 LLM_MODEL=
-DATA_DIR=./data/processed
-OFFLINE_MODE=false        # true → usa data/fallback y desactiva el LLM
-LATE_EPSILON=0.10       # umbral de probabilidad de atraso por mes
-SURPLUS_ALPHA=0.60       # cuota máxima como % del excedente proyectado
-CAPACITY_BETA=0.30       # cuota mínima como % del excedente en meses con ingreso
-ZONE_ALERT_THRESHOLD=0.30   # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
-TOTAL_COST_CAP=0.05     # costo extra máximo para el cliente vs cuota fija
+DATA_DIR=./data                # relativo a backend/; en Docker siempre es /data
+OFFLINE_MODE=false             # true → usa data/fallback y desactiva el LLM
+LATE_EPSILON=0.10              # umbral de probabilidad de atraso por mes
+SURPLUS_ALPHA=0.60             # cuota máxima como % del excedente proyectado
+CAPACITY_BETA=0.30             # cuota mínima como % del excedente en meses con ingreso
+ZONE_ALERT_THRESHOLD=0.30      # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
+TOTAL_COST_CAP=0.05            # costo extra máximo para el cliente vs cuota fija
 ```
 
 > Los valores de `LATE_EPSILON`, `SURPLUS_ALPHA`, `CAPACITY_BETA`, `ZONE_ALERT_THRESHOLD` y `TOTAL_COST_CAP` son **supuestos** hasta que la Caja los defina.

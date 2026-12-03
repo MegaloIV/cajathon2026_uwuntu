@@ -45,6 +45,27 @@ jobs:
       - name: Tests
         run: uv run pytest -m "not lento"
 
+  docker:
+    name: Docker (imagen de la API y /health)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: compose.yaml válido
+        run: docker compose config --quiet && docker compose --profile etl config --quiet
+      - name: Construir la imagen
+        run: docker compose build api
+      - name: Levantar la API y esperar a que esté sana
+        run: docker compose up -d --wait --wait-timeout 90 api
+      - name: Probar /health y un endpoint del contrato
+        run: |
+          curl -fsS http://localhost:8000/health
+          curl -fsS http://localhost:8000/api/v1/enfen/status
+      - name: Logs si algo falló
+        if: failure()
+        run: docker compose logs api
+      - if: always()
+        run: docker compose down
+
   frontend:
     name: Frontend (lint y build)
     runs-on: ubuntu-latest

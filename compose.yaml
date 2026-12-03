@@ -1,0 +1,34 @@
+# Todo el backend con Docker Compose, desde la raíz del repositorio.
+#
+#   docker compose up --build -d                              API en http://localhost:8000/docs
+#   docker compose logs -f api                                logs de la API
+#   docker compose --profile etl run --rm duckdb-catalogo     (re)construye el catálogo DuckDB
+#   docker compose restart api                                para que la API abra el catálogo nuevo
+#   docker compose down                                       apaga todo
+#
+# Variables: se leen del .env de la raíz (descifrado de .env.equipo, ver docs/entorno.md).
+# Sin .env la API arranca igual, con los valores por defecto de app/config.py.
+#
+# Supabase está en la nube y no tiene servicio aquí: la API se conecta con DATABASE_URL.
+
+name: uwuntu
+
+include:
+  - database/compose.yaml # servicio duckdb-catalogo (perfil etl)
+
+services:
+  api:
+    build:
+      context: ./backend
+    image: uwuntu-api:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data # en el contenedor los datos siempre están en /data
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      # Mismo directorio que usa duckdb-catalogo. La API solo lee: Parquet, catálogo y fallback.
+      - ./backend/data:/data:ro
+    restart: unless-stopped

@@ -1,0 +1,9 @@
+# La imagen solo necesita pyproject.toml, uv.lock y app/ (ver Dockerfile).
+# Los datos no van en la imagen: se montan en /data desde compose.yaml.
+**
+!pyproject.toml
+!uv.lock
+!app
+!app/**
+**/__pycache__
+**/*.pyc

@@ -99,19 +99,7 @@ conn.execute("SELECT * FROM companies_by_district_sector").df()
 
 ### Con Docker Compose
 
-En el `compose.yaml` de la **raíz** del repositorio:
-
-```yaml
-include:
-  - database/compose.yaml
-
-services:
-  api:
-    # ...
-    env_file: .env                                    # incluye DATABASE_URL de Supabase
-    volumes:
-      - ${HOST_DATA_DIR:-./backend/data}:/data:ro     # mismo directorio que usa duckdb-catalogo
-```
+El [`compose.yaml`](../compose.yaml) de la **raíz** incluye este archivo y define la API, que lee el `.env` (con `DATABASE_URL` de Supabase) y monta `./backend/data` en `/data` en solo lectura: el mismo directorio que usa `duckdb-catalogo`.
 
 ```bash
 docker compose --profile etl run --rm duckdb-catalogo     # (re)construye el catálogo

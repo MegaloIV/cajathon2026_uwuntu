@@ -46,6 +46,7 @@ Documentos de referencia:
 ├── .githooks/            hooks de git del equipo: secretos, ruff, formato del commit
 ├── .github/workflows/    CI en GitHub Actions
 ├── .editorconfig         formato básico para cualquier editor
+├── compose.yaml          Docker Compose: API (backend/Dockerfile) + catálogo DuckDB (database/compose.yaml)
 ├── .env.equipo           variables compartidas, las secretas cifradas con dotenvx (sí se versiona)
 └── .env.example          referencia de variables (frontend y backend)
 ```
@@ -81,6 +82,10 @@ npx -y @dotenvx/dotenvx@2.38.2 decrypt -f .env.equipo --stdout --no-armor --no-n
 cd backend && uv sync && uv run uvicorn app.main:app --reload    # http://localhost:8000/docs
 uv run ruff format . && uv run ruff check . && uv run pyright && uv run pytest
 
+# Backend con Docker (como en el VPS), desde la raíz
+docker compose up --build -d                                     # http://localhost:8000/docs
+docker compose --profile etl run --rm duckdb-catalogo            # (re)construye el catálogo DuckDB
+
 # Frontend (cuando exista la base de Vite)
 cd frontend && pnpm install && pnpm dev                          # http://localhost:5173
 ```
@@ -108,7 +113,7 @@ cd frontend && pnpm install && pnpm dev                          # http://localh
 | Hook `pre-commit` | `.githooks/pre-commit` | Cada commit | Secretos y archivos prohibidos; ruff en el backend; prettier y eslint en el frontend |
 | Hook `commit-msg` | `.githooks/commit-msg` | Cada commit | Formato del mensaje (abajo) |
 | Revisión de secretos | `.githooks/revisar-secretos` | Hook y CI | Claves, cadenas de conexión, `.env`, `.env.keys`, configuración de IA, variables sin cifrar en `.env.equipo` |
-| CI | `.github/workflows/ci.yml` | Cada push a `main` | Secretos, y lo completo: ruff, pyright y pytest del backend; prettier, lint y build del frontend |
+| CI | `.github/workflows/ci.yml` | Cada push a `main` | Secretos, y lo completo: ruff, pyright y pytest del backend; imagen Docker de la API con `/health`; prettier, lint y build del frontend |
 
 Detalle de las reglas de cada lado: [`backend/CONVENCIONES.md`](backend/CONVENCIONES.md) y [`frontend/CONVENCIONES.md`](frontend/CONVENCIONES.md). **Si CI falla en `main`, arreglarlo es la prioridad** de quien subió el commit.
 
