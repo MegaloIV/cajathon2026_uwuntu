@@ -28,7 +28,7 @@ from psycopg_pool import PoolTimeout
 
 from app.config import Settings, get_settings
 from app.db.pool import Pool
-from app.db.profiles import Role, fetch_role
+from app.db.profiles import ROLES, Role, fetch_role
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,9 @@ ALGORITHMS = ["ES256", "RS256"]  # llaves asimétricas de Supabase Auth
 AUDIENCE = "authenticated"
 LEEWAY_SECONDS = 30  # tolerancia a relojes desfasados
 ROLE_CACHE_SECONDS = 300  # un cambio de rol se nota a los 5 minutos, como mucho
+MAX_TOKEN_LENGTH = 16_384  # un access_token de Supabase mide ~1 KB; más es basura
+# Supabase Auth permite sesiones de hasta una semana: un `exp` más lejano no es suyo.
+MAX_TOKEN_LIFETIME_SECONDS = 7 * 24 * 3600
 
 NOT_CONFIGURED = "La API exige sesión (AUTH_REQUIRED) pero no tiene SUPABASE_URL para verificarla."
 AUTH_DOWN = "No se pudieron leer las llaves de Supabase Auth. Intenta de nuevo en un momento."
@@ -87,6 +90,8 @@ class Authenticator:
 
     def user(self, token: str) -> CurrentUser:
         """El usuario del token; `InvalidSessionError` o `AuthUnavailableError` si no se puede."""
+        if not token or len(token) > MAX_TOKEN_LENGTH or not token.isascii():
+            raise InvalidSessionError("Token vacío, demasiado largo o con caracteres no ASCII")
         try:
             key = self._signing_key(token)
             claims = jwt.decode(
@@ -98,10 +103,12 @@ class Authenticator:
                 leeway=LEEWAY_SECONDS,
                 options={"require": ["exp", "sub", "aud", "iss"]},
             )
-            user_id = UUID(str(claims["sub"]))
+            user_id = _strict_claims(claims)
         except jwt.PyJWKClientConnectionError as e:
             raise AuthUnavailableError(str(e)) from e
-        except (jwt.PyJWKClientError, jwt.InvalidTokenError, ValueError) as e:
+        # PyJWTError cubre todo lo de PyJWT (también InvalidKeyError); TypeError sale cuando
+        # el `alg` del token no corresponde al tipo de la llave (p. ej. ES256 con una RSA).
+        except (jwt.PyJWTError, ValueError, TypeError) as e:
             raise InvalidSessionError(str(e)) from e
         return CurrentUser(id=user_id, role=self._role(user_id))
 
@@ -110,10 +117,36 @@ class Authenticator:
         if cached is not None and cached[1] > time.monotonic():
             return cached[0]
         role = self._roles(user_id)
-        if role is None:
+        if role not in ROLES:
+            if role is not None:
+                logger.warning("Rol desconocido para %s: se usa %s", user_id, DEFAULT_ROLE)
             return DEFAULT_ROLE  # no se guarda: se vuelve a intentar en la próxima petición
         self._role_cache[user_id] = (role, time.monotonic() + ROLE_CACHE_SECONDS)
         return role
+
+
+def _strict_claims(claims: dict[str, Any]) -> UUID:
+    """Revisa lo que PyJWT deja pasar y devuelve el id del usuario.
+
+    PyJWT acepta `exp` como texto ("1700000000"), `aud` como lista y `sub` en cualquier
+    formato de UUID. Supabase Auth siempre emite fechas numéricas, `aud` como texto y `sub`
+    como UUID canónico: cualquier otra cosa se rechaza (`ValueError`).
+    """
+    for name in ("exp", "iat", "nbf"):
+        value = claims.get(name)
+        if name in claims and (isinstance(value, bool) or not isinstance(value, int | float)):
+            raise ValueError(f"La fecha {name} del token no es numérica")
+    if claims["exp"] > time.time() + MAX_TOKEN_LIFETIME_SECONDS:
+        raise ValueError("El token vence demasiado lejos en el futuro")
+    if claims["aud"] != AUDIENCE:
+        raise ValueError("El token no es de una sesión de usuario (aud)")
+    sub = claims["sub"]
+    if not isinstance(sub, str):
+        raise ValueError("El sub del token no es un texto")
+    user_id = UUID(sub)
+    if str(user_id) != sub.lower():
+        raise ValueError("El sub del token no es un UUID canónico")
+    return user_id
 
 
 def pool_roles(pool: Pool | None) -> Callable[[UUID], Role | None]:
