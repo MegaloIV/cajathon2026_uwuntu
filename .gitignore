@@ -44,6 +44,9 @@ CLAUDE.local.md
 .gemini/
 .continue/
 
+# Capturas y sesiones del Playwright CLI (pruebas de navegador de los agentes)
+.playwright-cli/
+
 # SO / editor
 .DS_Store
 Thumbs.db
