@@ -18,7 +18,7 @@ import numpy as np
 
 from app.agent import template
 from app.agent.cycle import PHASE_LABELS, BusinessCycle, CyclePhase
-from app.agent.explanation import AUTOMATIC_PLAN_B, complete_text
+from app.agent.explanation import complete_text, presents_plan_b_as_automatic
 from app.agent.llm import LLM, LLMError
 from app.domain.contract import (
     EarlyWarning,
@@ -165,8 +165,16 @@ def capacity_by_month(
     `normal_surplus` es el excedente esperado del motor en el escenario normal, un valor
     por cuota; `cycle_phases` da la fase de cada mes del año (1 = enero).
     """
+    surplus_values = np.asarray(normal_surplus, dtype=float)
+    if not np.all(np.isfinite(surplus_values)):
+        raise ValueError("El excedente esperado tiene valores no finitos (NaN o infinito)")
+    if not 0 < surplus_alpha <= 1:
+        raise ValueError(f"SURPLUS_ALPHA fuera de (0, 1]: {surplus_alpha}")
+    missing = set(range(1, 13)) - set(cycle_phases)
+    if missing:
+        raise ValueError(f"Faltan las fases del ciclo de los meses {sorted(missing)}")
     out: list[CapacityMonth] = []
-    for (month, amount, _), surplus in zip(schedule.installments, normal_surplus, strict=True):
+    for (month, amount, _), surplus in zip(schedule.installments, surplus_values, strict=True):
         out.append(
             CapacityMonth(
                 month=month,
@@ -260,7 +268,7 @@ def committee_report(llm: LLM | None, facts: CommitteeFacts) -> tuple[str, Repor
         return fallback, "template"
     try:
         text = complete_text(llm, SYSTEM_PROMPT, build_user_message(facts))
-        if AUTOMATIC_PLAN_B.search(text):
+        if presents_plan_b_as_automatic(text):
             raise LLMError("el LLM presentó el plan B como automático")
         return text, "llm"
     except LLMError as e:

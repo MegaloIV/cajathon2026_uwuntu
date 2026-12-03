@@ -55,7 +55,6 @@ def test_prompt_never_asks_the_llm_for_the_installment():
 @pytest.mark.parametrize(
     "profile_change",
     [
-        {"typical_monthly_income": 0},  # no se sabe cuánto vende
         {"strong_months": [3], "weak_months": [3]},  # mes fuerte y flojo a la vez
         {"strong_months": [13]},
         {"fixed_expenses": -100},
@@ -96,3 +95,12 @@ def test_advisor_notes_are_trimmed_and_capped():
     output = {**VALID_PROFILE, "advisor_notes": ["  a  ", "", "b", "c", "d", "e", "f"]}
     llm, _ = fake_llm(output_json=json.dumps(output))
     assert extract_profile(llm, CONVERSATION, None).advisor_notes == ["a", "b", "c", "d", "e"]
+
+
+@pytest.mark.parametrize("income", [0, None])
+def test_unknown_income_asks_the_advisor_for_it(income):
+    unknown_income = json.loads(json.dumps(VALID_PROFILE))
+    unknown_income["profile"]["typical_monthly_income"] = income
+    llm, _ = fake_llm(output_json=json.dumps(unknown_income))
+    with pytest.raises(LLMError, match="no dice cuánto vende"):
+        extract_profile(llm, "Vendo zapatos en El Porvenir desde hace años.", None)

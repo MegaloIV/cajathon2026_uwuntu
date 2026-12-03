@@ -9,6 +9,7 @@ combinada con lo que declaró el cliente, `domain/season.monthly_factors`); aqu�
 clasifica cada mes, sin decidir nada de la cuota.
 """
 
+import math
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
@@ -20,6 +21,9 @@ CyclePhase = Literal["rising", "peak", "falling", "valley", "flat"]
 FLAT_AMPLITUDE = 0.10  # si la curva varía menos que esto (máx − mín), el negocio es parejo
 BAND = 0.25  # cima: el cuarto superior del rango del cliente; valle: el inferior
 HORIZON_MONTHS = 12
+# Por debajo de esto, el mes de la evaluación cuenta como "sin ingreso": dividir entre un
+# factor casi cero daría razones infinitas (y un JSON inválido).
+MIN_INCOME_FACTOR = 1e-6
 
 PHASE_LABELS: dict[CyclePhase, str] = {
     "rising": "creciente",
@@ -57,9 +61,7 @@ def phases(factors: np.ndarray) -> list[CyclePhase]:
     - creciente o declive: en medio, según el mes siguiente sea mayor o menor que el anterior;
     - parejo: toda la curva varía menos que FLAT_AMPLITUDE.
     """
-    f = np.asarray(factors, dtype=float)
-    if f.shape != (12,):
-        raise ValueError("La curva del ciclo debe tener 12 factores")
+    f = _curve(factors)
     if float(np.ptp(f)) < FLAT_AMPLITUDE:
         return ["flat"] * 12
     level = (f - f.min()) / float(np.ptp(f))  # 0 = el peor mes del cliente, 1 = el mejor
@@ -76,9 +78,32 @@ def phases(factors: np.ndarray) -> list[CyclePhase]:
     return out
 
 
+def _curve(factors: np.ndarray) -> np.ndarray:
+    """La curva como 12 factores finitos y no negativos; `ValueError` si no lo es."""
+    try:
+        f = np.asarray(factors, dtype=float)
+    except (TypeError, ValueError) as e:
+        raise ValueError("La curva del ciclo debe tener 12 factores numéricos") from e
+    if f.shape != (12,):
+        raise ValueError("La curva del ciclo debe tener 12 factores")
+    if not np.all(np.isfinite(f)):
+        raise ValueError("La curva del ciclo tiene factores no finitos (NaN o infinito)")
+    if np.any(f < 0):
+        raise ValueError("La curva del ciclo tiene factores negativos")
+    return f
+
+
+def _relative(factor: float, today: float) -> float | None:
+    """Ingreso del mes / ingreso de hoy; None si hoy no hay ingreso o la razón no es finita."""
+    if today < MIN_INCOME_FACTOR:
+        return None
+    ratio = factor / today
+    return round(ratio, 3) if math.isfinite(ratio) else None
+
+
 def business_cycle(factors: np.ndarray, evaluation: date) -> BusinessCycle:
     """La curva del cliente desde el mes de la evaluación, con la fase de cada mes."""
-    f = np.asarray(factors, dtype=float)
+    f = _curve(factors)
     labels = phases(f)
     base = evaluation.year * 12 + evaluation.month - 1
     today = float(f[evaluation.month - 1])
@@ -91,7 +116,7 @@ def business_cycle(factors: np.ndarray, evaluation: date) -> BusinessCycle:
                 month=f"{year:04d}-{month0 + 1:02d}",
                 factor=round(factor, 3),
                 phase=labels[month0],
-                relative_to_evaluation=round(factor / today, 3) if today > 0 else None,
+                relative_to_evaluation=_relative(factor, today),
             )
         )
     return BusinessCycle(

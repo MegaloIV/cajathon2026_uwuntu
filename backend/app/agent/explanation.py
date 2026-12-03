@@ -45,12 +45,49 @@ nada su cronograma no cambia. Nunca digas que el plan B se activa solo o automá
 - Entre 3 y 6 oraciones, en un solo párrafo, sin listas, títulos ni formato. Responde solo \
 con la explicación."""
 
-# El plan B nunca "se activa solo": si el texto lo dice, se usa la plantilla.
+# El plan B nunca "se activa solo" (regla 5): si el texto lo dice, se usa la plantilla.
+# "Solo" cuenta como "por sí solo", salvo en "se aplica solo si el cliente lo acepta".
+_NOT_NEGATED = r"(?<!\bno )(?<!\bnunca )(?<!\bjamás )(?<!\btampoco )"
+_ACCEPTANCE = r"(?:acept|autoriz|firm|decid|consent|elij|escoj|confirm|pid|solicit)"
+_ONLY_IF_ACCEPTED = (
+    r"\s+(?:si|cuando|con|tras|después|una\s+vez|previa|bajo|mediante|en\s+caso)\b"
+    rf"[^.;:]*?{_ACCEPTANCE}"
+)
+_BY_ITSELF = (
+    rf"(?:sol[oa]\b(?!{_ONLY_IF_ACCEPTED})|por\s+s[íi]\s+sol[oa]|autom[áa]ticamente"
+    r"|de\s+(?:forma|manera|modo)\s+autom[áa]tica|de\s+oficio|sin\s+aviso)"
+)
+_VERB = (
+    r"(?:activa|activará|activaría|aplica|aplicará|aplicaría|ejecuta|ejecutará"
+    r"|dispara|disparará|pone\s+en\s+marcha|pondrá\s+en\s+marcha)"
+)
+_WITHOUT_CONSENT = (
+    r"sin\s+(?:que\s+(?:tengas|tenga|debas|deba)\s+que\s+|tu\s+|su\s+|necesidad\s+de\s+)"
+    rf"\w*\s*{_ACCEPTANCE}"
+)
 AUTOMATIC_PLAN_B = re.compile(
-    r"(?<!no )\bse\s+(?:activa|activará|aplica|aplicará)\s+"
-    r"(?:sol[oa]\b|autom[áa]ticamente|de\s+oficio)",
+    "|".join(
+        [
+            # "se activa solo", "se aplicará de forma automática", "se activa de oficio"
+            rf"{_NOT_NEGATED}\bse\s+{_VERB}\s+{_BY_ITSELF}",
+            # "automáticamente se activa", "automáticamente se te aplicará"
+            rf"{_NOT_NEGATED}\bautom[áa]ticamente\s+(?:se\s+(?:te\s+|le\s+)?)?{_VERB}",
+            # "se te aplicará automáticamente"
+            rf"{_NOT_NEGATED}\bse\s+(?:te|le|les)\s+{_VERB}\s+{_BY_ITSELF}",
+            # "entra en vigor automáticamente"
+            rf"{_NOT_NEGATED}\b(?:entra|entrará|entraría)\s+en\s+(?:vigor|vigencia|"
+            rf"funcionamiento)\s+{_BY_ITSELF}",
+            # "la Caja aplicará el plan B sin que tengas que aceptarlo"
+            rf"{_NOT_NEGATED}(?<!\bse )\b(?:se\s+)?{_VERB}\b[^.;:]{{0,60}}?\b{_WITHOUT_CONSENT}",
+        ]
+    ),
     re.IGNORECASE,
 )
+
+
+def presents_plan_b_as_automatic(text: str) -> bool:
+    """True si el texto dice que el plan B se aplica sin que el cliente lo acepte."""
+    return AUTOMATIC_PLAN_B.search(text) is not None
 
 
 @dataclass(frozen=True)
@@ -101,7 +138,7 @@ def explain_for_client(
 
 def _llm_explanation(llm: LLM, schedule: ScheduleToExplain) -> str:
     text = complete_text(llm, SYSTEM_PROMPT, build_user_message(schedule))
-    if AUTOMATIC_PLAN_B.search(text):
+    if presents_plan_b_as_automatic(text):
         raise LLMError("el LLM presentó el plan B como automático")
     return text
 

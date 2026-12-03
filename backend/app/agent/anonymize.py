@@ -19,7 +19,8 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Número que sigue a la palabra DNI, RUC, carné de extranjería o pasaporte, aunque tenga
 # espacios, puntos o guiones entre los dígitos.
 _DOCUMENT_WITH_KEYWORD = re.compile(
-    r"\b(?P<kind>dni|d\.n\.i\.?|ruc|r\.u\.c\.?|carn[eé]t?\s+de\s+extranjer[ií]a|pasaporte)"
+    # (?<!\[): las marcas [DNI] y [RUC] que ya se pusieron no cuentan como palabra clave.
+    r"(?<!\[)\b(?P<kind>dni|d\.n\.i\.?|ruc|r\.u\.c\.?|carn[eé]t?\s+de\s+extranjer[ií]a|pasaporte)"
     r"(?P<between>[^\d\n]{0,15}?)"
     r"(?P<number>\d[\d \t.-]{4,}\d)",
     re.IGNORECASE,

@@ -4,6 +4,8 @@ Es el respaldo de `explanation.py`: se usa cuando el LLM falla o no hay internet
 mientras el agente no esté conectado.
 """
 
+import math
+import re
 from collections.abc import Sequence
 
 from app.domain.contract import ScheduleType
@@ -30,15 +32,23 @@ _MONTH_NAMES = (
 )
 
 
+_MONTH = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
+
+
 def month_name(month: str) -> str:
-    """'2027-03' → 'marzo de 2027'."""
-    year, number = month.split("-")
-    return f"{_MONTH_NAMES[int(number) - 1]} de {year}"
+    """'2027-03' → 'marzo de 2027'; `ValueError` si no es un mes "YYYY-MM" válido."""
+    match = _MONTH.fullmatch(month)
+    if match is None:
+        raise ValueError(f"Mes inválido (se espera YYYY-MM con mes de 01 a 12): {month!r}")
+    return f"{_MONTH_NAMES[int(match[2]) - 1]} de {match[1]}"
 
 
 def soles(amount: float) -> str:
-    """1480.2 → 'S/ 1,480.20'."""
-    return f"S/ {amount:,.2f}"
+    """1480.2 → 'S/ 1,480.20'; `ValueError` si el monto no es finito."""
+    if isinstance(amount, bool) or not math.isfinite(amount):
+        raise ValueError(f"Monto inválido: {amount!r}")
+    # + 0.0 convierte -0.0 en 0.0: un redondeo a cero nunca sale como "S/ -0.00".
+    return f"S/ {round(amount, 2) + 0.0:,.2f}"
 
 
 def explain(

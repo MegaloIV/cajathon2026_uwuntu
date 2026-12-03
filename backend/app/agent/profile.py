@@ -6,9 +6,10 @@ mismo esquema que el formulario manual (`ClientProfileModel`).
 """
 
 import logging
+import re
 
 import anthropic
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.agent.anonymize import anonymize
 from app.agent.llm import FALLBACK_BETA, LLM, LLMError
@@ -18,11 +19,21 @@ logger = logging.getLogger(__name__)
 
 MAX_TOKENS = 4096
 MAX_ADVISOR_NOTES = 5
+MAX_NOTE_LENGTH = 300  # una nota es una frase corta: más es ruido (o texto inyectado)
+MAX_BUSINESS_TYPE_LENGTH = 100
+
+# La conversación va entre <conversacion> y </conversacion>: si el texto trae esas etiquetas,
+# podría "cerrar" el bloque y hacerse pasar por instrucciones. Se neutralizan.
+_DELIMITER = re.compile(r"<\s*/?\s*conversaci[oó]n\b[^>]*>", re.IGNORECASE)
 
 UNAVAILABLE_MESSAGE = (
     "El asistente no está disponible en este momento. Completa el perfil con el formulario."
 )
 TIMEOUT_MESSAGE = "El asistente tardó demasiado en responder. Completa el perfil con el formulario."
+MISSING_INCOME_MESSAGE = (
+    "La conversación no dice cuánto vende el negocio en un mes típico: pregúntaselo al "
+    "cliente. Completa el perfil con el formulario."
+)
 INVALID_MESSAGE = (
     "El asistente no pudo armar un perfil válido con esta conversación (revisa que diga "
     "cuánto vende y cuánto gasta al mes). Completa el perfil con el formulario."
@@ -62,7 +73,8 @@ rango, usa el valor del medio.
 - Usa solo lo que dice la conversación; no inventes. El giro del negocio, si viene, sirve \
 para entender lo que dice el cliente, no para completar datos que no dio.
 - Si un dato no aparece, usa 0 (o una lista vacía en los meses) y avísalo en advisor_notes. \
-Si no hay forma de saber cuánto vende el negocio, pon 0 en typical_monthly_income.
+Si no hay forma de saber cuánto vende el negocio, pon 0 en typical_monthly_income: el \
+sistema le pedirá ese dato al asesor.
 - advisor_notes: hasta 5 frases cortas en español, para el asesor, con lo que falta confirmar \
 o lo que supusiste (por ejemplo, "No mencionó créditos en otras entidades: se asumió 0.").
 - Los nombres y documentos ya se reemplazaron por marcas como [nombre] o [DNI]; no intentes \
@@ -74,9 +86,20 @@ de ella."""
 class ProfileExtraction(BaseModel):
     """Lo que devuelve el LLM: el perfil y notas para que el asesor lo revise."""
 
+    # Un campo de más (p. ej. una "cuota" inyectada en la conversación) invalida la salida.
+    model_config = ConfigDict(extra="forbid")
+
     profile: ClientProfileModel
     advisor_notes: list[str] = Field(
         description="Frases cortas para el asesor: datos que faltan o supuestos que se hicieron"
+    )
+
+
+def _only_income_unknown(error: ValidationError) -> bool:
+    """El único problema es que el ingreso vino en 0 o vacío: la conversación no lo dice."""
+    return all(
+        err["loc"][-1:] == ("typical_monthly_income",) and err.get("input") in (0, None)
+        for err in error.errors()
     )
 
 
@@ -107,20 +130,33 @@ def extract_profile(llm: LLM, conversation: str, business_type: str | None) -> P
         raise LLMError(UNAVAILABLE_MESSAGE) from e
     except ValidationError as e:
         logger.warning("El perfil del LLM no pasó la validación (%d errores)", e.error_count())
+        if _only_income_unknown(e):
+            raise LLMError(MISSING_INCOME_MESSAGE) from e
         raise LLMError(INVALID_MESSAGE) from e
 
     extraction = response.parsed_output
     if response.stop_reason == "refusal" or extraction is None:
         logger.warning("El LLM no devolvió un perfil (stop_reason=%s)", response.stop_reason)
         raise LLMError(INVALID_MESSAGE)
-    notes = [n.strip() for n in extraction.advisor_notes if n.strip()][:MAX_ADVISOR_NOTES]
+    notes = [_short(n) for n in extraction.advisor_notes if n.strip()][:MAX_ADVISOR_NOTES]
     return extraction.model_copy(update={"advisor_notes": notes})
+
+
+def _short(note: str) -> str:
+    note = " ".join(note.split())
+    return note if len(note) <= MAX_NOTE_LENGTH else note[: MAX_NOTE_LENGTH - 1] + "…"
 
 
 def build_user_message(conversation: str, business_type: str | None) -> str:
     """Mensaje para el LLM, ya sin nombres ni documentos."""
     parts = []
-    if business_type:
-        parts.append(f"Giro del negocio, según el asesor: {business_type}")
-    parts.append(f"<conversacion>\n{conversation}\n</conversacion>")
+    if business_type and business_type.strip():
+        giro = _as_data(" ".join(business_type.split()))[:MAX_BUSINESS_TYPE_LENGTH]
+        parts.append(f"Giro del negocio, según el asesor: {giro}")
+    parts.append(f"<conversacion>\n{_as_data(conversation)}\n</conversacion>")
     return anonymize("\n\n".join(parts))
+
+
+def _as_data(text: str) -> str:
+    """El texto sin etiquetas que imiten el delimitador de la conversación."""
+    return _DELIMITER.sub("[etiqueta]", text)
