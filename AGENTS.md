@@ -20,6 +20,7 @@ Documentos de referencia:
 | [docs/entrevista-ciclo-negocio.md](docs/entrevista-ciclo-negocio.md) | Qué significa adaptar el crédito al ciclo del negocio: ubicar al cliente en su ciclo, sustento para el comité |
 | [docs/backend/](docs/backend/README.md) | Reparto de tareas del backend y contrato `contract.py` entre motor y API |
 | [docs/entorno.md](docs/entorno.md) | Variables de entorno cifradas con dotenvx |
+| [docs/avisos-frontend.md](docs/avisos-frontend.md) | **Avisos para el frontend:** cada cambio del contrato de la API, qué hay que hacer y qué está por venir |
 | [docs/despliegue.md](docs/despliegue.md) | Despliegue en el VPS: Docker Compose, Caddy con HTTPS, datos y operación |
 | [Propuesta_NEG-01_UWUNTU.md](Propuesta_NEG-01_UWUNTU.md) | Propuesta entregada. **No se modifica** |
 
@@ -106,7 +107,7 @@ cd frontend && pnpm install && pnpm dev                          # http://localh
 7. **Privacidad:** el motor y el LLM nunca reciben nombres, DNI ni RUC. SUNAT solo agregado por zona y rubro. No se exige RUC al cliente.
 8. **La exposición de una zona sirve para diseñar el crédito, nunca para negarlo.**
 9. **La demo no depende de internet:** si Supabase o el LLM fallan, la API responde con `data/fallback/` (`OFFLINE_MODE`).
-10. **El contrato manda:** cualquier cambio en `backend/app/schemas/` o en `domain/contract.py` se avisa antes del commit (al equipo de frontend o al otro integrante del backend).
+10. **El contrato manda:** cualquier cambio en `backend/app/schemas/` o en `domain/contract.py` se avisa antes del commit (al equipo de frontend o al otro integrante del backend). Los que afectan al frontend se anotan, en el mismo commit, en [`docs/avisos-frontend.md`](docs/avisos-frontend.md).
 11. **La propuesta entregada no se modifica.**
 12. **El código va en inglés; lo que leen las personas, en español:** clases, funciones, variables, archivos, campos del JSON, rutas y variables de entorno en inglés; docstrings, comentarios, mensajes, textos de la interfaz y documentación en español. Glosario en [`backend/CONVENCIONES.md` §4](backend/CONVENCIONES.md#4-estilo-de-código).
 

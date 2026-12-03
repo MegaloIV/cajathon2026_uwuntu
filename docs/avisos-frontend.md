@@ -1,0 +1,142 @@
+# Avisos para el equipo de frontend
+
+Cambios del backend que afectan al frontend: contrato de la API, autenticación, datos y cosas por venir. **Leer después de cada `git pull`.** Los avisos van del más nuevo al más antiguo.
+
+- **Quién escribe aquí:** el backend agrega un aviso con cada cambio en `backend/app/schemas/` o en el comportamiento de un endpoint, en el mismo commit (regla 10 de [AGENTS.md](../AGENTS.md)).
+- **Dudas o desacuerdos:** escribirle a Jeffry (API) antes de adaptar el código, no después.
+- **La referencia exacta** siempre es el OpenAPI de la API corriendo: `http://localhost:8000/docs` en local y `https://<API_DOMAIN>/docs` en el VPS. El contrato resumido está en el [README, sección 4](../README.md#4-contrato-de-la-api-para-que-frontend-trabaje-en-paralelo).
+
+| Tipo | Qué significa |
+| --- | --- |
+| **Acción requerida** | Sin el cambio, algo deja de funcionar |
+| **Nuevo** | Hay algo nuevo para usar; lo que ya existe sigue igual |
+| **Informativo** | Cambia el comportamiento o los datos, no la forma |
+| **Propuesto** | En discusión: **no implementar todavía** |
+
+---
+
+## Pendientes de leer: resumen
+
+| Fecha | Aviso | Tipo |
+| --- | --- | --- |
+| 03/12/2026 | [La API pide sesión de Supabase Auth](#2026-12-03-la-api-pide-sesión-de-supabase-auth) | **Acción requerida** |
+| 03/12/2026 | [Los giros y las zonas son los reales](#2026-12-03-los-giros-y-las-zonas-son-los-reales) | **Acción requerida** |
+| 03/12/2026 | [Flujo del plan B y `evaluation_id`](#2026-12-03-flujo-del-plan-b-y-evaluation_id) | Nuevo |
+| 03/12/2026 | [`POST /profile`: 503 si el LLM falla](#2026-12-03-post-profile-503-si-el-llm-falla) | **Acción requerida** |
+| 03/12/2026 | [`other_debt_payments` en el perfil](#2026-12-03-other_debt_payments-en-el-perfil) | **Acción requerida** |
+| 03/12/2026 | [Simulador de reprogramación y refinanciamiento](#2026-12-03-simulador-de-reprogramación-y-refinanciamiento) | Nuevo |
+| 03/12/2026 | [Cartera, planificación y exposición con datos reales](#2026-12-03-cartera-planificación-y-exposición-con-datos-reales) | Informativo |
+| — | [Cambios propuestos tras la entrevista del ciclo del negocio](#propuestos-no-implementar-todavía) | Propuesto |
+
+---
+
+## 2026-12-03: La API pide sesión de Supabase Auth
+
+**Acción requerida.** Commit `a4f48a1`.
+
+- **Todo `/api/v1` pide el token** de la sesión de Supabase Auth en cada petición:
+  ```ts
+  const { data: { session } } = await supabase.auth.getSession();
+  fetch(`${import.meta.env.VITE_API_URL}/schedules`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session?.access_token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  ```
+  Conviene ponerlo una sola vez en el cliente de `src/api/`, no en cada llamada.
+- **Respuestas nuevas:**
+
+  | Código | Cuándo | Qué mostrar |
+  | --- | --- | --- |
+  | 401 | Sin token, o vencido o inválido | Volver al inicio de sesión (o refrescar la sesión y reintentar una vez) |
+  | 403 | El rol del usuario no tiene acceso | "Esta vista es para supervisores y gerentes"; el `detail` trae el mensaje en español |
+  | 503 | La API no puede verificar la sesión (Supabase no responde) | Reintentar en un momento |
+
+- **Roles** (columna `rol` de `public.perfiles`):
+
+  | Rol | Puede |
+  | --- | --- |
+  | `analista` | Evaluar clientes (`/profile`, `/schedules`, `/schedules/explanation`, `/restructuring/simulation`), los catálogos, el estado ENFEN y el mapa; el plan B **solo de sus evaluaciones** |
+  | `supervisor`, `gerente_negocios`, `gerente_regional` | Además: `GET /planning/zones`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+
+  - **Ocultar** en el menú lo que el rol no puede usar. El rol se lee de `perfiles` con el cliente de Supabase (cada usuario puede leer su propio perfil). La API igual lo vuelve a verificar.
+  - Un usuario nuevo entra como `analista`. Para probar las vistas de gerencia, pedir a JuanDiego que cambie el rol de tu usuario en `perfiles`.
+- **Evaluaciones ajenas:** `GET` y `POST /evaluations/{id}/plan-b` de una evaluación de otro asesor responden **404**, igual que si no existiera.
+- **`changed_by`** en el historial del plan B ahora trae el id del usuario que hizo el cambio.
+- **CORS:** la API acepta solo las cabeceras `Authorization` y `Content-Type`.
+- **`/health` y `/docs` no piden sesión.**
+- **En local, sin iniciar sesión:** agregar `AUTH_REQUIRED=false` al `.env` de la raíz y reiniciar la API. **Nunca en el VPS.**
+
+## 2026-12-03: Los giros y las zonas son los reales
+
+**Acción requerida.** Commits `81ac7d0`, `b1287a2`.
+
+- `GET /catalogs/business-types` y `GET /catalogs/zones` ya devuelven el **catálogo real**: 27 giros del padrón SUNAT y 84 zonas, que son los distritos de La Libertad.
+- **Los ids cambiaron** frente a los de demostración. Por ejemplo, el Cercado ahora es `trujillo`, no `trujillo_cercado`. **No escribir ids a mano:** cargar siempre los selectores desde `/catalogs`.
+- Solo si la API no encuentra ni los datos procesados ni su copia de respaldo (`backend/data/fallback/`), vuelve al catálogo de demostración y lo avisa en `notices`.
+- Para probar la pantalla con casos que ya funcionan, `backend/data/demo/cases.json` trae 5 entradas listas para `POST /schedules`, con lo que hay que mostrar de cada una ([casos de demo](backend/casos-demo.md#casos-con-los-datos-reales-api)).
+
+## 2026-12-03: Flujo del plan B y `evaluation_id`
+
+**Nuevo.** Commit `5063b45`.
+
+- **`POST /schedules`** devuelve `evaluation_id` (UUID). Es `null` si la API trabaja sin base de datos.
+- **`GET /evaluations/{evaluation_id}/plan-b`** devuelve el estado del plan B:
+  - `status`: `not_offered`, `offered`, `accepted`, `rejected` o `confirmed`.
+  - `allowed_actions`: los botones que hay que mostrar.
+  - `over_indebtedness_reminder`: el texto que hay que mostrar antes de confirmar.
+  - `history`: el historial de cambios.
+- **`POST /evaluations/{evaluation_id}/plan-b`** recibe `{"action": "offer" | "accept" | "reject" | "confirm", "note": "..."}`.
+  - **Usar `allowed_actions` para habilitar los botones**, sin repetir las reglas en el frontend.
+  - Si la acción no corresponde al estado actual, responde **409**.
+  - Si la evaluación no existe (o es de otro asesor), responde **404**.
+  - Sin base de datos, responde **503**.
+- **El plan B nunca se aplica solo.** El asesor lo ofrece (`offer`), el cliente acepta o rechaza, y el asesor confirma después de revisar el sobreendeudamiento. La interfaz no debe decir que "se activa automáticamente".
+
+## 2026-12-03: `POST /profile`: 503 si el LLM falla
+
+**Acción requerida.** Commit `0b3da4d`.
+
+- Si el LLM está configurado y responde, el perfil viene con `origin: "llm"`.
+- Sin LLM, la API devuelve un perfil de ejemplo con `origin: "demo"`. Mostrar que es un ejemplo.
+- Si el LLM falla o tarda más de 15 s, responde **503** con un mensaje en español. **Mostrar el formulario manual** del perfil con ese mensaje, nunca un error genérico.
+- `POST /schedules/explanation` nunca falla por el LLM: si falla, usa una plantilla y lo indica en `origin: "template"`.
+
+## 2026-12-03: `other_debt_payments` en el perfil
+
+**Acción requerida.** Del experto financiero.
+
+- El perfil del cliente (`profile` en `POST /schedules`, y la respuesta de `POST /profile`) tiene el campo **`other_debt_payments`**: lo que el cliente paga al mes por créditos en **otras entidades**, en soles. Si no tiene, `0`.
+- Agregarlo al formulario manual del perfil, junto a los gastos fijos y los otros ingresos del hogar.
+
+## 2026-12-03: Simulador de reprogramación y refinanciamiento
+
+**Nuevo.** Commit `7741718`.
+
+- **`POST /restructuring/simulation`**, para créditos que **ya existen**. Compara reprogramar (`reschedule`) y refinanciar (`refinance`), para el cliente y para la Caja.
+- Solo simula: no cambia ningún crédito. Los campos están en `/docs`.
+
+## 2026-12-03: Cartera, planificación y exposición con datos reales
+
+**Informativo.**
+
+- `POST /portfolio/simulation` y `GET /planning/zones` usan una **cartera sintética de 600 créditos** guardada en Supabase, sobre el catálogo real. El primer aviso de `notices` dice de dónde salió; mostrarlo, porque es sintética.
+- `POST /portfolio/simulation` tarda unos **2–3 s**: mostrar un indicador de carga.
+- `GET /exposure` devuelve **un punto por distrito** (`geometry.type: "Point"`), no polígonos. Si después se cambia a polígonos, saldrá un aviso aquí.
+- Los datos de riesgo cambiaron (exposición de CENEPRED y lluvia de CHIRPS), así que los números de la planificación y de la alerta temprana no son los de las capturas anteriores.
+
+---
+
+## Propuestos: no implementar todavía
+
+Salen de la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md#3-decisiones-y-cambios). Se están discutiendo con el backend. Cuando se decidan, cada uno tendrá su aviso arriba con la forma exacta.
+
+| Propuesta | Qué cambiaría en el frontend |
+| --- | --- |
+| `evaluation_month` en el perfil | Un campo más en el formulario: el mes en que se evalúa al cliente (por defecto, el actual) |
+| Fase del ciclo en `POST /schedules` | Mostrar si el cliente está en creciente, cima, declive o valle, y la curva de 12 meses de su perfil junto al cronograma |
+| Sustento para el comité de créditos | Una vista o un documento para imprimir que explique por qué el cronograma no es una cuota igual cada mes |
+| Acción `revert` en el plan B | Un botón para volver al cronograma anterior si el cliente no quiere el cambio |

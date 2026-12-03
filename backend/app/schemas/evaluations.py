@@ -35,7 +35,9 @@ class PlanBActionRequest(InputModel):
 class PlanBChangeModel(OutputModel):
     from_status: PlanBStatus
     to_status: PlanBStatus
-    changed_by: UUID | None = Field(description="Asesor; null mientras no haya Supabase Auth")
+    changed_by: UUID | None = Field(
+        description="Usuario que hizo el cambio; null solo con AUTH_REQUIRED=false"
+    )
     note: str | None
     changed_at: datetime
 

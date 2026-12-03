@@ -123,6 +123,8 @@ backend/
 
 Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la misma forma**; el frontend nunca espera al backend.
 
+> **Frontend:** los cambios del contrato, con lo que hay que hacer en cada uno, se anotan en [`docs/avisos-frontend.md`](docs/avisos-frontend.md). Leerlo después de cada `git pull`.
+
 **Sesión:** todo `/api/v1` pide `Authorization: Bearer <access_token>` de Supabase Auth (`supabase.auth.getSession()` en el frontend). Sin token o con uno vencido, **401**; con un rol sin acceso, **403**. El rol sale de `public.perfiles`:
 
 | Rol | Acceso |
@@ -390,7 +392,7 @@ TOTAL_COST_CAP=0.05            # costo extra máximo para el cliente vs cuota fi
 
 - **Se trabaja en `main`**, que debe funcionar siempre para la demo: commits pequeños y `git pull --rebase` antes de cada push.
 - **Commits:** `<tipo>(<ámbito>): <descripción>` en español, por ejemplo `feat(motor): agrega restricción de VP`. Detalle en [`AGENTS.md`](AGENTS.md#commits); el hook `commit-msg` lo revisa.
-- **Contrato primero:** cualquier cambio en `schemas/` se avisa al frontend antes de hacer merge.
+- **Contrato primero:** cualquier cambio en `schemas/` se avisa al frontend antes de hacer merge, y se anota en [`docs/avisos-frontend.md`](docs/avisos-frontend.md).
 - **Tests mínimos obligatorios** en `domain/`: el optimizador siempre cumple `VP ≥ VP fijo` y `c_t ≥ c_min`; el plan B solo se activa con disparador.
 - **Tiempos:** `POST /schedules` < 60 s (objetivo < 5 s). Medir y devolver `compute_time_ms`.
 - **No versionar** datos pesados, `.env` ni API keys.
