@@ -8,6 +8,8 @@ Lee las dos tablas de `scripts/zone_main_activity.py` con `read_table` (primero
   temporada plana; la amplitud se calcula de los factores que se cargan.
 
 Si no hay tabla, devuelve un diccionario vacío: el motor sigue solo con la temporada del giro.
+Una fila con participaciones fuera de 0..1, cantidades negativas o números infinitos se
+descarta (y se registra en el log); `reliable` solo es verdadero si lo dice claramente.
 """
 
 import json
@@ -16,10 +18,21 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
 from app.datasets.context import read_table
+from app.datasets.validation import (
+    as_float,
+    as_text,
+    full_years,
+    month,
+    normalized_factors,
+    number,
+    text,
+    valid_rows,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,60 +58,106 @@ class ZoneActivity:
     seasonal_amplitude: float  # máx − mín de `seasonality`
 
 
-def _text(value: object) -> str | None:
-    """Texto sin espacios; None si falta (None, NaN o vacío)."""
-    if value is None or (isinstance(value, float) and math.isnan(value)):
-        return None
-    text = str(value).strip()
-    return text or None
-
-
 def _number(value: object) -> float:
-    """Número; 0 si falta o no es un número."""
-    if not isinstance(value, int | float | np.integer | np.floating):
+    """Número finito; 0 si falta (None o NaN). `ValueError` si no es un número o es infinito."""
+    if value is None or isinstance(value, bool):
+        return 0.0 if value is None else _invalid(value)
+    number = as_float(value)
+    if math.isnan(number) and as_text(value) is None:
         return 0.0
-    number = float(value)
-    return 0.0 if math.isnan(number) else number
+    if not math.isfinite(number):
+        return _invalid(value)
+    return number
+
+
+def _invalid(value: object) -> float:
+    raise ValueError(f"No es un número válido: {value!r}")
+
+
+def _fraction(value: object) -> float:
+    """Participación de 0 a 1 (0 si falta); `ValueError` fuera de rango."""
+    number = _number(value)
+    if not 0.0 <= number <= 1.0:
+        raise ValueError(f"Participación fuera de 0..1: {number}")
+    return number
+
+
+def _count(value: object) -> int:
+    """Cantidad de empresas, entera y no negativa (0 si falta)."""
+    number = _number(value)
+    if number < 0:
+        raise ValueError(f"Cantidad negativa de empresas: {number}")
+    return int(number)
+
+
+def _flag(value: object) -> bool:
+    """Booleano estricto: `"false"` o `"no"` no cuentan como verdadero."""
+    if isinstance(value, bool | np.bool_):
+        return bool(value)
+    if isinstance(value, int | float | np.integer | np.floating):
+        return value == 1
+    return isinstance(value, str) and value.strip().lower() in {"true", "1", "sí", "si", "yes"}
 
 
 def _top3(value: object) -> tuple[tuple[str, float], ...]:
-    """Las 3 principales desde el texto JSON (o una lista ya leída)."""
-    raw = json.loads(value) if isinstance(value, str) else value
-    if not isinstance(raw, list):
+    """Las 3 principales desde el texto JSON (o una lista ya leída); vacío si no se entiende."""
+    try:
+        raw = json.loads(value) if isinstance(value, str) else value
+    except ValueError:
+        logger.warning("top3 no es un JSON válido: se deja vacío")
         return ()
-    return tuple(
-        (str(item["business_type"]), float(item["share"]))
-        for item in raw
-        if isinstance(item, Mapping)
-    )
+    if not isinstance(raw, list | tuple | np.ndarray):
+        return ()
+    out: list[tuple[str, float]] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            continue
+        business_type = as_text(item.get("business_type"))
+        share = as_float(item.get("share"))
+        if business_type is not None and 0.0 <= share <= 1.0:
+            out.append((business_type, share))
+    return tuple(out[:3])
 
 
 def _seasonality(data_dir: Path) -> dict[str, tuple[float, ...]]:
     """Los 12 factores de cada zona con temporada completa y positiva, a promedio 1."""
-    table = read_table(data_dir, SEASONALITY_TABLE)
+    issues: list[str] = []
+    table = valid_rows(
+        read_table(data_dir, SEASONALITY_TABLE, issues),
+        SEASONALITY_TABLE,
+        [text("zone"), month(), number("factor", gt=0)],
+        issues,
+    )
     if table is None:
         logger.warning("Falta %s: la temporada de las zonas queda plana", SEASONALITY_TABLE)
         return {}
     out: dict[str, tuple[float, ...]] = {}
-    for zone, rows in table.groupby("zone"):
-        factors = rows.sort_values("month")["factor"].to_numpy(dtype=float)
-        if factors.size == 12 and np.all(factors > 0):
-            out[str(zone)] = tuple(float(f) for f in factors / factors.mean())
-        else:
-            logger.warning("Temporada incompleta o no positiva para la zona %s: se ignora", zone)
+    series = full_years(
+        table,
+        "zone",
+        "factor",
+        SEASONALITY_TABLE,
+        issues,
+        accept=lambda f: normalized_factors(f) is not None,
+    )
+    for zone, factors in series.items():
+        out[zone] = tuple(float(f) for f in cast(np.ndarray, normalized_factors(factors)))
     return out
 
 
 def _row(record: Mapping[str, object], factors: tuple[float, ...]) -> ZoneActivity:
+    zone = as_text(record["zone"])
+    if zone is None:
+        raise ValueError("Fila sin zona")
     return ZoneActivity(
-        zone=str(record["zone"]),
-        main_business_type=_text(record["main_business_type"]),
-        main_share=_number(record["main_share"]),
-        main_sector=_text(record.get("main_sector")),
+        zone=zone,
+        main_business_type=as_text(record["main_business_type"]),
+        main_share=_fraction(record["main_share"]),
+        main_sector=as_text(record.get("main_sector")),
         top3=_top3(record.get("top3")),
-        hhi=_number(record["hhi"]),
-        identified_companies=int(_number(record["identified_companies"])),
-        reliable=bool(record["reliable"]),
+        hhi=_fraction(record["hhi"]),
+        identified_companies=_count(record["identified_companies"]),
+        reliable=_flag(record["reliable"]),
         seasonality=factors,
         seasonal_amplitude=max(factors) - min(factors),
     )
@@ -117,7 +176,10 @@ def load_zone_activity(data_dir: Path) -> dict[str, ZoneActivity]:
     by_zone = _seasonality(data_dir)
     out: dict[str, ZoneActivity] = {}
     for record in table.to_dict("records"):
-        zone = str(record["zone"])
+        zone = str(as_text(record["zone"]))
+        if zone in out:
+            logger.warning("Zona repetida en %s: %s; se usa la primera", SUMMARY_TABLE, zone)
+            continue
         try:
             out[zone] = _row({str(k): v for k, v in record.items()}, by_zone.get(zone, FLAT))
         except (ValueError, TypeError, KeyError):

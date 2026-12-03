@@ -29,6 +29,10 @@ FALLBACK_NOTICE = (
     "solo en memoria."
 )
 
+INVALID_DB_NOTICE = (
+    "Estado ENFEN de respaldo: el último guardado en Supabase tiene un estado desconocido."
+)
+
 SaveFn = Callable[[CurrentEnfenStatus], None]
 
 
@@ -39,20 +43,32 @@ def read_fallback_status(data_dir: Path) -> CurrentEnfenStatus | None:
         return None
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise TypeError("El comunicado debe ser un objeto JSON")
         status, magnitude = raw["status"], raw.get("expected_magnitude")
-        if status not in get_args(EnfenStatus) or (
-            magnitude is not None and magnitude not in get_args(Magnitude)
-        ):
+        source = raw["source"]
+        if not _is_valid(status, magnitude):
             raise ValueError(f"Estado o magnitud desconocidos: {status!r}, {magnitude!r}")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("El comunicado no dice de dónde sale (source)")
         return CurrentEnfenStatus(
             status=status,
             expected_magnitude=magnitude,
-            source=str(raw["source"]),
+            source=source.strip(),
             issued_on=date.fromisoformat(raw["issued_on"]),
         )
     except (OSError, ValueError, KeyError, TypeError):
         logger.warning("No se pudo leer %s; se usa el estado de demostración", path, exc_info=True)
         return None
+
+
+def _is_valid(status: object, magnitude: object) -> bool:
+    """El estado y la magnitud son de los valores conocidos (la magnitud puede faltar)."""
+    known_status = isinstance(status, str) and status in get_args(EnfenStatus)
+    known_magnitude = magnitude is None or (
+        isinstance(magnitude, str) and magnitude in get_args(Magnitude)
+    )
+    return known_status and known_magnitude
 
 
 class EnfenStore:
@@ -112,4 +128,9 @@ def load_enfen_store(
     if current is None:
         logger.info("enfen_status está vacía: se usa el estado de respaldo")
         return EnfenStore(fallback, save), []
+    if not _is_valid(current.status, current.expected_magnitude):
+        logger.warning(
+            "Estado ENFEN desconocido en Supabase (%r): se usa el de respaldo", current.status
+        )
+        return EnfenStore(fallback, save), [INVALID_DB_NOTICE]
     return EnfenStore(current, save), []

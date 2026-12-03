@@ -9,12 +9,15 @@ Orden de respaldo (el primero que tenga créditos dentro del catálogo cargado):
 Con el catálogo de demostración (sin datos procesados, como en los tests de la API) se usa
 siempre la cartera de demostración: la guardada usa giros y zonas reales.
 
-Ningún crédito con un giro o una zona fuera del catálogo cargado llega al motor: se
-descartan y se avisa en `notices`.
+Ningún crédito con un giro o una zona fuera del catálogo cargado llega al motor, ni uno con
+datos imposibles (monto, plazo, tasa o montos del perfil fuera del rango que acepta la API,
+NaN o infinitos, meses fuera de 1..12 o repetidos, un mes fuerte y flojo a la vez): se
+descartan y se avisa en `notices`. Un archivo ilegible también se avisa.
 """
 
 import json
 import logging
+import math
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
@@ -72,6 +75,16 @@ DISCARDED_NOTICE = (
     "Se descartaron {k} créditos de la cartera ({origin}) con un giro o una zona fuera del "
     "catálogo cargado."
 )
+INVALID_NOTICE = (
+    "Se descartaron {k} créditos de la cartera ({origin}) con datos fuera de rango (monto, "
+    "plazo, tasa, meses o montos del perfil)."
+)
+UNREADABLE_NOTICE = "No se pudo leer la cartera {name}: se prueba la copia siguiente."
+
+# Los mismos rangos que acepta la API en POST /schedules (schemas/schedules.py).
+MAX_AMOUNT = 1_000_000.0
+MAX_TERM_MONTHS = 60
+MAX_ANNUAL_RATE = 3.0
 
 _ORIGIN_DB = "leídos de Supabase"
 _ORIGIN_PARQUET = f"leídos de data/processed/{PARQUET_NAME}"
@@ -153,6 +166,36 @@ def read_portfolio_file(path: Path) -> list[PortfolioLoanRow]:
     ]
 
 
+def loan_problem(loan: LoanRequest) -> str | None:
+    """Qué tiene de imposible un crédito guardado, o None si el motor lo puede usar."""
+    p = loan.profile
+    amounts = (p.typical_monthly_income, p.fixed_expenses)
+    extras = (p.other_household_income, p.other_debt_payments)
+    if not (math.isfinite(loan.amount) and 0 < loan.amount <= MAX_AMOUNT):
+        return f"monto fuera de rango: {loan.amount}"
+    if not 1 <= loan.term_months <= MAX_TERM_MONTHS:
+        return f"plazo fuera de rango: {loan.term_months}"
+    if not (math.isfinite(loan.annual_rate) and 0 < loan.annual_rate < MAX_ANNUAL_RATE):
+        return f"tasa fuera de rango: {loan.annual_rate}"
+    if not all(math.isfinite(x) and x >= 0 for x in (*amounts, *extras)):
+        return "montos del perfil negativos o no finitos"
+    if p.typical_monthly_income <= 0:
+        return "ingreso típico en cero"
+    months = (p.strong_months, p.weak_months, p.no_income_months)
+    if any(m not in range(1, 13) for group in months for m in group):
+        return "meses fuera de 1..12"
+    if any(len(set(group)) != len(group) for group in months):
+        return "meses repetidos"
+    if set(p.strong_months) & set(p.weak_months):
+        return "un mes fuerte y flojo a la vez"
+    return None
+
+
+def _valid(loans: Sequence[LoanRequest]) -> tuple[list[LoanRequest], int]:
+    valid = [loan for loan in loans if loan_problem(loan) is None]
+    return valid, len(loans) - len(valid)
+
+
 def _in_catalog(loans: Sequence[LoanRequest], data: LoadedData) -> tuple[list[LoanRequest], int]:
     types = {t.id for t in data.business_types}
     zones = {z.id for z in data.zones}
@@ -175,13 +218,14 @@ def _from_db(pool: Pool | None, notices: list[str]) -> list[LoanRequest]:
     return loans
 
 
-def _from_file(path: Path) -> list[LoanRequest]:
+def _from_file(path: Path, notices: list[str]) -> list[LoanRequest]:
     if not path.is_file():
         return []
     try:
         return [row.loan for row in read_portfolio_file(path)]
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         logger.warning("No se pudo leer %s; se prueba la siguiente copia", path, exc_info=True)
+        notices.append(UNREADABLE_NOTICE.format(name=path.name))
         return []
 
 
@@ -206,11 +250,15 @@ def load_portfolio(
     notices: list[str] = []
     sources = (
         (_ORIGIN_DB, lambda: _from_db(pool, notices)),
-        (_ORIGIN_PARQUET, lambda: _from_file(data_dir / "processed" / PARQUET_NAME)),
-        (_ORIGIN_JSON, lambda: _from_file(data_dir / "fallback" / JSON_NAME)),
+        (_ORIGIN_PARQUET, lambda: _from_file(data_dir / "processed" / PARQUET_NAME, notices)),
+        (_ORIGIN_JSON, lambda: _from_file(data_dir / "fallback" / JSON_NAME, notices)),
     )
     for origin, read in sources:
-        loans, discarded = _in_catalog(read(), data)
+        loans, invalid = _valid(read())
+        if invalid:
+            logger.warning("%d créditos con datos fuera de rango (%s)", invalid, origin)
+            notices.append(INVALID_NOTICE.format(k=invalid, origin=origin))
+        loans, discarded = _in_catalog(loans, data)
         if discarded:
             logger.warning("%d créditos fuera del catálogo (%s)", discarded, origin)
             notices.append(DISCARDED_NOTICE.format(k=discarded, origin=origin))
