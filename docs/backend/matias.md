@@ -14,9 +14,9 @@ Dueño de: `backend/app/domain/` (salvo `tipos.py`, compartido) y `backend/tests
 
 ## Bloque 0 · Esqueleto
 
-- [ ] **`domain/tipos.py`, junto con Jeffry** (contrato, sección 2 del README).
-- [ ] **`backend/tests/conftest.py`**: fixture con un **`ContextoDatos` sintético** con giros de **temporadas distintas** (por ejemplo, uno agrícola, uno manufacturero, uno de comercio de campaña y uno de turismo de playa) y zonas de **exposición alta y baja**, más `Parametros` por defecto. Así los tests cubren perfiles variados desde el inicio. Es tu base para trabajar sin esperar los datos reales.
-- [ ] **`domain/metricas.py`**:
+- [ ] **`domain/tipos.py`, junto con Jeffry** (contrato, sección 2 del README). *Borrador en `feat/motor-base`, falta que Jeffry lo apruebe.*
+- [x] **`backend/tests/conftest.py`**: fixture con un **`ContextoDatos` sintético** con giros de **temporadas distintas** (por ejemplo, uno agrícola, uno manufacturero, uno de comercio de campaña y uno de turismo de playa) y zonas de **exposición alta y baja**, más `Parametros` por defecto. Así los tests cubren perfiles variados desde el inicio. Es tu base para trabajar sin esperar los datos reales.
+- [x] **`domain/metricas.py`**:
   - cuota fija (método francés) desde monto, TEA y plazo;
   - VP para la Caja de cualquier cronograma (descontando a la TEA);
   - costo total para el cliente.
@@ -24,12 +24,12 @@ Dueño de: `backend/app/domain/` (salvo `tipos.py`, compartido) y `backend/tests
 
 ## Bloque 1 · Funcionalidad crítica
 
-- [ ] **`domain/escenarios.py` → `probabilidades_escenarios(estado, ctx)`**: `prob_base` × `ajuste_enfen[estado]`, normalizado para que sume 1.
+- [x] **`domain/escenarios.py` → `probabilidades_escenarios(estado, ctx)`**: `prob_base` × `ajuste_enfen[estado]`, normalizado para que sume 1.
   - *Tests:* suma 1, y pasar de `no_activo` a `alerta` sube las probabilidades de Niño.
-- [ ] **`domain/temporada.py` + `domain/flujo.py`**: ingreso esperado mes a mes = ingreso típico × estacionalidad del giro, ajustado con los meses fuertes y flojos del perfil (promedio ponderado entre el giro y el cliente). Los `meses_sin_ingreso` tienen ingreso del negocio cero. **Ingreso del hogar** = negocio + `otros_ingresos_hogar`. Golpe por escenario = `golpe[escenario][giro]`, escalado por `exposicion_zona`.
-- [ ] **`domain/simulacion.py`**: Monte Carlo vectorizado → arreglo `(escenario, trayectoria, mes)` de **excedente = ingreso − gastos fijos**. Unas 1000 trayectorias, sin bucles de Python por trayectoria.
+- [x] **`domain/temporada.py` + `domain/flujo.py`**: ingreso esperado mes a mes = ingreso típico × estacionalidad del giro, ajustado con los meses fuertes y flojos del perfil (promedio ponderado entre el giro y el cliente). Los `meses_sin_ingreso` tienen ingreso del negocio cero. **Ingreso del hogar** = negocio + `otros_ingresos_hogar`. Golpe por escenario = `golpe[escenario][giro]`, escalado por `exposicion_zona`.
+- [x] **`domain/simulacion.py`**: Monte Carlo vectorizado → arreglo `(escenario, trayectoria, mes)` de **excedente = ingreso − gastos fijos**. Unas 1000 trayectorias, sin bucles de Python por trayectoria.
   - *Tests:* misma semilla, mismo resultado; la media converge al flujo esperado.
-- [ ] **`domain/optimizador.py`** (cronograma **estacional**, en el **escenario normal**): `scipy.optimize.linprog(method="highs")` con las restricciones de [STACK.md §6.2](../../STACK.md):
+- [x] **`domain/optimizador.py`** (cronograma **estacional**, en el **escenario normal**): `scipy.optimize.linprog(method="highs")` con las restricciones de [STACK.md §6.2](../../STACK.md):
   - `VP ≥ VP fijo`;
   - `c_t ≤ cuantil_ε(excedente_t)`;
   - `c_t ≤ α·E[excedente_t]`;
@@ -39,8 +39,8 @@ Dueño de: `backend/app/domain/` (salvo `tipos.py`, compartido) y `backend/tests
 
   El objetivo es **maximizar la holgura mínima**. Si no hay solución, relajar ε por pasos y devolver el aviso.
   - *Tests obligatorios:* **siempre `VP ≥ VP fijo` y `c_t ≥ c_min`**, y un caso sin solución que se relaja.
-- [ ] **P(atraso) por escenario**: con las trayectorias, el porcentaje en que alguna cuota supera el excedente del mes. También la versión ponderada por las probabilidades de los escenarios.
-- [ ] **`generar_cronogramas(sol, estado, ctx, p)`**: arma el `Resultado` con **fijo** y **estacional** (el de plan B puede ir igual al estacional, y `alerta_temprana` en `None`, hasta el bloque 2).
+- [x] **P(atraso) por escenario**: con las trayectorias, el porcentaje en que alguna cuota supera el excedente del mes. También la versión ponderada por las probabilidades de los escenarios.
+- [x] **`generar_cronogramas(sol, estado, ctx, p)`**: arma el `Resultado` con **fijo** y **estacional** (el de plan B puede ir igual al estacional, y `alerta_temprana` en `None`, hasta el bloque 2).
   - *Terminado cuando:* corre en **menos de 5 s** con 1000 trayectorias y 36 meses, medido en un test.
 
 **✅ Integración 1 (con Jeffry):** `POST /cronogramas` real de punta a punta. Cambiar el ENFEN cambia probabilidades y cronogramas.
