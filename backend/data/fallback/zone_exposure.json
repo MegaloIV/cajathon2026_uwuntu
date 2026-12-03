@@ -1,0 +1,842 @@
+[
+ {
+  "zone":"trujillo",
+  "exposure":0.99965858654831,
+  "exposure_method":"cenepred_businesses",
+  "n_places":14625,
+  "place_score":1.0,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"el_porvenir",
+  "exposure":0.992582417582418,
+  "exposure_method":"cenepred_businesses",
+  "n_places":890,
+  "place_score":0.998033707865168,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"florencia_de_mora",
+  "exposure":0.986187845303867,
+  "exposure_method":"cenepred_businesses",
+  "n_places":342,
+  "place_score":1.0,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"huanchaco",
+  "exposure":0.811435070306038,
+  "exposure_method":"cenepred_businesses",
+  "n_places":1036,
+  "place_score":0.814671814671815,
+  "household_prior":0.643771712158809,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"la_esperanza",
+  "exposure":0.871658670322138,
+  "exposure_method":"cenepred_businesses",
+  "n_places":1439,
+  "place_score":0.873349548297429,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"laredo",
+  "exposure":0.975669099756691,
+  "exposure_method":"cenepred_businesses",
+  "n_places":391,
+  "place_score":0.987212276214834,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"moche",
+  "exposure":0.988938053097345,
+  "exposure_method":"cenepred_businesses",
+  "n_places":432,
+  "place_score":1.0,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"poroto",
+  "exposure":0.758323977985269,
+  "exposure_method":"cenepred_businesses",
+  "n_places":39,
+  "place_score":0.775641025641026,
+  "household_prior":0.724555735056543,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"salaverry",
+  "exposure":0.96455938697318,
+  "exposure_method":"cenepred_businesses",
+  "n_places":241,
+  "place_score":0.982365145228216,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"simbal",
+  "exposure":0.785253470311258,
+  "exposure_method":"cenepred_businesses",
+  "n_places":49,
+  "place_score":0.841836734693878,
+  "household_prior":0.64662447257384,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"victor_larco_herrera",
+  "exposure":0.997563352826511,
+  "exposure_method":"cenepred_businesses",
+  "n_places":2032,
+  "place_score":1.0,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"alto_trujillo",
+  "exposure":0.902,
+  "exposure_method":"cenepred_businesses",
+  "n_places":105,
+  "place_score":0.930952380952381,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"ascope",
+  "exposure":0.713703337021723,
+  "exposure_method":"cenepred_businesses",
+  "n_places":57,
+  "place_score":0.701754385964912,
+  "household_prior":0.747757847533632,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"chicama",
+  "exposure":0.915384615384615,
+  "exposure_method":"cenepred_businesses",
+  "n_places":110,
+  "place_score":0.945454545454545,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"chocope",
+  "exposure":0.943396226415094,
+  "exposure_method":"cenepred_businesses",
+  "n_places":86,
+  "place_score":0.988372093023256,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"magdalena_de_cao",
+  "exposure":0.851120271580989,
+  "exposure_method":"cenepred_businesses",
+  "n_places":30,
+  "place_score":0.925,
+  "household_prior":0.740300678952473,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"paijan",
+  "exposure":0.886479591836735,
+  "exposure_method":"cenepred_businesses",
+  "n_places":176,
+  "place_score":0.901988636363636,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"razuri",
+  "exposure":0.745798319327731,
+  "exposure_method":"cenepred_businesses",
+  "n_places":99,
+  "place_score":0.744949494949495,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"santiago_de_cao",
+  "exposure":0.961038961038961,
+  "exposure_method":"cenepred_businesses",
+  "n_places":134,
+  "place_score":0.992537313432836,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"casa_grande",
+  "exposure":0.960606060606061,
+  "exposure_method":"cenepred_businesses",
+  "n_places":145,
+  "place_score":0.989655172413793,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"bolivar",
+  "exposure":0.391316571186081,
+  "exposure_method":"cenepred_households",
+  "n_places":10,
+  "place_score":0.525,
+  "household_prior":0.324474856779122,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"bambamarca",
+  "exposure":0.31577480490524,
+  "exposure_method":"cenepred_households",
+  "n_places":0,
+  "place_score":null,
+  "household_prior":0.31577480490524,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"condormarca",
+  "exposure":0.336281981491562,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.75,
+  "household_prior":0.294910179640719,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"longotea",
+  "exposure":0.524514229636899,
+  "exposure_method":"cenepred_households",
+  "n_places":5,
+  "place_score":0.6,
+  "household_prior":0.505642787046124,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"uchumarca",
+  "exposure":0.31106627017842,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.375,
+  "household_prior":0.304672897196262,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"ucuncha",
+  "exposure":0.354904632152589,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.75,
+  "household_prior":0.315395095367847,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"chepen",
+  "exposure":0.75405523830525,
+  "exposure_method":"cenepred_businesses",
+  "n_places":524,
+  "place_score":0.754293893129771,
+  "household_prior":0.747802481902792,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"pacanga",
+  "exposure":0.934,
+  "exposure_method":"cenepred_businesses",
+  "n_places":105,
+  "place_score":0.969047619047619,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"pueblo_nuevo",
+  "exposure":0.909901384044444,
+  "exposure_method":"cenepred_businesses",
+  "n_places":39,
+  "place_score":0.993589743589744,
+  "household_prior":0.74670908293111,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"julcan",
+  "exposure":0.38785522824868,
+  "exposure_method":"cenepred_businesses",
+  "n_places":22,
+  "place_score":0.488636363636364,
+  "household_prior":0.276995979322229,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"calamarca",
+  "exposure":0.27,
+  "exposure_method":"cenepred_households",
+  "n_places":5,
+  "place_score":0.35,
+  "household_prior":0.25,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"carabamba",
+  "exposure":0.532978110599078,
+  "exposure_method":"cenepred_households",
+  "n_places":8,
+  "place_score":0.8125,
+  "household_prior":0.42116935483871,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"huaso",
+  "exposure":0.25,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.25,
+  "household_prior":0.25,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"otuzco",
+  "exposure":0.603132201969411,
+  "exposure_method":"cenepred_businesses",
+  "n_places":158,
+  "place_score":0.617088607594937,
+  "household_prior":0.49287659752776,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"agallpampa",
+  "exposure":0.398381672971837,
+  "exposure_method":"cenepred_households",
+  "n_places":7,
+  "place_score":0.678571428571429,
+  "household_prior":0.30031525851198,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"charat",
+  "exposure":0.529020784986379,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.625,
+  "household_prior":0.519422863485017,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"huaranchal",
+  "exposure":0.618857419511014,
+  "exposure_method":"cenepred_households",
+  "n_places":7,
+  "place_score":0.785714285714286,
+  "household_prior":0.560457516339869,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"la_cuesta",
+  "exposure":0.596487574621685,
+  "exposure_method":"cenepred_households",
+  "n_places":1,
+  "place_score":0.5,
+  "household_prior":0.60131195335277,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"mache",
+  "exposure":0.347676623992413,
+  "exposure_method":"cenepred_households",
+  "n_places":4,
+  "place_score":0.5,
+  "household_prior":0.317211948790896,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"paranday",
+  "exposure":0.697882438846294,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":1.0,
+  "household_prior":0.667670682730924,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"salpo",
+  "exposure":0.40089431844751,
+  "exposure_method":"cenepred_households",
+  "n_places":8,
+  "place_score":0.5625,
+  "household_prior":0.336252045826514,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"sinsicap",
+  "exposure":0.580736908192828,
+  "exposure_method":"cenepred_households",
+  "n_places":17,
+  "place_score":0.764705882352941,
+  "household_prior":0.424363280156731,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"usquil",
+  "exposure":0.529150761379196,
+  "exposure_method":"cenepred_businesses",
+  "n_places":24,
+  "place_score":0.614583333333333,
+  "household_prior":0.426631675034231,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"san_pedro_de_lloc",
+  "exposure":0.94170403587444,
+  "exposure_method":"cenepred_businesses",
+  "n_places":203,
+  "place_score":0.960591133004926,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"guadalupe",
+  "exposure":0.780499533793624,
+  "exposure_method":"cenepred_businesses",
+  "n_places":347,
+  "place_score":0.782420749279539,
+  "household_prior":0.747166445112992,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"jequetepeque",
+  "exposure":0.925260603167025,
+  "exposure_method":"cenepred_businesses",
+  "n_places":51,
+  "place_score":0.995098039215686,
+  "household_prior":0.747175141242938,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"pacasmayo",
+  "exposure":0.857183206141521,
+  "exposure_method":"cenepred_businesses",
+  "n_places":386,
+  "place_score":0.88860103626943,
+  "household_prior":0.250819084672878,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"san_jose",
+  "exposure":0.879032258064516,
+  "exposure_method":"cenepred_businesses",
+  "n_places":42,
+  "place_score":0.94047619047619,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"tayabamba",
+  "exposure":0.626128385155466,
+  "exposure_method":"cenepred_businesses",
+  "n_places":50,
+  "place_score":0.65,
+  "household_prior":0.566449348044132,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"buldibuyo",
+  "exposure":0.363397222419046,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.375,
+  "household_prior":0.362236944660951,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"chillia",
+  "exposure":0.428876515365097,
+  "exposure_method":"cenepred_households",
+  "n_places":10,
+  "place_score":0.525,
+  "household_prior":0.380814773047646,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"huancaspata",
+  "exposure":0.297895902547065,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.5,
+  "household_prior":0.277685492801772,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"huaylillas",
+  "exposure":0.358888888888889,
+  "exposure_method":"cenepred_households",
+  "n_places":0,
+  "place_score":null,
+  "household_prior":0.358888888888889,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"huayo",
+  "exposure":0.513644366197183,
+  "exposure_method":"cenepred_households",
+  "n_places":0,
+  "place_score":null,
+  "household_prior":0.513644366197183,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"ongon",
+  "exposure":0.251285347043702,
+  "exposure_method":"cenepred_households",
+  "n_places":0,
+  "place_score":null,
+  "household_prior":0.251285347043702,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"parcoy",
+  "exposure":0.524538390482571,
+  "exposure_method":"cenepred_businesses",
+  "n_places":32,
+  "place_score":0.5859375,
+  "household_prior":0.426299815254685,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"pataz",
+  "exposure":0.703961201567998,
+  "exposure_method":"cenepred_businesses",
+  "n_places":23,
+  "place_score":0.869565217391304,
+  "household_prior":0.513516583371195,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"pias",
+  "exposure":0.49825550187869,
+  "exposure_method":"cenepred_households",
+  "n_places":7,
+  "place_score":0.607142857142857,
+  "household_prior":0.460144927536232,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"santiago_de_challas",
+  "exposure":0.308600713012478,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.625,
+  "household_prior":0.276960784313726,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"taurija",
+  "exposure":0.283176901384738,
+  "exposure_method":"cenepred_households",
+  "n_places":3,
+  "place_score":0.333333333333333,
+  "household_prior":0.275653436592449,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"urpay",
+  "exposure":0.339247363146089,
+  "exposure_method":"cenepred_households",
+  "n_places":3,
+  "place_score":0.25,
+  "household_prior":0.352634467618002,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"huamachuco",
+  "exposure":0.677802377362596,
+  "exposure_method":"cenepred_businesses",
+  "n_places":492,
+  "place_score":0.682926829268293,
+  "household_prior":0.551740860482467,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"chugay",
+  "exposure":0.307943641957604,
+  "exposure_method":"cenepred_households",
+  "n_places":8,
+  "place_score":0.34375,
+  "household_prior":0.293621098740646,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"cochorco",
+  "exposure":0.51079319307936,
+  "exposure_method":"cenepred_households",
+  "n_places":6,
+  "place_score":0.875,
+  "household_prior":0.401531151003168,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"curgos",
+  "exposure":0.354314440393327,
+  "exposure_method":"cenepred_households",
+  "n_places":15,
+  "place_score":0.433333333333333,
+  "household_prior":0.295050270688322,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"marcabal",
+  "exposure":0.302375323651919,
+  "exposure_method":"cenepred_households",
+  "n_places":7,
+  "place_score":0.428571428571429,
+  "household_prior":0.258206686930091,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"sanagoran",
+  "exposure":0.311654059505799,
+  "exposure_method":"cenepred_households",
+  "n_places":5,
+  "place_score":0.35,
+  "household_prior":0.302067574382249,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"sarin",
+  "exposure":0.301307461582167,
+  "exposure_method":"cenepred_households",
+  "n_places":7,
+  "place_score":0.392857142857143,
+  "household_prior":0.269265073135926,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"sartimbamba",
+  "exposure":0.537906374764182,
+  "exposure_method":"cenepred_households",
+  "n_places":3,
+  "place_score":1.0,
+  "household_prior":0.468592330978809,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"santiago_de_chuco",
+  "exposure":0.302631578947368,
+  "exposure_method":"cenepred_businesses",
+  "n_places":56,
+  "place_score":0.321428571428571,
+  "household_prior":0.25,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"angasmarca",
+  "exposure":0.271739130434783,
+  "exposure_method":"cenepred_households",
+  "n_places":3,
+  "place_score":0.416666666666667,
+  "household_prior":0.25,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"cachicadan",
+  "exposure":0.302312464749013,
+  "exposure_method":"cenepred_households",
+  "n_places":16,
+  "place_score":0.359375,
+  "household_prior":0.256662436548223,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"mollebamba",
+  "exposure":0.250724795245343,
+  "exposure_method":"cenepred_households",
+  "n_places":1,
+  "place_score":0.25,
+  "household_prior":0.25076103500761,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"mollepata",
+  "exposure":0.367760576595019,
+  "exposure_method":"cenepred_households",
+  "n_places":4,
+  "place_score":0.5625,
+  "household_prior":0.328812691914022,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"quiruvilca",
+  "exposure":0.299509001636661,
+  "exposure_method":"cenepred_businesses",
+  "n_places":27,
+  "place_score":0.333333333333333,
+  "household_prior":0.253846153846154,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"santa_cruz_de_chuca",
+  "exposure":0.272727272727273,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.5,
+  "household_prior":0.25,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"sitabamba",
+  "exposure":0.380952380952381,
+  "exposure_method":"cenepred_households",
+  "n_places":1,
+  "place_score":1.0,
+  "household_prior":0.35,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"cascas",
+  "exposure":0.722448534721181,
+  "exposure_method":"cenepred_businesses",
+  "n_places":96,
+  "place_score":0.760416666666667,
+  "household_prior":0.540201501382853,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"lucma",
+  "exposure":0.675620315874158,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.875,
+  "household_prior":0.655682347461574,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"marmot",
+  "exposure":0.557075277663513,
+  "exposure_method":"cenepred_households",
+  "n_places":2,
+  "place_score":0.75,
+  "household_prior":0.537782805429864,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"sayapullo",
+  "exposure":0.429774040245217,
+  "exposure_method":"cenepred_households",
+  "n_places":3,
+  "place_score":0.5,
+  "household_prior":0.419240146281999,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"viru",
+  "exposure":0.76852133519005,
+  "exposure_method":"cenepred_businesses",
+  "n_places":336,
+  "place_score":0.770089285714286,
+  "household_prior":0.742179766382894,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"chao",
+  "exposure":0.899919589152819,
+  "exposure_method":"cenepred_businesses",
+  "n_places":180,
+  "place_score":0.918055555555556,
+  "household_prior":0.736695891528188,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "zone":"guadalupito",
+  "exposure":0.755208333333333,
+  "exposure_method":"cenepred_businesses",
+  "n_places":28,
+  "place_score":0.758928571428571,
+  "household_prior":0.75,
+  "source":"CENEPRED, SIGRID: escenario de riesgo por inundaciones y movimientos en masa ante lluvias del Fenómeno El Niño (26\/06\/2026), capas susc_inun y susc_mm; negocios: Overture Maps 2026-11-18.0",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ }
+]

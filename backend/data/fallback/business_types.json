@@ -1,218 +1,218 @@
 [
-  {
-    "id": "footwear",
-    "name": "Calzado",
-    "bcrp_sector": "footwear",
-    "active_companies": 113,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "leather",
-    "name": "Curtiembre, cuero e insumos de calzado",
-    "bcrp_sector": "footwear",
-    "active_companies": 35,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "bakery",
-    "name": "Panadería y pastelería",
-    "bcrp_sector": "bakery",
-    "active_companies": 78,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "apparel",
-    "name": "Confecciones y textil",
-    "bcrp_sector": "apparel",
-    "active_companies": 119,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "furniture",
-    "name": "Muebles y carpintería",
-    "bcrp_sector": "furniture",
-    "active_companies": 106,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "printing",
-    "name": "Imprenta y artes gráficas",
-    "bcrp_sector": "printing",
-    "active_companies": 149,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "metalworking",
-    "name": "Metalmecánica y soldadura",
-    "bcrp_sector": "metalworking",
-    "active_companies": 139,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "food_processing",
-    "name": "Molinos y alimentos procesados",
-    "bcrp_sector": "manufacturing",
-    "active_companies": 184,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "agroexport",
-    "name": "Agroexportadora",
-    "bcrp_sector": "agroexport",
-    "active_companies": 142,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "agriculture",
-    "name": "Agrícola",
-    "bcrp_sector": "agriculture",
-    "active_companies": 1003,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "livestock",
-    "name": "Pecuario y avícola",
-    "bcrp_sector": "livestock",
-    "active_companies": 260,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "fishing",
-    "name": "Pesca y acuicultura",
-    "bcrp_sector": "fishing",
-    "active_companies": 25,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "mining",
-    "name": "Minería",
-    "bcrp_sector": "manufacturing",
-    "active_companies": 875,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "hardware_store",
-    "name": "Ferretería y materiales de construcción",
-    "bcrp_sector": "retail",
-    "active_companies": 642,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "construction",
-    "name": "Construcción e inmobiliaria",
-    "bcrp_sector": "construction",
-    "active_companies": 5992,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "transport",
-    "name": "Transporte y logística",
-    "bcrp_sector": "services",
-    "active_companies": 2612,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "lodging_tourism",
-    "name": "Hospedaje y turismo",
-    "bcrp_sector": "tourism",
-    "active_companies": 442,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "restaurant",
-    "name": "Restaurante y comida",
-    "bcrp_sector": "services",
-    "active_companies": 458,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "health",
-    "name": "Salud y farmacia",
-    "bcrp_sector": "services",
-    "active_companies": 987,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "education",
-    "name": "Educación",
-    "bcrp_sector": "services",
-    "active_companies": 580,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "automotive",
-    "name": "Vehículos, repuestos y talleres",
-    "bcrp_sector": "retail",
-    "active_companies": 639,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "professional_services",
-    "name": "Servicios profesionales y a empresas",
-    "bcrp_sector": "services",
-    "active_companies": 2473,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "personal_services",
-    "name": "Belleza, eventos y servicios personales",
-    "bcrp_sector": "services",
-    "active_companies": 397,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "grocery",
-    "name": "Bodega, abarrotes y minimarket",
-    "bcrp_sector": "retail",
-    "active_companies": 96,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "general_trade",
-    "name": "Comercio en general",
-    "bcrp_sector": "retail",
-    "active_companies": 2446,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "manufacturing_other",
-    "name": "Otras industrias",
-    "bcrp_sector": "manufacturing",
-    "active_companies": 399,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  },
-  {
-    "id": "other_business",
-    "name": "Otros negocios (rubro no identificable por el nombre)",
-    "bcrp_sector": "services",
-    "active_companies": 21716,
-    "source": "SUNAT, padrón reducido RUC (03/12/2026)",
-    "downloaded_on": "2026-12-03"
-  }
+ {
+  "id":"footwear",
+  "name":"Calzado",
+  "bcrp_sector":"footwear",
+  "active_companies":113,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"leather",
+  "name":"Curtiembre, cuero e insumos de calzado",
+  "bcrp_sector":"footwear",
+  "active_companies":35,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"bakery",
+  "name":"Panadería y pastelería",
+  "bcrp_sector":"bakery",
+  "active_companies":78,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"apparel",
+  "name":"Confecciones y textil",
+  "bcrp_sector":"apparel",
+  "active_companies":119,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"furniture",
+  "name":"Muebles y carpintería",
+  "bcrp_sector":"furniture",
+  "active_companies":106,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"printing",
+  "name":"Imprenta y artes gráficas",
+  "bcrp_sector":"printing",
+  "active_companies":149,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"metalworking",
+  "name":"Metalmecánica y soldadura",
+  "bcrp_sector":"metalworking",
+  "active_companies":139,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"food_processing",
+  "name":"Molinos y alimentos procesados",
+  "bcrp_sector":"manufacturing",
+  "active_companies":184,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"agroexport",
+  "name":"Agroexportadora",
+  "bcrp_sector":"agroexport",
+  "active_companies":142,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"agriculture",
+  "name":"Agrícola",
+  "bcrp_sector":"agriculture",
+  "active_companies":1003,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"livestock",
+  "name":"Pecuario y avícola",
+  "bcrp_sector":"livestock",
+  "active_companies":260,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"fishing",
+  "name":"Pesca y acuicultura",
+  "bcrp_sector":"fishing",
+  "active_companies":25,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"mining",
+  "name":"Minería",
+  "bcrp_sector":"manufacturing",
+  "active_companies":875,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"hardware_store",
+  "name":"Ferretería y materiales de construcción",
+  "bcrp_sector":"retail",
+  "active_companies":642,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"construction",
+  "name":"Construcción e inmobiliaria",
+  "bcrp_sector":"construction",
+  "active_companies":5992,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"transport",
+  "name":"Transporte y logística",
+  "bcrp_sector":"services",
+  "active_companies":2612,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"lodging_tourism",
+  "name":"Hospedaje y turismo",
+  "bcrp_sector":"tourism",
+  "active_companies":442,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"restaurant",
+  "name":"Restaurante y comida",
+  "bcrp_sector":"services",
+  "active_companies":458,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"health",
+  "name":"Salud y farmacia",
+  "bcrp_sector":"services",
+  "active_companies":987,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"education",
+  "name":"Educación",
+  "bcrp_sector":"services",
+  "active_companies":580,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"automotive",
+  "name":"Vehículos, repuestos y talleres",
+  "bcrp_sector":"retail",
+  "active_companies":639,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"professional_services",
+  "name":"Servicios profesionales y a empresas",
+  "bcrp_sector":"services",
+  "active_companies":2473,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"personal_services",
+  "name":"Belleza, eventos y servicios personales",
+  "bcrp_sector":"services",
+  "active_companies":397,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"grocery",
+  "name":"Bodega, abarrotes y minimarket",
+  "bcrp_sector":"retail",
+  "active_companies":96,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"general_trade",
+  "name":"Comercio en general",
+  "bcrp_sector":"retail",
+  "active_companies":2446,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"manufacturing_other",
+  "name":"Otras industrias",
+  "bcrp_sector":"manufacturing",
+  "active_companies":399,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "id":"other_business",
+  "name":"Otros negocios (rubro no identificable por el nombre)",
+  "bcrp_sector":"services",
+  "active_companies":21716,
+  "source":"SUNAT, padrón reducido RUC (03\/12\/2026)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ }
 ]

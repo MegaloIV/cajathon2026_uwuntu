@@ -10,7 +10,8 @@ def test_copies_existing_tables_only(tmp_path):
         tmp_path / "processed" / "base_probabilities.parquet"
     )
     assert export(tmp_path) == ["base_probabilities"]
-    assert (tmp_path / "fallback" / "base_probabilities.parquet").is_file()
+    saved = pd.read_json(tmp_path / "fallback" / "base_probabilities.json")
+    assert saved.to_dict("records") == [{"scenario": "normal", "probability": 1.0}]
 
 
 def test_refuses_heavy_tables(tmp_path, monkeypatch):

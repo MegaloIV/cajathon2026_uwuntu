@@ -1,0 +1,110 @@
+[
+ {
+  "status":"inactive",
+  "scenario":"normal",
+  "enfen_probability":0.8586,
+  "base_probability":0.6053,
+  "multiplier":1.4185,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 15 comunicados en estado inactive, veranos 2022, 2023, 2025; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"inactive",
+  "scenario":"heavy_rains",
+  "enfen_probability":0.1414,
+  "base_probability":0.3158,
+  "multiplier":0.4477,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 15 comunicados en estado inactive, veranos 2022, 2023, 2025; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"inactive",
+  "scenario":"strong_nino",
+  "enfen_probability":0.0,
+  "base_probability":0.0526,
+  "multiplier":0.1,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 15 comunicados en estado inactive, veranos 2022, 2023, 2025; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"inactive",
+  "scenario":"extreme_nino",
+  "enfen_probability":0.0,
+  "base_probability":0.0263,
+  "multiplier":0.1,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 15 comunicados en estado inactive, veranos 2022, 2023, 2025; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"watch",
+  "scenario":"normal",
+  "enfen_probability":0.4543,
+  "base_probability":0.6053,
+  "multiplier":0.7505,
+  "source":"supuesto: ningún comunicado de vigilancia trae tabla; promedio de las probabilidades de inactive y alert ÷ probabilidad base ICEN",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"watch",
+  "scenario":"heavy_rains",
+  "enfen_probability":0.2797,
+  "base_probability":0.3158,
+  "multiplier":0.8855,
+  "source":"supuesto: ningún comunicado de vigilancia trae tabla; promedio de las probabilidades de inactive y alert ÷ probabilidad base ICEN",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"watch",
+  "scenario":"strong_nino",
+  "enfen_probability":0.1606,
+  "base_probability":0.0526,
+  "multiplier":3.0529,
+  "source":"supuesto: ningún comunicado de vigilancia trae tabla; promedio de las probabilidades de inactive y alert ÷ probabilidad base ICEN",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"watch",
+  "scenario":"extreme_nino",
+  "enfen_probability":0.1055,
+  "base_probability":0.0263,
+  "multiplier":4.0098,
+  "source":"supuesto: ningún comunicado de vigilancia trae tabla; promedio de las probabilidades de inactive y alert ÷ probabilidad base ICEN",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"alert",
+  "scenario":"normal",
+  "enfen_probability":0.05,
+  "base_probability":0.6053,
+  "multiplier":0.1,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 19 comunicados en estado alert, veranos 2024, 2027; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"alert",
+  "scenario":"heavy_rains",
+  "enfen_probability":0.4179,
+  "base_probability":0.3158,
+  "multiplier":1.3234,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 19 comunicados en estado alert, veranos 2024, 2027; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"alert",
+  "scenario":"strong_nino",
+  "enfen_probability":0.3212,
+  "base_probability":0.0526,
+  "multiplier":6.1058,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 19 comunicados en estado alert, veranos 2024, 2027; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "status":"alert",
+  "scenario":"extreme_nino",
+  "enfen_probability":0.2109,
+  "base_probability":0.0263,
+  "multiplier":8.019600000000001,
+  "source":"Comunicados oficiales ENFEN (gob.pe, colección 1308): tabla de magnitudes de El Niño costero (Niño 1+2) de 19 comunicados en estado alert, veranos 2024, 2027; ÷ probabilidad base ICEN; multiplicador mínimo 0.1",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ }
+]

@@ -1,0 +1,38 @@
+[
+ {
+  "scenario":"normal",
+  "probability":0.6053,
+  "n_summers":46,
+  "total_summers":76,
+  "period":"veranos 1951-2026",
+  "source":"IGP: ICEN oficial y lista de eventos El Niño costero (ENFEN, 2024)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "scenario":"heavy_rains",
+  "probability":0.3158,
+  "n_summers":24,
+  "total_summers":76,
+  "period":"veranos 1951-2026",
+  "source":"IGP: ICEN oficial y lista de eventos El Niño costero (ENFEN, 2024)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "scenario":"strong_nino",
+  "probability":0.0526,
+  "n_summers":4,
+  "total_summers":76,
+  "period":"veranos 1951-2026",
+  "source":"IGP: ICEN oficial y lista de eventos El Niño costero (ENFEN, 2024)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ },
+ {
+  "scenario":"extreme_nino",
+  "probability":0.0263,
+  "n_summers":2,
+  "total_summers":76,
+  "period":"veranos 1951-2026",
+  "source":"IGP: ICEN oficial y lista de eventos El Niño costero (ENFEN, 2024)",
+  "downloaded_on":"2026-12-03T00:00:00.000"
+ }
+]

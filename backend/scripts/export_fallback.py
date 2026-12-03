@@ -1,6 +1,7 @@
-"""Copia a data/fallback/ las tablas procesadas chicas que necesita el `DataContext`.
+"""Copia a data/fallback/, en JSON, las tablas procesadas chicas que necesita el `DataContext`.
 
-`data/processed/` no se versiona; `data/fallback/` sí. Con esta copia, la API arranca con
+`data/processed/` no se versiona; `data/fallback/` sí, en JSON (los `.parquet` no se
+versionan, y el JSON se puede revisar en los diffs). Con esta copia, la API arranca con
 los datos reales en el VPS o en CI aunque no se hayan corrido los scripts de ETL (regla 9:
 la demo no depende de internet). `app/datasets/context.py` lee primero `processed/` y,
 si falta, `fallback/`.
@@ -10,8 +11,9 @@ Uso (desde backend/, después de correr los ETL):
 """
 
 import logging
-import shutil
 from pathlib import Path
+
+import pandas as pd
 
 logger = logging.getLogger("export_fallback")
 
@@ -41,12 +43,22 @@ def export(data_dir: Path = DATA_DIR) -> list[str]:
         if not src.is_file():
             logger.info("  - %s: no existe (falta correr su ETL)", name)
             continue
-        size = src.stat().st_size
+        text = (
+            pd.read_parquet(src).to_json(
+                orient="records",
+                force_ascii=False,
+                indent=1,
+                date_format="iso",
+                double_precision=15,
+            )
+            or "[]"
+        )
+        size = len(text.encode())
         if size > MAX_BYTES:
-            raise SystemExit(f"{name}.parquet pesa {size} bytes: demasiado para el respaldo")
-        shutil.copy2(src, fallback / src.name)
+            raise SystemExit(f"{name} pesa {size} bytes en JSON: demasiado para el respaldo")
+        (fallback / f"{name}.json").write_text(text + "\n", encoding="utf-8")
         copied.append(name)
-        logger.info("  ✓ %s (%d KB)", name, max(1, size // 1024))
+        logger.info("  ✓ %s.json (%d KB)", name, max(1, size // 1024))
     return copied
 
 
