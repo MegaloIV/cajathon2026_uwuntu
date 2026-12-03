@@ -3,8 +3,9 @@
 Lee data/processed/zones.parquet, business_types.parquet y sunat_companies.parquet
 (scripts/sunat_registry.py) y hace upsert en `zones`, `business_types` y
 `zone_business_types` con las funciones de app/db/catalogs.py, en una sola transacción.
-Los conteos SUNAT que ya no salen en el padrón se borran. La exposición de las zonas no
-se toca.
+Los conteos SUNAT que ya no salen en el padrón se borran. Si existe
+zone_exposure.parquet (scripts/cenepred.py), también actualiza `zones.exposure` y
+`zones.exposure_method`; si no, la exposición de las zonas no se toca.
 
 La conexión sale de `DATABASE_URL` (app.config); nunca se imprime.
 
@@ -15,7 +16,7 @@ Uso (desde backend/):
 
 import argparse
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -25,8 +26,10 @@ from app.config import get_settings
 from app.db.catalogs import (
     BusinessTypeRow,
     ZoneBusinessTypeRow,
+    ZoneExposureRow,
     ZoneRow,
     delete_stale_zone_business_types,
+    update_zone_exposure,
     upsert_business_types,
     upsert_zone_business_types,
     upsert_zones,
@@ -43,10 +46,14 @@ class Catalogs:
     zones: list[ZoneRow]
     business_types: list[BusinessTypeRow]
     zone_business_types: list[ZoneBusinessTypeRow]
+    zone_exposure: list[ZoneExposureRow] = field(default_factory=list)
 
 
 def to_catalogs(
-    zones: pd.DataFrame, business_types: pd.DataFrame, companies: pd.DataFrame
+    zones: pd.DataFrame,
+    business_types: pd.DataFrame,
+    companies: pd.DataFrame,
+    exposure: pd.DataFrame | None = None,
 ) -> Catalogs:
     """Filas para la base a partir de los Parquet del ETL."""
     return Catalogs(
@@ -74,6 +81,16 @@ def to_catalogs(
             )
             for r in companies.to_dict("records")
         ],
+        zone_exposure=[]
+        if exposure is None
+        else [
+            ZoneExposureRow(
+                zone_id=r["zone"],
+                exposure=float(r["exposure"]),
+                exposure_method=r["exposure_method"],
+            )
+            for r in exposure.to_dict("records")
+        ],
     )
 
 
@@ -98,26 +115,39 @@ def validate(c: Catalogs) -> None:
             for b in c.business_types
             if b.bcrp_sector not in sectors
         ),
+        *(
+            f"exposición de zona desconocida: {e.zone_id}"
+            for e in c.zone_exposure
+            if e.zone_id not in zone_ids
+        ),
+        *(
+            f"exposición fuera de 0..1: {e.zone_id}"
+            for e in c.zone_exposure
+            if not 0 <= e.exposure <= 1
+        ),
     ]
     if errors:
         raise ValueError("Catálogos inconsistentes: " + "; ".join(sorted(set(errors))))
 
 
 def load(conn: psycopg.Connection, c: Catalogs) -> int:
-    """Upsert de los tres catálogos; devuelve cuántos conteos viejos se borraron."""
+    """Upsert de los tres catálogos y la exposición; devuelve cuántos conteos viejos se borraron."""
     with conn.transaction():
         upsert_zones(conn, c.zones)
+        update_zone_exposure(conn, c.zone_exposure)
         upsert_business_types(conn, c.business_types)
         upsert_zone_business_types(conn, c.zone_business_types)
         return delete_stale_zone_business_types(conn, c.zone_business_types)
 
 
 def read_catalogs(processed: Path = PROCESSED) -> Catalogs:
-    """Lee los Parquet de data/processed/."""
+    """Lee los Parquet de data/processed/ (la exposición, solo si existe)."""
+    exposure_path = processed / "zone_exposure.parquet"
     return to_catalogs(
         pd.read_parquet(processed / "zones.parquet"),
         pd.read_parquet(processed / "business_types.parquet"),
         pd.read_parquet(processed / "sunat_companies.parquet"),
+        pd.read_parquet(exposure_path) if exposure_path.is_file() else None,
     )
 
 
@@ -130,10 +160,11 @@ def main() -> None:
     catalogs = read_catalogs()
     validate(catalogs)
     logger.info(
-        "%d zonas, %d giros, %d conteos por zona y giro",
+        "%d zonas, %d giros, %d conteos por zona y giro, %d exposiciones",
         len(catalogs.zones),
         len(catalogs.business_types),
         len(catalogs.zone_business_types),
+        len(catalogs.zone_exposure),
     )
     if args.dry_run:
         logger.info("--dry-run: no se escribió nada")

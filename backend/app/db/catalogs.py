@@ -3,8 +3,8 @@
 Esquema: supabase/migrations/20261203000003_create_base.sql. Los carga
 scripts/load_catalogs.py desde los Parquet de scripts/sunat_registry.py.
 
-La exposición de cada zona (`exposure`, `exposure_method`) la escribe otro ETL: el upsert
-de zonas no la toca.
+La exposición de cada zona (`exposure`, `exposure_method`) sale de scripts/cenepred.py y
+se escribe con `update_zone_exposure`: el upsert de zonas no la toca.
 """
 
 from collections.abc import Sequence
@@ -41,6 +41,13 @@ class ZoneBusinessTypeRow:
     business_type_id: str
     active_companies: int
     source: str = SUNAT_SOURCE
+
+
+@dataclass(frozen=True)
+class ZoneExposureRow:
+    zone_id: str
+    exposure: float
+    exposure_method: str
 
 
 _SELECT_ZONES = """
@@ -103,6 +110,16 @@ where t.source = %s
 """
 
 
+_UPDATE_ZONE_EXPOSURE = """
+update public.zones z set
+  exposure = k.exposure,
+  exposure_method = k.exposure_method,
+  updated_at = now()
+from unnest(%s::text[], %s::double precision[], %s::text[]) as k (id, exposure, exposure_method)
+where z.id = k.id
+"""
+
+
 def fetch_zones(conn: Connection) -> list[ZoneRow]:
     """Todas las zonas, ordenadas por id."""
     return [ZoneRow(*row) for row in conn.execute(_SELECT_ZONES).fetchall()]
@@ -152,5 +169,18 @@ def delete_stale_zone_business_types(
     cur = conn.execute(
         _DELETE_STALE_ZONE_BUSINESS_TYPES,
         (source, [r.zone_id for r in keep], [r.business_type_id for r in keep]),
+    )
+    return cur.rowcount
+
+
+def update_zone_exposure(conn: Connection, rows: Sequence[ZoneExposureRow]) -> int:
+    """Actualiza la exposición de las zonas que ya existen; devuelve cuántas cambió."""
+    cur = conn.execute(
+        _UPDATE_ZONE_EXPOSURE,
+        (
+            [r.zone_id for r in rows],
+            [r.exposure for r in rows],
+            [r.exposure_method for r in rows],
+        ),
     )
     return cur.rowcount

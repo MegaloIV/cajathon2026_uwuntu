@@ -6,11 +6,13 @@ import pytest
 from app.db.catalogs import (
     BusinessTypeRow,
     ZoneBusinessTypeRow,
+    ZoneExposureRow,
     ZoneRow,
     delete_stale_zone_business_types,
     fetch_business_types,
     fetch_zone_business_types,
     fetch_zones,
+    update_zone_exposure,
     upsert_business_types,
     upsert_zone_business_types,
     upsert_zones,
@@ -109,3 +111,42 @@ def test_load_script_is_idempotent(catalog_conn, db_url):
         assert load(conn, catalogs) == 0
     assert fetch_zone_business_types(catalog_conn) == catalogs.zone_business_types
     assert len(fetch_zones(catalog_conn)) == 2
+
+
+def test_exposure_update_touches_only_known_zones(catalog_conn):
+    upsert_zones(catalog_conn, [PORVENIR, CERCADO])
+    rows = [
+        ZoneExposureRow("el_porvenir", 0.99, "cenepred_businesses"),
+        ZoneExposureRow("nowhere", 0.5, "cenepred_households"),
+    ]
+    assert update_zone_exposure(catalog_conn, rows) == 1
+    zones = {z.id: z for z in fetch_zones(catalog_conn)}
+    assert (zones["el_porvenir"].exposure, zones["el_porvenir"].exposure_method) == (
+        0.99,
+        "cenepred_businesses",
+    )
+    assert (zones["trujillo"].exposure, zones["trujillo"].exposure_method) == (0.0, None)
+
+
+def test_exposure_outside_bounds_is_rejected(catalog_conn):
+    upsert_zones(catalog_conn, [PORVENIR])
+    with pytest.raises(psycopg.errors.CheckViolation):
+        update_zone_exposure(catalog_conn, [ZoneExposureRow("el_porvenir", 1.5, "cenepred")])
+
+
+def test_load_script_writes_the_exposure(catalog_conn, db_url):
+    catalogs = Catalogs(
+        zones=[PORVENIR, CERCADO],
+        business_types=[FOOTWEAR],
+        zone_business_types=[],
+        zone_exposure=[
+            ZoneExposureRow("el_porvenir", 0.99, "cenepred_businesses"),
+            ZoneExposureRow("trujillo", 1.0, "cenepred_businesses"),
+        ],
+    )
+    with psycopg.connect(db_url) as conn:
+        load(conn, catalogs)
+    assert {z.id: z.exposure for z in fetch_zones(catalog_conn)} == {
+        "el_porvenir": 0.99,
+        "trujillo": 1.0,
+    }

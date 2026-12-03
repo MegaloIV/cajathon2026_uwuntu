@@ -23,6 +23,18 @@ uv run python -m scripts.shock_analogs                 # caída por sector en 19
 
 Ambos aceptan `--offline` para usar las copias de `data/raw/`.
 
+## Exposición y riesgo por zona × mes
+
+```bash
+uv run python scripts/cenepred.py                # ≈ 350 MB de CENEPRED la primera vez; el cruce tarda ≈ 40 s
+uv run python scripts/cenepred.py --offline      # usa la última copia de data/raw/
+uv run python scripts/zone_monthly_risk.py       # climatología de NASA POWER (o --offline)
+uv run python -m scripts.load_catalogs --dry-run # ahora también carga zones.exposure si existe zone_exposure.parquet
+uv run python scripts/export_fallback.py         # copia zone_exposure y zone_monthly_risk a data/fallback/
+```
+
+`cenepred.py` necesita antes `districts.parquet` (`districts.py`) y la copia de Overture en `data/raw/`; `zone_monthly_risk.py` necesita `zone_exposure.parquet`. Método y límites: [fuentes-datos-etl.md, 2.4 y 2.5](../../docs/backend/fuentes-datos-etl.md#24-zone_exposure-peligro-de-inundación-o-huaico-por-distrito-0-a-1).
+
 ## Descargas a mano (`data/raw/`)
 
 Los datos crudos no se versionan. Cada uno descarga lo que necesita en `backend/data/raw/` y anota la fecha en el nombre del archivo; el script la guarda en la columna `downloaded_on`.
@@ -33,6 +45,8 @@ Los datos crudos no se versionan. Cada uno descarga lo que necesita en `backend/
 | Límites distritales (HDX COD-AB, IGN) | `hdx_cod_ab_peru_AAAA-MM-DD.shp.zip` (≈ 43 MB) | 03/12/2026 | Lo descarga `scripts/districts.py` |
 | Alto Trujillo (OpenStreetMap, relación 21119880) | `osm_alto_trujillo_AAAA-MM-DD.geojson` | 03/12/2026 | Lo descarga `districts.py` desde Nominatim |
 | Overture Maps, negocios de Perú | `overture_places_peru_<versión>.parquet` (≈ 50 MB, 465 mil negocios) | 03/12/2026, versión 2026-11-18.0 | Abajo |
+| Escenario de riesgo FEN de CENEPRED (SIGRID, escenario climático 13) | `cenepred_fen_scenario_AAAA-MM-DD.shape.zip` (≈ 350 MB) | 03/12/2026 | Lo descarga `scripts/cenepred.py` |
+| Climatología de lluvia de NASA POWER (MERRA-2) | `nasa_power_climatology_AAAA-MM-DD.json` (≈ 10 KB) | 03/12/2026 | Lo descarga `scripts/zone_monthly_risk.py` |
 
 **Padrón SUNAT.** Se actualiza a diario ([página oficial](https://www.sunat.gob.pe/descargaPRR/mrc137_padron_reducido.html)):
 

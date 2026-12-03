@@ -17,8 +17,8 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 | `seasonality` | BCRP (series de La Libertad por sector) + MIDAGRI | `bcrp_sectors.py`, `midagri_calendar.py` | 1 | Series nacionales por sector (INEI/BCRP) |
 | `base_probabilities` | ICEN (IGP) | `icen.py` | 1 | Tabla fija documentada como supuesto |
 | `enfen_adjustment` | Comunicados ENFEN | `enfen_bulletins.py` ✅ | 1 | Multiplicadores fijos documentados |
-| `zone_exposure` | CENEPRED / SIGRID | `cenepred.py` | 2 | Exposición por defecto; zonas de 2017 (INGEMMET) en alta |
-| `zone_monthly_risk` | SENAMHI PISCO + exposición | `pisco_rainfall.py` | 2 | Noviembre a abril fijo × exposición |
+| `zone_exposure` | CENEPRED / SIGRID (escenario de riesgo FEN) + Overture | `cenepred.py` ✅ | 2 | Exposición por defecto; zonas de 2017 (INGEMMET) en alta |
+| `zone_monthly_risk` | NASA POWER (en vez de SENAMHI PISCO) + exposición | `zone_monthly_risk.py` ✅ | 2 | Noviembre a abril fijo × exposición |
 | `shock` | BCRP (años análogos 1998, 2017, 2023) | `shock_analogs.py` ✅ | 2 | Tabla fija documentada como supuesto |
 | `supplier_business_type` | Padrón SUNAT + tabla manual | `sunat_registry.py` | 3 | Cada giro es su propio proveedor |
 | Catálogo de giros y zonas | Padrón SUNAT (descargado el 03/12/2026) y límites distritales HDX COD-AB + OSM | `districts.py`, `sunat_registry.py` ✅ | 1 | — |
@@ -119,6 +119,15 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 
 **Salida:** `zone_exposure.parquet` (`zone`, `exposure`, `method`) + GeoJSON para `GET /exposure`.
 
+**Resultado (03/12/2026, `scripts/cenepred.py`):**
+- **Fuente:** CENEPRED, SIGRID, *Estudio de escenarios de riesgo por inundaciones y movimientos en masa ante lluvias intensas asociadas al Fenómeno El Niño* (26/06/2026, actualizado con el Informe Técnico N.° 69-2026/SENAMHI-DMA-SPC; documento 22169). Considera lluvias como las de 1983, 1998, 2017 y 2023. Se descarga sin registro desde la página de escenarios de SIGRID (`sigridv3/storage/escenario_climatico_llu/13_shape.zip`, ≈ 350 MB). Trae los polígonos de susceptibilidad a inundación (`susc_inun`) y a movimientos en masa (`susc_mm`), con nivel 1 (muy bajo) a 5 (muy alto), y una tabla por distrito con las viviendas en áreas de mayor susceptibilidad. Los servicios ArcGIS de SIGRID no listan capas sin sesión; no se usaron.
+- **Método:** cada negocio de Overture (25 877 en La Libertad) toma el peor de sus dos niveles; el puntaje es `(nivel − 1) / 4` (alto 0.75, muy alto 1). La exposición de la zona es el promedio de los negocios, encogido hacia una referencia por viviendas con 20 negocios ficticios: `(suma + 20 × referencia) / (negocios + 20)`. Referencia: viviendas en áreas de mayor susceptibilidad = 0.75, el resto = 0.25 (bajo). El área del distrito no pesa en ningún caso. `exposure_method`: `cenepred_businesses` (41 zonas con 20 negocios o más) o `cenepred_households` (43 zonas, sobre todo de la sierra).
+- **Solo se cruzan los polígonos de nivel 3 a 5:** el fondo de nivel 2 de inundación es un solo polígono de 1.3 millones de vértices. Un negocio fuera de esos polígonos cuenta como bajo (2), el piso de la capa de inundación en La Libertad.
+- **Resultado:** 39 zonas altas (≥ 0.6), 36 medias (0.3 a 0.6) y 9 bajas. La validación de 2017 se cumple: Trujillo 1.00, Víctor Larco Herrera 1.00, El Porvenir 0.99 y Florencia de Mora 0.99 (casi todos sus negocios están en zonas de susceptibilidad muy alta), La Esperanza 0.87, Alto Trujillo 0.90 y Huanchaco 0.81. Las más bajas son distritos altoandinos (Huaso, Mollebamba, Ongón: 0.25).
+- **Límites:** es un escenario de lluvias de un Niño, así que casi toda la costa sale alta, como en el estudio de CENEPRED; las diferencias entre zonas costeras son chicas. Overture no tiene todos los negocios (faltan informales y rurales) e incluye algunos lugares que no son negocios. Los valores de alto (0.75) y bajo (0.25) son supuestos de la escala.
+- **Base de datos:** `scripts/load_catalogs.py` escribe `zones.exposure` y `zones.exposure_method` con `update_zone_exposure` (`app/db/catalogs.py`). Copia chica en `data/fallback/zone_exposure.parquet`.
+- **Pendiente:** el GeoJSON para `GET /exposure`.
+
 ### 2.5 `zone_monthly_risk`: probabilidad de impacto por zona y mes
 **Fuente:** **SENAMHI PISCO**, lluvia mensual en grilla desde 1981, en NetCDF. Se suele descargar del IRI Data Library ⚠️ (`iridl.ldeo.columbia.edu`, colección SENAMHI PISCO).
 
@@ -129,6 +138,12 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 **Si no llega:** noviembre a abril con la forma fija de la fixture × exposición.
 
 **Salida:** `zone_monthly_risk.parquet` (`zone`, `month`, `risk`).
+
+**Resultado (03/12/2026, `scripts/zone_monthly_risk.py`):**
+- **PISCO no se usó:** el IRI Data Library ahora pide iniciar sesión. En su lugar, **NASA POWER** (API pública, sin clave): climatología mensual de `PRECTOTCORR` (lluvia corregida, mm/día) de 2001 a 2025, grilla MERRA-2 de 0.5° × 0.625°, una sola consulta regional para La Libertad.
+- **Método:** cada distrito toma la celda más cercana a su punto; forma de la temporada = lluvia del mes ÷ la del mes más lluvioso; `risk = exposure × rain_profile`. **No se multiplica por la probabilidad del escenario:** el motor ya la aplica (pondera P(atraso) por escenario y, en planificación, escala el riesgo con el estado ENFEN). Multiplicarla aquí la contaría dos veces y dejaría todas las zonas bajo `ZONE_ALERT_THRESHOLD` (0.30).
+- **Resultado:** el pico es marzo en casi todas las celdas. En Trujillo la forma es ene 0.66, feb 0.68, mar 1.00, abr 0.65, may 0.27, jun a sep ≤ 0.16, oct 0.47, nov 0.54, dic 0.53. 75 zonas tienen al menos un mes con riesgo ≥ 0.30 y 39 llegan a 0.60.
+- **Límites:** MERRA-2 es gruesa y en la costa mezcla la lluvia de la sierra vecina. Para los huaicos tiene sentido (las quebradas bajan de la sierra), pero octubre sale con riesgo ≥ 0.30 en 41 zonas costeras, un mes antes de la temporada de noviembre a abril del supuesto original.
 
 ### 2.6 `shock`: cuánto cae el ingreso de cada giro en cada escenario
 **Fuente:** **series mensuales del BCRP por sector en La Libertad** (las mismas de 2.1), en los **años análogos**.
