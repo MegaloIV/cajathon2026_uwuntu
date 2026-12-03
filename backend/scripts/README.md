@@ -2,7 +2,26 @@
 
 ETL: **un script por fuente**. Cada uno lee de `data/raw/` (o descarga) y escribe `data/processed/<nombre>.parquet` en `snake_case`. Después se reconstruye el catálogo DuckDB (`database/README.md`).
 
-Se ejecutan con el grupo `etl`: `uv run --group etl python scripts/<fuente>.py`. Lista de fuentes y prioridades: sección 5 del README de la raíz.
+Se ejecutan con el grupo `etl`: `uv run --group etl python scripts/<fuente>.py`. Los que importan `scripts.*` o `app.*` se ejecutan con `-m`: `uv run python -m scripts.sunat_registry`. Lista de fuentes y prioridades: sección 5 del README de la raíz.
+
+## Catálogo de giros y zonas
+
+```bash
+uv run python scripts/districts.py               # límites de los 84 distritos (o --offline)
+uv run python -m scripts.sunat_registry          # ≈ 20 s, lee el zip del padrón en streaming
+uv run python -m scripts.load_catalogs --dry-run # valida sin conectarse
+uv run python -m scripts.load_catalogs           # carga en Supabase (DATABASE_URL)
+uv run python scripts/export_fallback.py         # copia las tablas chicas a data/fallback/
+```
+
+## ENFEN y años análogos
+
+```bash
+uv run --group etl python scripts/enfen_bulletins.py   # comunicados ENFEN (PDF, pdfplumber) → enfen_adjustment y estado vigente
+uv run python -m scripts.shock_analogs                 # caída por sector en 1998, 2017 y 2023 → shock
+```
+
+Ambos aceptan `--offline` para usar las copias de `data/raw/`.
 
 ## Descargas a mano (`data/raw/`)
 
@@ -11,6 +30,8 @@ Los datos crudos no se versionan. Cada uno descarga lo que necesita en `backend/
 | Fuente | Archivo | Descargado | Cómo |
 | --- | --- | --- | --- |
 | Padrón reducido RUC (SUNAT) | `padron_reducido_ruc_AAAA-MM-DD.zip` (≈ 400 MB; dentro, un `.txt` de 1.6 GB) | 03/12/2026 | Abajo |
+| Límites distritales (HDX COD-AB, IGN) | `hdx_cod_ab_peru_AAAA-MM-DD.shp.zip` (≈ 43 MB) | 03/12/2026 | Lo descarga `scripts/districts.py` |
+| Alto Trujillo (OpenStreetMap, relación 21119880) | `osm_alto_trujillo_AAAA-MM-DD.geojson` | 03/12/2026 | Lo descarga `districts.py` desde Nominatim |
 | Overture Maps, negocios de Perú | `overture_places_peru_<versión>.parquet` (≈ 50 MB, 465 mil negocios) | 03/12/2026, versión 2026-11-18.0 | Abajo |
 
 **Padrón SUNAT.** Se actualiza a diario ([página oficial](https://www.sunat.gob.pe/descargaPRR/mrc137_padron_reducido.html)):

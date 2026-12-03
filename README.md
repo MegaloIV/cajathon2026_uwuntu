@@ -124,10 +124,12 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 | `GET` | `/enfen/status` | Estado vigente (`inactive`, `watch`, `alert`), magnitud esperada, fuente y fecha |
 | `PUT` | `/enfen/status` | **Demo:** fuerza el estado para mostrar el recálculo en pantalla |
 | `GET` | `/scenarios` | Probabilidades de `normal`, `heavy_rains`, `strong_nino`, `extreme_nino` |
-| `GET` | `/catalogs/business-types` · `/catalogs/zones` | Listas para los selectores |
-| `POST` | `/profile` | Conversación → perfil (meses fuertes, flojos, meses sin ingreso, gastos fijos, otros ingresos del hogar, cuotas de otros créditos) |
+| `GET` | `/catalogs/business-types` · `/catalogs/zones` | Listas para los selectores (padrón SUNAT procesado; sin él, las de demostración) |
+| `POST` | `/profile` | Conversación → perfil (meses fuertes, flojos, meses sin ingreso, gastos fijos, otros ingresos del hogar, cuotas de otros créditos). Sin LLM, perfil de ejemplo (`origin: "demo"`); si el LLM falla o tarda, **503** para mostrar el formulario manual |
 | `POST` | `/schedules` | **Funcionalidad crítica.** Devuelve los 3 cronogramas |
-| `POST` | `/schedules/explanation` | Explicación en lenguaje simple (prioridad baja: el mentor indicó que el cliente no necesita ver el detalle) |
+| `POST` | `/schedules/explanation` | Explicación en lenguaje simple (prioridad baja: el mentor indicó que el cliente no necesita ver el detalle). Con LLM `origin: "llm"`; sin LLM o si falla, plantilla (`origin: "template"`). Nunca falla por el LLM |
+| `GET` | `/evaluations/{evaluation_id}/plan-b` | Estado del plan B de una evaluación (`not_offered`, `offered`, `accepted`, `rejected`, `confirmed`), acciones posibles e historial |
+| `POST` | `/evaluations/{evaluation_id}/plan-b` | Registra `offer` (el asesor envía la simulación), `accept`/`reject` (decide el cliente) o `confirm` (el asesor, tras revisar sobreendeudamiento). Transición inválida → 409; evaluación no guardada → 404; sin base → 503 |
 | `POST` | `/restructuring/simulation` | Créditos que ya existen: compara reprogramar (`reschedule`) y refinanciar (`refinance`), para el cliente y para la Caja. Solo simula |
 | `POST` | `/portfolio/simulation` | Cartera sintética: fijo vs estacional vs estacional + plan B (atraso, refinanciaciones evitadas y VP) |
 | `GET` | `/planning/zones` | **Gerentes regionales:** riesgo climático por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y de cobranza |
@@ -265,9 +267,11 @@ Para créditos que **ya existen**, cuando el golpe ya llegó ([entrevista con el
 - Compara para los dos lados: cuota y costo total (cliente), VP y tiempo de recuperación (Caja). Siempre a pedido o con la aceptación del cliente.
 
 ### 6.6 Agente LLM (`agent/`)
-- `profile.py`: conversación → JSON validado con Pydantic (`strong_months`, `weak_months`, `typical_monthly_income`, `fixed_expenses`, `other_household_income` y `other_debt_payments`). Pregunta como el asesor: cuaderno de ventas, gastos del negocio y del hogar, créditos en otras entidades. Antes de enviar, **se eliminan nombres/documentos**.
-- `explanation.py`: recibe el cronograma elegido y lo explica en lenguaje simple.
-- Si no hay internet o falla la API → formulario manual del perfil y explicación por plantilla. La demo no depende del LLM.
+- `anonymize.py`: antes de cualquier llamada se reemplazan nombres (detectados por contexto: "me llamo", "señora", "mi esposo", "Rosa:"…), DNI (8 dígitos), RUC (11 dígitos que empiezan con 10/15/17/20), teléfonos y correos por marcas (`[nombre]`, `[DNI]`…). El LLM nunca recibe datos personales.
+- `llm.py`: el cliente del SDK `anthropic` se crea una vez al arrancar (`app.state.llm`), con timeout de 15 s y sin reintentos. Sin `LLM_API_KEY` o con `OFFLINE_MODE=true` no hay cliente y la API usa sus respaldos. Activa el respaldo del servidor (`fallbacks="default"`) por si el modelo declina.
+- `profile.py`: conversación → `ClientProfileModel` (meses fuertes, flojos y sin ingreso, ingreso típico, gastos del negocio y del hogar, otros ingresos del hogar, cuotas de otros créditos) con `client.beta.messages.parse(..., output_format=...)` y esfuerzo `low`, más hasta 5 notas para el asesor. Solo extrae: nunca decide la cuota.
+- `explanation.py`: cronograma elegido → explicación para el cliente con las cifras del optimizador; el plan B siempre como oferta que el cliente decide. Si el texto dice que el plan B "se activa solo", se descarta y se usa la plantilla.
+- Respaldo: `POST /profile` devuelve el perfil de ejemplo sin LLM, y **503** con un mensaje en español si el LLM falla o tarda, para que el frontend muestre el formulario manual. `POST /schedules/explanation` nunca falla por el LLM. La demo no depende del LLM.
 
 ### 6.7 Cartera y exposición (`domain/portfolio.py`, `domain/exposure.py`)
 - Misma cartera sintética con fijo / estacional / estacional + plan B → % en atraso en escenario Niño, **refinanciaciones evitadas** y VP para la Caja. Los refinanciados dañan la calidad de cartera y los incentivos del asesor.
@@ -299,7 +303,7 @@ Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior f
 - [ ] Período de gracia total y parcial (ciclo productivo, ingresos del hogar).
 - [ ] Plan B por zona, con disparador y recuperación.
 - [ ] Alerta temprana en `POST /schedules` y `GET /planning/zones` para gerentes regionales.
-- [ ] `POST /profile` y explicación con LLM (+ fallback).
+- [x] `POST /profile` y explicación con LLM (+ fallback).
 - [ ] Cartera sintética: comparación fijo / estacional / plan B, con refinanciaciones evitadas.
 - [ ] Exposición SUNAT × CENEPRED (GeoJSON).
 - [ ] Casos de demo de **giros y zonas distintos**, entre ellos uno agrícola con período de gracia y uno en zona de alto riesgo con alerta temprana, listos y probados.

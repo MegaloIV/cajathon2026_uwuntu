@@ -16,12 +16,12 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 | --- | --- | --- | --- | --- |
 | `seasonality` | BCRP (series de La Libertad por sector) + MIDAGRI | `bcrp_sectors.py`, `midagri_calendar.py` | 1 | Series nacionales por sector (INEI/BCRP) |
 | `base_probabilities` | ICEN (IGP) | `icen.py` | 1 | Tabla fija documentada como supuesto |
-| `enfen_adjustment` | Comunicados ENFEN | `enfen_bulletins.py` | 1 | Multiplicadores fijos documentados |
+| `enfen_adjustment` | Comunicados ENFEN | `enfen_bulletins.py` ✅ | 1 | Multiplicadores fijos documentados |
 | `zone_exposure` | CENEPRED / SIGRID | `cenepred.py` | 2 | Exposición por defecto; zonas de 2017 (INGEMMET) en alta |
 | `zone_monthly_risk` | SENAMHI PISCO + exposición | `pisco_rainfall.py` | 2 | Noviembre a abril fijo × exposición |
-| `shock` | BCRP (años análogos 1998, 2017, 2023) | `shock_analogs.py` (nuevo) | 2 | Tabla fija documentada como supuesto |
+| `shock` | BCRP (años análogos 1998, 2017, 2023) | `shock_analogs.py` ✅ | 2 | Tabla fija documentada como supuesto |
 | `supplier_business_type` | Padrón SUNAT + tabla manual | `sunat_registry.py` | 3 | Cada giro es su propio proveedor |
-| Catálogo de giros y zonas | Padrón SUNAT (descargado el 03/12/2026) | `sunat_registry.py` | 1 | — |
+| Catálogo de giros y zonas | Padrón SUNAT (descargado el 03/12/2026) y límites distritales HDX COD-AB + OSM | `districts.py`, `sunat_registry.py` ✅ | 1 | — |
 | Variabilidad del ingreso (σ) | BCRP / ENAHO / datos de la Caja | `income_variability.py` (nuevo) | 2 | Constantes actuales de `simulation.py` |
 
 ---
@@ -83,7 +83,7 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 
 - **Años análogos (§2.6), según el índice:** 1998 → `extreme_nino`; 2023 → `strong_nino`; **2017 → `heavy_rains`**, porque el ENFEN lo clasifica como Niño costero moderado aunque en Trujillo fue un desastre. `icen_summers.parquet` trae la clasificación de cada verano.
 - **Decisión pendiente (Matías):** con el mapeo de este documento, los Niños débiles cuentan como `heavy_rains`, y eso deja ese escenario en 32 %. Si los débiles (11 veranos) pasan a `normal`, queda `normal` 0.75 y `heavy_rains` 0.17. La fixture usaba 0.60 / 0.25 / 0.10 / 0.05.
-- **Hay un Niño costero extraordinario en curso** desde marzo de 2026 (ICEN 4.50 en septiembre). El estado ENFEN de respaldo de la API (`watch`) no lo refleja: lo corrige `enfen_bulletins.py` con el comunicado vigente.
+- **Hay un Niño costero extraordinario en curso** desde marzo de 2026 (ICEN 4.50 en septiembre). El estado ENFEN de respaldo de la API ahora sale del comunicado vigente (`enfen_bulletins.py`, §2.3).
 
 ### 2.3 `enfen_adjustment`: cómo cambian las probabilidades según el estado
 **Fuente:** **comunicados oficiales del ENFEN** ✅ `https://www.gob.pe/institucion/senamhi/colecciones/1308-comunicados-enfen` (PDF; leer con `pdfplumber`).
@@ -95,6 +95,19 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 Si no traen esa tabla: multiplicadores fijos por estado, documentados como supuesto.
 
 **Salida:** `enfen_adjustment.parquet` + tabla `enfen_status` en Supabase.
+
+**Resultado (03/12/2026, `scripts/enfen_bulletins.py`):**
+- **Fuente:** colección "Comunicados ENFEN" de gob.pe (SENAMHI): 108 PDF, de abril de 2020 a noviembre de 2026. 34 traen la tabla de probabilidades de la magnitud de El Niño costero (región Niño 1+2) para el verano diciembre–marzo; los de 2026 desde el N.° 17 solo la muestran en una figura.
+- **Vigente:** Comunicado Oficial ENFEN N.° 21-2026 (30/11/2026), "Alerta de El Niño Costero" → `alert`, magnitud `extraordinary`. Última tabla (N.° 16-2026): débil 0 %, moderado 7 %, fuerte 45 %, extraordinario 48 %. Copia en `data/fallback/enfen_status.json`, que la API usa como estado de respaldo.
+- **Estados:** No activo → `inactive`; Vigilancia / Alerta de El Niño costero → `watch` / `alert`. **Una vigilancia o alerta de La Niña costera es `inactive`**: para el Niño no hay aviso, y La Niña no trae las lluvias del norte que modela el motor.
+- **Multiplicadores** = prob_ENFEN / prob_base (ICEN), con La Niña y neutro → `normal`, débil y moderado → `heavy_rains`, fuerte → `strong_nino`, extraordinario → `extreme_nino`. Se promedian las tablas por verano y luego los veranos. Las tablas vienen en enteros: el multiplicador mínimo es 0.1.
+
+  | status | normal | heavy_rains | strong_nino | extreme_nino |
+  | --- | --- | --- | --- | --- |
+  | inactive (veranos 2022, 2023, 2025) | 1.419 | 0.448 | 0.100 | 0.100 |
+  | watch (**supuesto**: promedio de inactive y alert) | 0.750 | 0.885 | 3.053 | 4.010 |
+  | alert (veranos 2024, 2027) | 0.100 | 1.323 | 6.106 | 8.020 |
+- **Para el motor (Matías):** con alerta, el escenario extremo queda en 21 %, frente al 48 % de la tabla vigente, porque el ajuste depende solo del estado. Usar la tabla vigente pediría un cambio de `contract.py`.
 
 ### 2.4 `zone_exposure`: peligro de inundación o huaico por distrito (0 a 1)
 **Fuentes:**
@@ -129,8 +142,23 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 
 **Salida:** `shock.parquet` (`scenario`, `sector`, `drop`, `analog_year`).
 
+**Resultado (03/12/2026, `scripts/shock_analogs.py`):**
+- Series del BCRP de los 15 sectores; las nacionales desde 1994. Análogos según el ICEN: 1998 → `extreme_nino`, 2017 → `heavy_rains`, 2023 → `strong_nino`.
+- **Caída** = 1 − enero–abril real / esperado, con el esperado = enero–abril del año anterior × el crecimiento geométrico anual de los 3 años previos. Una caída negativa (creció más que su tendencia) queda en 0; `raw_drop` guarda el valor sin recortar.
+- **Supuestos:** agroexportación (serie hasta 2022) y turismo (hasta 2019) solo tienen 2017; sus escenarios fuerte y extremo se extrapolan con la razón entre escenarios de los sectores que los tienen (fuerte/lluvias 1.90; extremo/fuerte 1.44).
+- **Promedio entre sectores:** `heavy_rains` 0.051, `strong_nino` 0.097, `extreme_nino` 0.139 (orden correcto). **En 9 sectores el orden no se cumple uno por uno**: las series nacionales mezclan el Niño con la recesión y las protestas de 2023 y con la crisis asiática de 1998. Calzado, por ejemplo, queda en 0 / 0 / 0.075. Pesca solo cae en 1998 (0.67). Pendiente con Matías: forzar el orden (máximo acumulado) o usar series regionales.
+
 ### 2.7 `supplier_business_type`: contagio por proveedores (bloque 3)
 **Fuente:** padrón SUNAT (rubros por distrito) + una **tabla manual corta** (por ejemplo, calzado ← curtiembre y cuero). Solo para los giros de la demo.
+
+### 2.9 Catálogo de giros y zonas (padrón SUNAT)
+**Resultado (03/12/2026, `scripts/districts.py` y `scripts/sunat_registry.py`):**
+- **Zonas = los 84 distritos de La Libertad.** Límites de HDX COD-AB (IGN, 83 distritos, vigentes desde 2020) más **Alto Trujillo (130112)**, creado después: su polígono sale de OpenStreetMap (relación 21119880) y se resta de El Porvenir y Huanchaco. Los 84 UBIGEO coinciden con los del padrón. `districts.parquet` es GeoParquet (WKB, EPSG:4326) y sirve para cruzar con CENEPRED y Overture.
+- **Solo RUC 20 activos.** El padrón trae dirección solo para las personas jurídicas: de 12 millones de RUC 10 activos, solo 148 de La Libertad tienen UBIGEO. Se excluyen 1470 RUC 20 que no son negocios (Estado, iglesias, sindicatos, clubes, asociaciones sin giro). Quedan **43 107 empresas activas**.
+- **27 giros por palabras del nombre**, cada uno con su sector BCRP (§2.1). El 50 % queda en `other_business` ("Inversiones…", "Corporación…", "Servicios generales…", que no dicen el rubro). Minería usa la temporada de `manufacturing` porque no hay serie de minería; `CONSORCIO` se cuenta como construcción (casi siempre es obra pública).
+- **Validación (apartado 3 de la propuesta):** cuero y calzado son el 3.5 % de las empresas de El Porvenir, 1.1 % en Florencia de Mora, 0.7 % en La Esperanza y 0.1 % en el Cercado: unas 27 veces más concentrado (la propuesta, con el padrón del 24/11, decía 26).
+- **Privacidad:** las salidas son solo conteos por distrito y giro; nunca guardan RUC ni razón social.
+- **Salidas:** `districts.parquet`, `zones.parquet`, `business_types.parquet`, `sunat_companies.parquet` y la copia versionada `data/fallback/{business_types,zones}.json`. `scripts/load_catalogs.py` los carga en Supabase (`zones`, `business_types`, `zone_business_types`).
 
 ### 2.8 Variabilidad del ingreso (propuesta nueva)
 Hoy `simulation.py` usa constantes inventadas: ±20 % de un mes a otro y ±10 % de un año a otro. Se pueden calibrar así:
