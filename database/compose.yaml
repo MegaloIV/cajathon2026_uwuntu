@@ -23,16 +23,16 @@ services:
   duckdb-catalogo:
     profiles: ["etl"]
     image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+    # Con el usuario del host, para que el catálogo no quede como archivo de root en
+    # backend/data. En el VPS, si tu uid no es 1000: HOST_UID=$(id -u) en el .env.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /app
     command: ["uv", "run", "--no-project", "--with", "duckdb>=2.0,<3", "python", "build_catalog.py"]
     environment:
       DATA_DIR: /data
       DUCKDB_PATH: /data/duckdb/uwuntu.duckdb
-      UV_CACHE_DIR: /cache/uv
+      UV_CACHE_DIR: /tmp/uv-cache
     volumes:
       - ./duckdb:/app:ro
       - ${HOST_DATA_DIR:-../backend/data}:/data
-      - uv-cache:/cache/uv
 
-volumes:
-  uv-cache:

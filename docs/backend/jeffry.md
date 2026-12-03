@@ -15,9 +15,8 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
   - *Terminado cuando:* el equipo de React ve los endpoints en `/docs` y puede consumirlos.
 - [x] **`app/schemas/`**: modelos Pydantic de entrada y salida de cada endpoint. Son el contrato con el frontend: cualquier cambio se avisa antes del merge.
 - [x] **`app/domain/contract.py`, junto con Matías** (contrato del motor, sección 2 del README).
-- [ ] **Docker**: `backend/Dockerfile` (imagen uv, Python 3.13) y `compose.yaml` en la raíz que incluya `database/compose.yaml` y monte `backend/data` en `/data`.
+- [x] **Docker**: `backend/Dockerfile` (imagen uv, Python 3.13) y `compose.yaml` en la raíz que incluya `database/compose.yaml` y monte `backend/data` en `/data`.
   - *Terminado cuando:* `docker compose up` levanta la API y `/health` responde.
-  - *Estado:* archivos listos; CI construye la imagen y prueba `/health` en cada push (job `docker`). Falta probarlo en tu máquina.
 - [x] **Compartir la clave de dotenvx con Matías** por un enlace de un solo uso, y guardar un respaldo en tu gestor de contraseñas.
 
 ## Bloque 1 · Funcionalidad crítica
