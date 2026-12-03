@@ -1,0 +1,26 @@
+-- Plantilla de vista derivada. Copiar como NN_nombre.sql (NN = orden de ejecución).
+--
+-- Reglas:
+--   * Usar solo las vistas fuente (una por Parquet: nombre del archivo sin .parquet)
+--     u otras vistas derivadas con número menor.
+--   * Siempre CREATE OR REPLACE VIEW: el catálogo se reconstruye entero cada vez.
+--   * Nada de rutas absolutas: si se lee un archivo directo, ruta relativa a data/processed.
+--   * Si falta un Parquet del que depende, build_catalog.py la omite con un aviso.
+--   * SUNAT solo agregado por zona y rubro: ninguna vista expone RUC ni razón social.
+--
+-- Ejemplo: empresas activas por distrito y rubro, y qué peso tiene cada rubro en su distrito
+-- (apartado 3 de la propuesta). Sirve para cualquier giro y zona del padrón SUNAT.
+-- Supone un Parquet sunat_empresas.parquet con columnas distrito, rubro, activa.
+
+CREATE OR REPLACE VIEW empresas_por_distrito_rubro AS
+SELECT
+    distrito,
+    rubro,
+    count(*) FILTER (WHERE activa) AS empresas_activas,
+    round(
+        count(*) FILTER (WHERE activa)
+        / nullif(sum(count(*) FILTER (WHERE activa)) OVER (PARTITION BY distrito), 0),
+        4
+    ) AS proporcion_en_distrito
+FROM sunat_empresas
+GROUP BY distrito, rubro;
