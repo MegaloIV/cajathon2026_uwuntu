@@ -174,14 +174,15 @@ def classify_summers(icen: pd.Series, events: list[NinoEvent]) -> pd.DataFrame:
 
 
 def base_probabilities(summers: pd.DataFrame, downloaded_on: date) -> pd.DataFrame:
-    counts = summers["scenario"].value_counts().reindex(list(SCENARIOS), fill_value=0)
+    scenarios = [str(s) for s in summers["scenario"]]
+    counts = {s: scenarios.count(s) for s in SCENARIOS}
     n = len(summers)
     period = f"veranos {summers['summer'].min()}-{summers['summer'].max()}"
     return pd.DataFrame(
         {
             "scenario": list(SCENARIOS),
-            "probability": [round(int(counts[s]) / n, 4) for s in SCENARIOS],
-            "n_summers": [int(counts[s]) for s in SCENARIOS],
+            "probability": [round(counts[s] / n, 4) for s in SCENARIOS],
+            "n_summers": [counts[s] for s in SCENARIOS],
             "total_summers": n,
             "period": period,
             "source": SOURCE,
