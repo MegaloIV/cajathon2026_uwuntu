@@ -1,0 +1,77 @@
+# Revisión automática en cada push a main y en cada pull request.
+# Lo mismo que los hooks locales, más pyright, pytest y el build del frontend.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secretos:
+    name: Secretos y archivos prohibidos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: .githooks/revisar-secretos --todo
+
+  backend:
+    name: Backend (ruff, pyright, pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Dependencias (falla si uv.lock no está al día)
+        run: uv sync --locked
+      - name: Formato
+        run: uv run ruff format --check .
+      - name: Lint
+        run: uv run ruff check --output-format=github .
+      - name: Tipos
+        run: uv run pyright
+      - name: Tests
+        run: uv run pytest -m "not lento"
+
+  frontend:
+    name: Frontend (lint y build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - name: ¿Existe ya la base de Vite?
+        id: existe
+        working-directory: .
+        run: echo "si=$([ -f frontend/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v4
+        if: steps.existe.outputs.si == 'true'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v5
+        if: steps.existe.outputs.si == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - if: steps.existe.outputs.si == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.existe.outputs.si == 'true' && hashFiles('frontend/.prettierrc.json') != ''
+        run: pnpm exec prettier --check .
+      - if: steps.existe.outputs.si == 'true'
+        run: pnpm lint
+      - if: steps.existe.outputs.si == 'true'
+        run: pnpm build

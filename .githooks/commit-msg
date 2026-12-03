@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Valida el mensaje de commit: <tipo>(<ámbito>): <descripción en español>
+# Ver "Commits" en AGENTS.md.
+set -uo pipefail
+archivo="$1"
+primera=$(grep -v '^#' "$archivo" | head -n1)
+
+# Merges, reverts y fixups generados por git pasan tal cual
+case "$primera" in Merge\ * | Revert\ * | fixup!\ * | squash!\ * | amend!\ *) exit 0 ;; esac
+
+tipos='feat|fix|docs|refactor|test|perf|build|ci|chore|data'
+fallo=0
+if ! printf '%s' "$primera" | grep -qE "^($tipos)(\([a-z0-9-]+\))?!?: .+"; then
+  echo "  ✗ formato: <tipo>(<ámbito>): <descripción>   p. ej.  feat(motor): agrega restricción de VP" >&2
+  echo "    tipos: ${tipos//|/, }" >&2
+  fallo=1
+fi
+if [ "${#primera}" -gt 72 ]; then
+  echo "  ✗ la primera línea tiene ${#primera} caracteres (máximo 72)" >&2
+  fallo=1
+fi
+case "$primera" in *.) echo "  ✗ la primera línea no termina en punto" >&2; fallo=1 ;; esac
+if grep -qiE '^(Co-Authored-By:.*(claude|anthropic|copilot|cursor|openai|gemini)|.*Generated with)' "$archivo"; then
+  echo "  ✗ sin líneas de atribución a herramientas de IA" >&2
+  fallo=1
+fi
+
+[ "$fallo" -ne 0 ] && echo "Mensaje rechazado. Tu mensaje quedó en .git/COMMIT_EDITMSG para reutilizarlo." >&2
+exit "$fallo"
