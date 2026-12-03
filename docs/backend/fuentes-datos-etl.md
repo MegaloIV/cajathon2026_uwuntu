@@ -67,6 +67,24 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 
 **Salida:** `base_probabilities.parquet` (`scenario`, `probability`, `n_years`, `periodo`).
 
+**Resultado (03/12/2026, `scripts/icen.py`):**
+- **Fuente:** el IGP publica el ICEN oficial con la definición ENFEN 2024 (`http://met.igp.gob.pe/datos/ICEN.txt`, de 1950 a septiembre de 2026) y la **lista oficial de eventos El Niño costero con su magnitud** (`http://met.igp.gob.pe/datos/lista_eventos_ICEN.html`).
+- **Umbrales:** la nota técnica ENFEN 2024 no se puede descargar (403). Los de la nota de 2012 (débil desde 0.4, moderada desde 1.0, fuerte desde 1.7, extraordinaria desde 3.0, sostenida 3 meses) reproducen 23 de las 26 magnitudes oficiales; difieren 1965, 1993 y 2017. Por eso **manda la lista oficial**:
+  1. Un verano (diciembre a abril) es `normal` si no hay un Niño costero oficial activo en esos meses.
+  2. Si lo hay, su magnitud es la del ICEN máximo de ese verano, pero nunca mayor que la oficial del evento. Así, 1997 y 2015 (eventos que empiezan en abril) no cuentan como el evento entero.
+- **76 veranos (1951 a 2026):**
+
+  | Escenario | Probabilidad | Veranos |
+  | --- | --- | --- |
+  | `normal` | 0.605 | 46 |
+  | `heavy_rains` | 0.316 | 24 |
+  | `strong_nino` | 0.053 | 4: 1957, 1973, 2016, 2023 |
+  | `extreme_nino` | 0.026 | 2: 1983, 1998 |
+
+- **Años análogos (§2.6), según el índice:** 1998 → `extreme_nino`; 2023 → `strong_nino`; **2017 → `heavy_rains`**, porque el ENFEN lo clasifica como Niño costero moderado aunque en Trujillo fue un desastre. `icen_summers.parquet` trae la clasificación de cada verano.
+- **Decisión pendiente (Matías):** con el mapeo de este documento, los Niños débiles cuentan como `heavy_rains`, y eso deja ese escenario en 32 %. Si los débiles (11 veranos) pasan a `normal`, queda `normal` 0.75 y `heavy_rains` 0.17. La fixture usaba 0.60 / 0.25 / 0.10 / 0.05.
+- **Hay un Niño costero extraordinario en curso** desde marzo de 2026 (ICEN 4.50 en septiembre). El estado ENFEN de respaldo de la API (`watch`) no lo refleja: lo corrige `enfen_bulletins.py` con el comunicado vigente.
+
 ### 2.3 `enfen_adjustment`: cómo cambian las probabilidades según el estado
 **Fuente:** **comunicados oficiales del ENFEN** ✅ `https://www.gob.pe/institucion/senamhi/colecciones/1308-comunicados-enfen` (PDF; leer con `pdfplumber`).
 
