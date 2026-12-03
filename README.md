@@ -304,16 +304,19 @@ Si el tiempo no alcanza: **perfiles de temporada simples por giro y 3 escenarios
 ## 8. Cómo levantar el backend
 
 ```bash
+# en la raíz: generar .env desde .env.equipo (ver docs/entorno.md)
+npx -y @dotenvx/dotenvx@2.38.2 decrypt -f .env.equipo --stdout --no-armor --no-native > .env
+
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env              # completar API key del LLM y rutas
-python scripts/<fuente>.py        # generar data/processed/ (solo la primera vez)
-uvicorn app.main:app --reload     # http://localhost:8000/docs
-pytest
+uv sync                                          # dependencias (Python 3.13 lo descarga uv)
+uv run --group etl python scripts/<fuente>.py    # generar data/processed/ (solo la primera vez)
+uv run uvicorn app.main:app --reload             # http://localhost:8000/docs
+uv run pytest
 ```
 
-Variables de entorno principales (`.env.example`):
+Convenciones de código: [`backend/CONVENCIONES.md`](backend/CONVENCIONES.md). Guía general del repositorio: [`AGENTS.md`](AGENTS.md).
+
+Variables de entorno principales (`.env.equipo`):
 
 ```dotenv
 LLM_API_KEY=
@@ -333,7 +336,7 @@ TOPE_COSTO_TOTAL=0.05     # costo extra máximo para el cliente vs cuota fija
 
 ## 9. Convenciones del equipo
 
-- **Ramas:** `main` siempre funcional para la demo. Trabajo en `feat/<pieza>` (ej. `feat/optimizador`) y PR corto a `main`.
+- **Se trabaja en `main`**, que debe funcionar siempre para la demo: commits pequeños y `git pull --rebase` antes de cada push.
 - **Commits:** en español, imperativo: `agrega restricción de VP al optimizador`.
 - **Contrato primero:** cualquier cambio en `schemas/` se avisa al frontend antes de hacer merge.
 - **Tests mínimos obligatorios** en `domain/`: el optimizador siempre cumple `VP ≥ VP fijo` y `c_t ≥ c_min`; el plan B solo se activa con disparador.
