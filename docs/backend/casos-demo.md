@@ -1,6 +1,8 @@
 # Casos de demo del motor
 
-**Datos sintéticos** de `backend/tests/conftest.py`, no estimaciones para clientes reales. Regresión: `backend/tests/domain/test_demo_cases.py`. ENFEN `alert`, 1,000 trayectorias, semilla 2026, α=0.60 y β=0.30 de la fixture (no se sustituye α por el 0.40 propuesto por el experto). Plazo de 12 meses y TEA 35 %, salvo palta (30 %). Otros ingresos y otras cuotas: cero salvo donde se indican.
+**Datos sintéticos** de `backend/tests/conftest.py`, no estimaciones para clientes reales. Regresión: `backend/tests/domain/test_demo_cases.py`. ENFEN `alert`, 1,000 trayectorias, semilla 2026, α=0.40 y β=0.30 de la fixture. Plazo de 12 meses y TEA 35 %, salvo palta (30 %). Otros ingresos y otras cuotas: cero salvo donde se indican.
+
+Los montos son múltiplos de S/ 500 y caben en la capacidad del 40 % del saldo neto, sin el aviso «supera la capacidad de pago».
 
 P(atraso): probabilidad de atrasarse en algún mes del plazo, redondeada a dos decimales. VP en soles enteros, descontado a la TEA. Recuperación: primer mes en que los cobros descontados alcanzan el 50 % del monto.
 
@@ -10,13 +12,15 @@ El plan B solo se ofrece si las cuotas si acepta reducen estrictamente la P(atra
 
 **Qué cuenta:** cobrar más cuando vende permite recuperar antes; el plan B reduce el atraso bajo Niño fuerte y la alerta orienta al asesor.
 
-Entrada: `footwear`, `el_porvenir`, S/ 15,000 desde 2027-01; ingreso S/ 6,000, gastos S/ 2,500; fuertes [1, 2, 3, 12], flojos [6, 8, 9], sin meses sin ingreso (`shoemaker_request`).
+Entrada: `footwear`, `el_porvenir`, S/ 14,500 desde 2027-01; ingreso S/ 6,000, gastos S/ 2,500; fuertes [1, 2, 3, 12], flojos [6, 8, 9], sin meses sin ingreso (`shoemaker_request` con el monto sobrescrito en el caso).
 
 | Cronograma | P(atraso) normal | P(atraso) strong_nino | VP (S/) | Recuperación 50 % (mes) |
 | --- | ---: | ---: | ---: | ---: |
-| Fijo | 0.83 | 0.89 | 15,000 | 6 |
-| Estacional | 0.47 | 0.87 | 15,000 | 3 |
-| Plan B, si acepta | 0.47 | 0.78 | 15,000 | 6 |
+| Fijo | 0.81 | 0.88 | 14,500 | 6 |
+| Estacional | 0.45 | 0.79 | 14,500 | 5 |
+| Plan B, si acepta | 0.45 | 0.75 | 14,500 | 5 |
+
+Se relaja ε de 0.10 a 0.15. La Caja recupera el 50 % un mes antes con el estacional.
 
 Alerta media: las lluvias ya empezaron; recomienda un préstamo pequeño por 4 meses y crédito normal después.
 
@@ -43,8 +47,8 @@ Entrada: `seasonal_retail`, `trujillo_cercado`, S/ 12,000 desde 2027-01; ingreso
 | Cronograma | P(atraso) normal | P(atraso) strong_nino | VP (S/) | Recuperación 50 % (mes) |
 | --- | ---: | ---: | ---: | ---: |
 | Fijo | 0.58 | 0.62 | 12,000 | 6 |
-| Estacional | 0.49 | 0.53 | 12,000 | 7 |
-| Plan B (sin oferta; repite estacional) | 0.49 | 0.53 | 12,000 | 7 |
+| Estacional | 0.42 | 0.45 | 12,000 | 7 |
+| Plan B (sin oferta; repite estacional) | 0.42 | 0.45 | 12,000 | 7 |
 
 Se avisa que ε se relajó de 0.10 a 0.15. Mejorar el riesgo no implica recuperar antes en todos los negocios.
 
@@ -52,15 +56,15 @@ Se avisa que ε se relajó de 0.10 a 0.15. Mejorar el riesgo no implica recupera
 
 **Qué cuenta:** anticipar el plazo de un crédito nuevo antes de la temporada de riesgo.
 
-Entrada: `beach_tourism`, `florencia_de_mora`, S/ 8,000 desde 2026-07; ingreso S/ 5,500, gastos S/ 2,500; fuertes [1, 2, 12], flojos [6, 9], sin meses sin ingreso.
+Entrada: `beach_tourism`, `florencia_de_mora`, S/ 4,000 desde 2026-07; ingreso S/ 5,500, gastos S/ 2,500; fuertes [1, 2, 12], flojos [6, 9], sin meses sin ingreso.
 
 | Cronograma | P(atraso) normal | P(atraso) strong_nino | VP (S/) | Recuperación 50 % (mes) |
 | --- | ---: | ---: | ---: | ---: |
-| Fijo | 0.79 | 0.85 | 8,000 | 6 |
-| Estacional | 0.56 | 0.68 | 8,000 | 6 |
-| Plan B (sin oferta; repite estacional) | 0.56 | 0.68 | 8,000 | 6 |
+| Fijo | 0.54 | 0.60 | 4,000 | 6 |
+| Estacional | 0.44 | 0.53 | 4,000 | 6 |
+| Plan B (sin oferta; repite estacional) | 0.44 | 0.53 | 4,000 | 6 |
 
-Alerta baja: recomienda **6 meses**, antes de **enero de 2027**, cuando el riesgo sintético cruza el umbral 0.30 en esta zona. Se relaja ε a 0.30. El plan B se descarta porque las cuotas si acepta elevan la P(atraso) bajo Niño fuerte de 0.68 a 0.70. La tercera salida repite el estacional y se agrega el aviso: «El plan B no se ofrece: en esta zona no reduce el riesgo de atraso frente al cronograma estacional.» La historia es anticipar el plazo y ofrecer un plan B solo cuando reduce ese riesgo.
+Alerta baja: recomienda **6 meses**, antes de **enero de 2027**, cuando el riesgo sintético cruza el umbral 0.30 en esta zona. Se relaja ε a 0.30. El plan B se descarta porque las cuotas si acepta no reducen estrictamente la P(atraso) bajo Niño fuerte frente al estacional (0.53 redondeada). La tercera salida repite el estacional y se agrega el aviso: «El plan B no se ofrece: en esta zona no reduce el riesgo de atraso frente al cronograma estacional.» La historia es anticipar el plazo y ofrecer un plan B solo cuando reduce ese riesgo.
 
 ---
 

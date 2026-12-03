@@ -45,7 +45,7 @@ class Settings(BaseSettings):
 
     # Parámetros de la Caja (supuestos hasta que los defina)
     late_epsilon: float = 0.10
-    surplus_alpha: float = 0.60
+    surplus_alpha: float = 0.40
     capacity_beta: float = 0.30
     zone_alert_threshold: float = 0.30
     total_cost_cap: float = 0.05

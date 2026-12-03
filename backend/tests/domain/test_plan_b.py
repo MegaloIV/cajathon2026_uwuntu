@@ -124,6 +124,8 @@ def test_agricultural_accepted_schedule_respects_grace(
     req = replace(
         shoemaker_request,
         business_type="agriculture",
+        # Este monto conserva una mejora estricta del plan B con gracia parcial y α=0.40.
+        amount=18_000 if household_income else shoemaker_request.amount,
         profile=replace(
             shoemaker_request.profile,
             no_income_months=[1, 2],

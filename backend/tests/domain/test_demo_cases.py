@@ -14,7 +14,7 @@ from app.domain.metrics import balances, monthly_rate
 @pytest.fixture(params=["shoemaker", "avocado", "retail", "tourism"])
 def demo_case(request, shoemaker_request, ctx, parameters):
     cases = {
-        "shoemaker": shoemaker_request,
+        "shoemaker": replace(shoemaker_request, amount=14_500),
         "avocado": LoanRequest(
             "agriculture",
             "la_esperanza",
@@ -36,7 +36,7 @@ def demo_case(request, shoemaker_request, ctx, parameters):
         "tourism": LoanRequest(
             "beach_tourism",
             "florencia_de_mora",
-            8_000,
+            4_000,
             12,
             0.35,
             date(2026, 7, 1),
@@ -50,6 +50,7 @@ def demo_case(request, shoemaker_request, ctx, parameters):
 def test_demo_story(demo_case):
     name, req, result = demo_case
     fixed, seasonal, reserve = result.schedules
+    assert not any("supera la capacidad de pago" in notice for notice in result.notices)
     if name == "shoemaker":
         assert reserve.plan_b is not None
         assert reserve.p_late["strong_nino"] < seasonal.p_late["strong_nino"]
@@ -90,27 +91,27 @@ def test_demo_story(demo_case):
 # Cada fila de probabilidades sigue SCENARIOS; las filas son fijo, estacional y plan B.
 EXPECTED = {
     "shoemaker": (
-        [3180, 3389, 1465, 1445, 1688, 479, 945, 484, 486, 873, 1009, 1465],
-        [[0.83, 0.85, 0.89, 0.95], [0.47, 0.68, 0.87, 0.96], [0.47, 0.66, 0.78, 0.91]],
-        [15000, 15000, 15000],
-        [6, 3, 3],
+        [2120, 2260, 2044, 1169, 1341, 635, 1254, 645, 648, 1164, 1345, 2123],
+        [[0.81, 0.83, 0.88, 0.94], [0.45, 0.56, 0.79, 0.92], [0.45, 0.59, 0.75, 0.90]],
+        [14500, 14500, 14500],
+        [6, 5, 5],
     ),
     "avocado": (
-        [958, 958, 2796, 958, 1559, 958, 958, 41, 41, 41, 958, 958],
+        [958, 958, 958, 3177, 1210, 958, 958, 41, 41, 41, 958, 958],
         [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]],
         [10000, 10000, 10000],
         [6, 4, 4],
     ),
     "retail": (
-        [1371, 602, 947, 1258, 1141, 557, 1172, 1570, 1403, 942, 2101, 1172],
-        [[0.58, 0.60, 0.62, 0.65], [0.49, 0.51, 0.53, 0.55], [0.49, 0.51, 0.53, 0.55]],
+        [1255, 579, 1263, 1132, 1522, 557, 2296, 1272, 962, 942, 1145, 1172],
+        [[0.58, 0.60, 0.62, 0.65], [0.42, 0.43, 0.45, 0.48], [0.42, 0.43, 0.45, 0.48]],
         [12000, 12000, 12000],
         [6, 7, 7],
     ),
     "tourism": (
-        [1590, 673, 240, 579, 727, 1535, 781, 781, 781, 722, 582, 238],
-        [[0.79, 0.81, 0.85, 0.91], [0.56, 0.61, 0.68, 0.80], [0.56, 0.61, 0.68, 0.80]],
-        [8000, 8000, 8000],
+        [650, 391, 240, 391, 391, 391, 391, 391, 391, 391, 391, 238],
+        [[0.54, 0.55, 0.60, 0.70], [0.44, 0.47, 0.53, 0.65], [0.44, 0.47, 0.53, 0.65]],
+        [4000, 4000, 4000],
         [6, 6, 6],
     ),
 }

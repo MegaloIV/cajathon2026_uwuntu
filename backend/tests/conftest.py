@@ -114,7 +114,7 @@ def parameters() -> Parameters:
     # Mismos supuestos que .env.equipo hasta que la Caja los defina.
     return Parameters(
         late_epsilon=0.10,
-        surplus_alpha=0.60,
+        surplus_alpha=0.40,
         capacity_beta=0.30,
         zone_alert_threshold=0.30,
         total_cost_cap=0.05,
