@@ -146,6 +146,60 @@ def test_engine_runs_for_every_business_type_and_zone(tmp_path):
             assert len(result.schedules) == 3
 
 
+def test_supplier_table_without_file_keeps_identity(tmp_path):
+    _catalog(tmp_path)
+    data = load_data(tmp_path)
+    assert data.context.supplier_business_type == {"footwear": "footwear", "bakery": "bakery"}
+    assert "propio proveedor" in data.notices[0]
+
+
+def test_reads_supplier_table_from_fallback(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "supplier_business_types",
+        [{"business_type": "footwear", "supplier_business_type": "bakery"}],
+        where="fallback",
+    )
+    data = load_data(tmp_path)
+    assert data.context.supplier_business_type == {"footwear": "bakery", "bakery": "bakery"}
+    assert not any("proveedor" in n for n in data.notices)
+
+
+def test_invalid_supplier_rows_are_skipped_and_warned(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "supplier_business_types",
+        [
+            {"business_type": "footwear", "supplier_business_type": "leather"},  # no existe
+            {"business_type": "pottery", "supplier_business_type": "bakery"},  # no existe
+            {"business_type": "bakery", "supplier_business_type": "footwear"},
+            {"business_type": "bakery", "supplier_business_type": "bakery"},  # repetido
+        ],
+    )
+    data = load_data(tmp_path)
+    assert data.context.supplier_business_type == {"footwear": "footwear", "bakery": "footwear"}
+    warning = next(n for n in data.notices if "tabla de proveedores" in n)
+    assert "3 filas inválidas" in warning
+    assert "pottery ← bakery" in warning
+
+
+def test_supplier_table_without_columns_is_warned(tmp_path):
+    _catalog(tmp_path)
+    _write(tmp_path, "supplier_business_types", [{"giro": "footwear"}])
+    data = load_data(tmp_path)
+    assert data.context.supplier_business_type == {"footwear": "footwear", "bakery": "bakery"}
+    assert any("no tiene las columnas" in n for n in data.notices)
+
+
+def test_real_fallback_links_footwear_to_leather():
+    data = load_data(REAL_DATA)
+    assert data.context.supplier_business_type["footwear"] == "leather"
+    assert set(data.context.supplier_business_type) == {t.id for t in data.business_types}
+    assert not any("tabla de proveedores" in n for n in data.notices)
+
+
 @pytest.mark.skipif(
     not (REAL_DATA / "processed" / "business_types.parquet").is_file(),
     reason="sin catálogo SUNAT procesado (corre scripts/sunat_registry.py)",

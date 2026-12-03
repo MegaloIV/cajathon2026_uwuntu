@@ -1,0 +1,164 @@
+[
+ {
+  "business_type": "footwear",
+  "supplier_business_type": "leather",
+  "rationale": "Los talleres de calzado compran cuero, suelas y hormas a las curtiembres y a los proveedores de insumos de El Porvenir y La Esperanza: es el caso del apartado 3 de la propuesta.",
+  "source": "Benites Gutiérrez et al. (2023), «Los clústeres como alternativa estratégica para la competitividad de las pymes: caso industria cuero y calzado en Perú», Revista de Métodos Cuantitativos para la Economía y la Empresa 35: 136-156; co-ubicación en el padrón SUNAT"
+ },
+ {
+  "business_type": "leather",
+  "supplier_business_type": "livestock",
+  "rationale": "Las curtiembres procesan cueros de vacuno y caprino que salen de los camales y de la crianza de ganado.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "bakery",
+  "supplier_business_type": "food_processing",
+  "rationale": "El insumo principal es la harina de trigo, que viene de los molinos (giro de molinos y alimentos) y no del agro local: casi todo el trigo es importado.",
+  "source": "Midagri (DGESEP), citado por Agraria.pe el 04/10/2022: la producción nacional de trigo cubre cerca del 9 % de la demanda; el resto se importa y lo muelen los molinos"
+ },
+ {
+  "business_type": "apparel",
+  "supplier_business_type": "apparel",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor. Las telas e hilos llegan de Lima o del extranjero, o de textileras que ya están en el mismo giro.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "furniture",
+  "supplier_business_type": "furniture",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor. Los aserraderos y madereras ya están en el mismo giro.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "printing",
+  "supplier_business_type": "printing",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor. El papel y la tinta llegan de Lima o del extranjero.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "metalworking",
+  "supplier_business_type": "metalworking",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor. El acero llega de Lima o del extranjero; su demanda viene de la minería y la agroindustria.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "food_processing",
+  "supplier_business_type": "agriculture",
+  "rationale": "Los molinos de arroz (piladoras) y los ingenios dependen de la cosecha de arroz y caña de los valles de La Libertad.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "agroexport",
+  "supplier_business_type": "agriculture",
+  "rationale": "Las agroexportadoras empacan palta, espárrago y arándano de los fundos propios y de productores del valle.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "agriculture",
+  "supplier_business_type": "agriculture",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor. Semillas y fertilizantes ya están en el mismo giro.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "livestock",
+  "supplier_business_type": "food_processing",
+  "rationale": "El alimento balanceado es el principal insumo de la crianza de pollos y cerdos; sus plantas caen en molinos y alimentos (palabra ALIMENT).",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "fishing",
+  "supplier_business_type": "fishing",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "mining",
+  "supplier_business_type": "mining",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "hardware_store",
+  "supplier_business_type": "construction",
+  "rationale": "Dependencia de demanda, no de insumo: la ferretería vende sobre todo a obras y constructoras; si la construcción para, sus ventas caen.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "construction",
+  "supplier_business_type": "construction",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor. Ladrilleras y concreteras ya están en el mismo giro.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "transport",
+  "supplier_business_type": "transport",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "lodging_tourism",
+  "supplier_business_type": "lodging_tourism",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "restaurant",
+  "supplier_business_type": "agriculture",
+  "rationale": "Los restaurantes compran a diario verduras, arroz y limón del agro; en el Niño costero de 2017 esos precios se dispararon por cultivos perdidos y vías cortadas. La pesca sería el proveedor de las cevicherías.",
+  "source": "INEI, Informe Técnico N.° 04, Variación de los Indicadores de Precios de la Economía, marzo 2017: alimentos +2.85 % por el Niño costero, con menos limón y hortalizas del norte por las vías cortadas"
+ },
+ {
+  "business_type": "health",
+  "supplier_business_type": "health",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "education",
+  "supplier_business_type": "education",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "automotive",
+  "supplier_business_type": "automotive",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "professional_services",
+  "supplier_business_type": "professional_services",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "personal_services",
+  "supplier_business_type": "personal_services",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "grocery",
+  "supplier_business_type": "general_trade",
+  "rationale": "Las bodegas y minimarkets se abastecen de distribuidoras y mayoristas (comercio en general).",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "general_trade",
+  "supplier_business_type": "general_trade",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "manufacturing_other",
+  "supplier_business_type": "manufacturing_other",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor.",
+  "source": "supuesto"
+ },
+ {
+  "business_type": "other_business",
+  "supplier_business_type": "other_business",
+  "rationale": "Sin un proveedor claro dentro de los 27 giros del catálogo: es su propio proveedor. El nombre no dice el rubro.",
+  "source": "supuesto"
+ }
+]

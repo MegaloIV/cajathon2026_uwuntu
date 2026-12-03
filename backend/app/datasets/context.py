@@ -18,6 +18,7 @@ Tablas que se leen (columnas mínimas):
 - shock: scenario, sector, drop                            (scripts/shock_analogs.py)
 - zone_exposure: zone, exposure                            (scripts/cenepred.py)
 - zone_monthly_risk: zone, month, risk                     (riesgo por zona y mes)
+- supplier_business_types: business_type, supplier_business_type  (tabla manual, fallback/)
 """
 
 import logging
@@ -222,11 +223,11 @@ def load_data(data_dir: Path) -> LoadedData:
         )
         for r in zones_table.to_dict("records")
     )
+    supplier_issues: list[str] = []
     context = DataContext(
         seasonality=_seasonality(data_dir, types, assumed),
         zone_exposure=exposure,
-        # Contagio por proveedores (bloque 3): por ahora cada giro es su propio proveedor.
-        supplier_business_type={t.id: t.id for t in types},
+        supplier_business_type=_suppliers(data_dir, types, assumed, supplier_issues),
         shock=_shock(data_dir, types, assumed),
         zone_monthly_risk=_monthly_risk(data_dir, exposure, assumed),
         base_probabilities=_probabilities(data_dir, assumed),
@@ -235,7 +236,47 @@ def load_data(data_dir: Path) -> LoadedData:
     notices = []
     if assumed:
         notices.append("Supuestos mientras falta la fuente: " + "; ".join(assumed) + ".")
+    notices.extend(supplier_issues)
     logger.info("Contexto real: %d giros, %d zonas", len(types), len(zones))
     return LoadedData(
         context=context, business_types=types, zones=zones, is_demo=False, notices=notices
     )
+
+
+def _suppliers(
+    data_dir: Path,
+    types: tuple[CatalogBusinessType, ...],
+    assumed: list[str],
+    issues: list[str],
+) -> dict[str, str]:
+    """Giro → giro proveedor (contagio) desde la tabla manual; identidad si falta.
+
+    Solo se usan las filas cuyos dos giros están en el catálogo; las demás se avisan.
+    """
+    identity = {t.id: t.id for t in types}
+    table = read_table(data_dir, "supplier_business_types")
+    if table is None:
+        assumed.append("cada giro es su propio proveedor (sin tabla de proveedores)")
+        return identity
+    if not {"business_type", "supplier_business_type"} <= set(table.columns):
+        issues.append(
+            "La tabla de proveedores no tiene las columnas business_type y "
+            "supplier_business_type: cada giro queda como su propio proveedor."
+        )
+        return identity
+    links: dict[str, str] = {}
+    invalid: list[str] = []
+    for giro, supplier in zip(
+        table["business_type"].astype(str), table["supplier_business_type"].astype(str), strict=True
+    ):
+        if giro in identity and supplier in identity and giro not in links:
+            links[giro] = supplier
+        else:
+            invalid.append(f"{giro} ← {supplier}")
+    if invalid:
+        logger.warning("Filas inválidas en la tabla de proveedores: %s", ", ".join(invalid))
+        issues.append(
+            f"La tabla de proveedores tiene {len(invalid)} filas inválidas (giro fuera del "
+            f"catálogo o repetido), que no se usan: {', '.join(invalid)}."
+        )
+    return identity | links
