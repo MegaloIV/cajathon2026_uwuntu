@@ -39,12 +39,15 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 ## Bloque 2 · Demo completa
 
 - [ ] **Agente LLM** (`app/agente/`):
-  - `perfil.py`: conversación → `PerfilCliente` con `client.messages.parse(..., output_format=...)`, `claude-opus-5-5`, esfuerzo `low` y timeout de unos 15 s. Antes de enviar, quitar nombres y documentos (DNI, RUC).
+  - `perfil.py`: conversación → `PerfilCliente` (incluye **meses sin ingreso** del ciclo productivo y **otros ingresos del hogar**) con `client.messages.parse(..., output_format=...)`, `claude-opus-5-5`, esfuerzo `low` y timeout de unos 15 s. Antes de enviar, quitar nombres y documentos (DNI, RUC).
   - `explicacion.py`: cronograma → explicación en lenguaje simple.
   - Respaldo si falla: error claro para que el frontend muestre el formulario manual, y explicación por plantilla.
   - Endpoints `POST /perfil` y `POST /cronogramas/explicacion`.
 - [ ] **Exposición** 🔁: ETL `scripts/cenepred.py` (susceptibilidad a inundación y huaico por zona), cruce con `sunat_empresas` usando geopandas → `data/processed/exposicion_zona.parquet` y GeoJSON. `GET /exposicion` real, para todas las zonas del catálogo.
-- [ ] **Cartera sintética**: cargar los datos de la Caja (o generarlos con las fuentes públicas si no traen giro y zona) en Supabase. Función `cargar_cartera()` para el backtest de Matías y `POST /cartera/simulacion` conectado.
+- [ ] **Riesgo por zona × mes** (`riesgo_zona_mes` del contexto): exposición de la zona × temporada de lluvias (noviembre a abril en el norte) × probabilidad de escenario → `data/processed/riesgo_zona_mes.parquet`.
+- [ ] **`GET /planificacion/zonas`** para gerentes regionales: llama a `planificar_zonas` de Matías (mock mientras tanto), con filtro por región o agencia.
+- [ ] **`alerta_temprana` y `periodo_gracia`** en los esquemas de `POST /cronogramas` y aviso al equipo de React del cambio de nombres (`estacional`, `estacional_plan_b`).
+- [ ] **Cartera sintética**: cargar los datos de la Caja (o generarlos con las fuentes públicas si no traen giro y zona; incluir clientes **sin RUC**) en Supabase. Función `cargar_cartera()` para el backtest de Matías y `POST /cartera/simulacion` conectado.
 - [ ] **Guardar cada evaluación** en Supabase **sin bloquear** la respuesta: si falla, se registra en el log y se responde igual.
 - [ ] **Estado ENFEN de respaldo** en `data/fallback/` (último comunicado) y respuestas de ejemplo para `OFFLINE_MODE=true`.
 - [ ] **Despliegue en el VPS**: Docker y Compose instalados, `.env` descifrado con la clave como variable de entorno, catálogo DuckDB construido, API detrás de HTTPS (Caddy o el proxy que tenga el VPS) y URL entregada al equipo de React.
@@ -64,10 +67,12 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 | --- | --- | --- |
 | `generar_cronogramas` y `probabilidades_escenarios` | Bloque 1 | `Resultado` de prueba con la forma del contrato |
 | Backtest de cartera (`domain/cartera.py`) | Bloque 2 | Mock de `/cartera/simulacion` |
+| `planificar_zonas` | Bloque 2 | Mock de `/planificacion/zonas` |
 
 ## Lo que Matías necesita de ti
 | Qué | Cuándo | Mientras tanto, él usa |
 | --- | --- | --- |
 | `tipos.py` acordado | Bloque 0 | — (se hace juntos) |
 | Estacionalidad por giro, `prob_base`, `ajuste_enfen` reales | Bloque 1 | Fixture `ContextoDatos` sintético |
+| `riesgo_zona_mes` real | Bloque 2 | Fixture con riesgo alto de noviembre a abril |
 | Cartera sintética cargada | Bloque 2 | Cartera sintética generada en el test |

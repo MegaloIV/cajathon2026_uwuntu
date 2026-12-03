@@ -8,6 +8,7 @@ Dueño de: `backend/app/domain/` (salvo `tipos.py`, compartido) y `backend/tests
 - `domain/` **no importa FastAPI, Pydantic ni la base de datos**: solo NumPy, SciPy y `tipos.py`. Todo se prueba con pytest y se puede usar desde un notebook.
 - La simulación usa **semilla fija** (`np.random.default_rng(p.seed)`): mismos números en cada corrida de la demo.
 - El LLM **no** decide la cuota: el motor recibe un `PerfilCliente` ya armado.
+- **Factores internos en el cronograma, externos en el plan B** ([entrevista con el mentor](../entrevista-mentor.md)): el cronograma estacional se optimiza en el escenario normal; el Niño nunca baja las cuotas por adelantado.
 
 ---
 
@@ -25,38 +26,47 @@ Dueño de: `backend/app/domain/` (salvo `tipos.py`, compartido) y `backend/tests
 
 - [ ] **`domain/escenarios.py` → `probabilidades_escenarios(estado, ctx)`**: `prob_base` × `ajuste_enfen[estado]`, normalizado para que sume 1.
   - *Tests:* suma 1, y pasar de `no_activo` a `alerta` sube las probabilidades de Niño.
-- [ ] **`domain/temporada.py` + `domain/flujo.py`**: ingreso esperado mes a mes = ingreso típico × estacionalidad del giro, ajustado con los meses fuertes y flojos del perfil (promedio ponderado entre el giro y el cliente). Golpe por escenario = `golpe[escenario][giro]`, escalado por `exposicion_zona`.
+- [ ] **`domain/temporada.py` + `domain/flujo.py`**: ingreso esperado mes a mes = ingreso típico × estacionalidad del giro, ajustado con los meses fuertes y flojos del perfil (promedio ponderado entre el giro y el cliente). Los `meses_sin_ingreso` tienen ingreso del negocio cero. **Ingreso del hogar** = negocio + `otros_ingresos_hogar`. Golpe por escenario = `golpe[escenario][giro]`, escalado por `exposicion_zona`.
 - [ ] **`domain/simulacion.py`**: Monte Carlo vectorizado → arreglo `(escenario, trayectoria, mes)` de **excedente = ingreso − gastos fijos**. Unas 1000 trayectorias, sin bucles de Python por trayectoria.
   - *Tests:* misma semilla, mismo resultado; la media converge al flujo esperado.
-- [ ] **`domain/optimizador.py`**: `scipy.optimize.linprog(method="highs")` con las restricciones de [STACK.md §6.2](../../STACK.md):
+- [ ] **`domain/optimizador.py`** (cronograma **estacional**, en el **escenario normal**): `scipy.optimize.linprog(method="highs")` con las restricciones de [STACK.md §6.2](../../STACK.md):
   - `VP ≥ VP fijo`;
   - `c_t ≤ cuantil_ε(excedente_t)`;
   - `c_t ≤ α·E[excedente_t]`;
+  - `c_t ≥ β·E[excedente_t]` en meses con ingreso (no dejar liquidez ociosa);
   - `c_t ≥ c_min`;
   - `Σc ≤ (1+tope)·Σ fija`.
 
   El objetivo es **maximizar la holgura mínima**. Si no hay solución, relajar ε por pasos y devolver el aviso.
   - *Tests obligatorios:* **siempre `VP ≥ VP fijo` y `c_t ≥ c_min`**, y un caso sin solución que se relaja.
 - [ ] **P(atraso) por escenario**: con las trayectorias, el porcentaje en que alguna cuota supera el excedente del mes. También la versión ponderada por las probabilidades de los escenarios.
-- [ ] **`generar_cronogramas(sol, estado, ctx, p)`**: arma el `Resultado` con **fijo** y **flexible** (el de plan B puede ir igual al flexible hasta el bloque 2).
+- [ ] **`generar_cronogramas(sol, estado, ctx, p)`**: arma el `Resultado` con **fijo** y **estacional** (el de plan B puede ir igual al estacional, y `alerta_temprana` en `None`, hasta el bloque 2).
   - *Terminado cuando:* corre en **menos de 5 s** con 1000 trayectorias y 36 meses, medido en un test.
 
 **✅ Integración 1 (con Jeffry):** `POST /cronogramas` real de punta a punta. Cambiar el ENFEN cambia probabilidades y cronogramas.
 
 ## Bloque 2 · Demo completa
 
-- [ ] **`domain/plan_b.py`**: cronograma **flexible + plan B**.
+- [ ] **`domain/gracia.py`**: período de gracia en los `meses_sin_ingreso` del ciclo productivo.
+  - **Parcial** (solo intereses) si `otros_ingresos_hogar − gastos` cubre los intereses; si no, **total**.
+  - El capital se recupera desde la cosecha, manteniendo `VP ≥ VP fijo`.
+  - *Tests:* sin meses sin ingreso no hay gracia; con gracia se cumple el VP; la parcial paga exactamente los intereses.
+- [ ] **`domain/plan_b.py`**: cronograma **estacional + plan B**, de reserva.
+  - Solo se arma si la zona supera `umbral_alerta_zona` en algún mes del plazo; si no, `plan_b` va en `None` y el cronograma es igual al estacional.
+  - Meses activables: la temporada de lluvias (`riesgo_zona_mes`).
   - Disparador: alerta del ENFEN **o** emergencia en la zona.
   - Durante los meses activos, cuota = `c_min`; la diferencia se recupera en los **meses fuertes del giro**, manteniendo `VP ≥ VP fijo`.
   - Nunca aumenta el monto prestado.
-  - *Tests:* sin disparador no se activa; con disparador cumple VP y `c_min`.
-- [ ] **`domain/cartera.py`** 🔁: backtest de la cartera sintética con fijo / flexible / flexible + plan B → % en atraso en el escenario Niño y VP para la Caja de cada uno. Debe correr la cartera completa en un tiempo razonable para la demo (vectorizar por cliente si hace falta).
+  - *Tests:* sin disparador no se activa; con disparador cumple VP y `c_min`; en zona de bajo riesgo no hay plan B.
+- [ ] **`domain/alerta.py`**: alerta temprana. Si el plazo se cruza con meses de `riesgo_zona_mes ≥ umbral_alerta_zona`, devolver el nivel, los meses de riesgo y el **plazo máximo para terminar antes de la temporada**, con la recomendación (capital de trabajo corto, préstamo pequeño durante las lluvias, normal después). **Nunca niega el crédito.**
+- [ ] **`domain/cartera.py`** 🔁: backtest de la cartera sintética con fijo / estacional / estacional + plan B → % en atraso en el escenario Niño, **refinanciaciones evitadas** y VP para la Caja de cada uno. Debe correr la cartera completa en un tiempo razonable para la demo (vectorizar por cliente si hace falta).
+- [ ] **`domain/planificacion.py`** 🔁 → `planificar_zonas(...)`: por zona × mes, riesgo, cartera expuesta, `factor_meta_colocacion` (menor en meses de riesgo de zonas expuestas) y `peso_cobranza`. Es la vista que más valoró el mentor, para los gerentes regionales.
 - [ ] **Validar el motor en todos los giros × zonas** del catálogo SUNAT, con los datos reales de Jeffry (test parametrizado):
   - **siempre** (si falla, es un error): `VP ≥ VP fijo`, `c_t ≥ c_min`, 3 cronogramas, menos de 5 s;
-  - **se espera** (si no se cumple, se revisa y se explica): el flexible baja la P(atraso) en el escenario Niño frente al fijo, y el plan B la baja todavía más.
+  - **se espera** (si no se cumple, se revisa y se explica): el estacional baja la P(atraso) en el escenario normal frente al fijo, y el plan B la baja en el escenario Niño.
   - Salida: un reporte de qué combinaciones no mejoran y por qué (por ejemplo, giros sin temporada marcada).
-- [ ] **Casos de demo**: elegir 3 o 4 empresas de **giros y zonas distintos** (temporada agrícola, comercio de campaña, turismo, una zona muy expuesta y otra poco expuesta) que muestren bien la diferencia entre cronogramas. Dejarlos como tests de regresión con los números esperados.
-- [ ] **Revisar los supuestos** (`EPSILON_ATRASO`, `ALFA_EXCEDENTE`, `TOPE_COSTO_TOTAL`) y anotar cuáles se pueden explicar en la demo y cuáles faltan definir con la Caja.
+- [ ] **Casos de demo**: elegir 3 o 4 negocios de **giros y zonas distintos** (uno agrícola con período de gracia, comercio de campaña, una zona muy expuesta con alerta temprana y otra poco expuesta) que muestren bien la diferencia entre cronogramas. Dejarlos como tests de regresión con los números esperados.
+- [ ] **Revisar los supuestos** (`EPSILON_ATRASO`, `ALFA_EXCEDENTE`, `BETA_CAPACIDAD`, `UMBRAL_ALERTA_ZONA`, `TOPE_COSTO_TOTAL`) y anotar cuáles se pueden explicar en la demo y cuáles faltan definir con la Caja.
 
 **✅ Integración 2 (con Jeffry y el equipo de React):** ensayo completo de los 4 puntos de la demo.
 
@@ -74,10 +84,11 @@ Dueño de: `backend/app/domain/` (salvo `tipos.py`, compartido) y `backend/tests
 | `tipos.py` acordado | Bloque 0 | — (se hace juntos) |
 | Clave de dotenvx para tu `.env` ([entorno.md](../entorno.md)) | Bloque 0 | El motor no la necesita: corre con la fixture |
 | `ContextoDatos` real (estacionalidad, `prob_base`, `ajuste_enfen`, exposición) | Bloque 1 | Fixture sintética de `conftest.py` |
+| `riesgo_zona_mes` real (CENEPRED + temporada de lluvias) | Bloque 2 | Fixture: zonas de riesgo alto de noviembre a abril |
 | Cartera sintética cargada | Bloque 2 | Cartera generada en el test |
 
 ## Lo que Jeffry necesita de ti
 | Qué | Cuándo |
 | --- | --- |
 | `generar_cronogramas` y `probabilidades_escenarios` funcionando con la fixture | Bloque 1 |
-| Backtest de cartera (`domain/cartera.py`) | Bloque 2 |
+| Backtest de cartera y `planificar_zonas` | Bloque 2 |

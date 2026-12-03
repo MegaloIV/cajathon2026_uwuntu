@@ -6,15 +6,19 @@
 
 Este README explica **cómo vamos a trabajar el backend**. El documento completo de la propuesta está en [`Propuesta_NEG-01_UWUNTU.md`](Propuesta_NEG-01_UWUNTU.md) (versión Markdown del PDF).
 
+> **Actualizado tras la entrevista con el mentor:** el Niño ya no baja las cuotas del cronograma base, se agrega el período de gracia, la alerta temprana y la vista de planificación regional. Detalle y motivos en [`docs/entrevista-mentor.md`](docs/entrevista-mentor.md).
+
 ---
 
 ## 1. Qué tiene que hacer el backend
 
-El backend es el motor: recibe lo que el analista ingresa en la visita y devuelve **tres cronogramas** (fijo, flexible conservador y flexible con plan B), cada uno con su **probabilidad de atraso por escenario climático** y el **valor presente (VP) para la Caja**.
+El backend es el motor: recibe lo que el analista ingresa en la visita y devuelve **tres cronogramas** (fijo, estacional y estacional con plan B), cada uno con su **probabilidad de atraso por escenario climático** y el **valor presente (VP) para la Caja**, más una **alerta temprana** si la zona tiene alto riesgo climático durante el plazo.
+
+Sirve para **cualquier negocio, formal o informal**: el giro y la zona los declara el asesor, y los datos de SUNAT solo dan contexto agregado por zona y rubro.
 
 ### Funcionalidad crítica (lo que **tiene** que funcionar en vivo)
 
-> El analista ingresa **giro, zona, monto, plazo y la conversación** con el cliente. En **menos de un minuto** recibe tres cronogramas con la probabilidad de atraso de cada uno en cada escenario y el VP para la Caja.
+> El analista ingresa **giro, zona, monto, plazo y la conversación** con el cliente. En **menos de un minuto** recibe tres cronogramas con la probabilidad de atraso de cada uno en cada escenario, el VP para la Caja y, si corresponde, la alerta temprana de su zona.
 
 Las bases (5.2) exigen al menos **3/5 en funcionalidad crítica** para optar a premio. Todo lo demás es secundario frente a esto.
 
@@ -23,10 +27,13 @@ Las bases (5.2) exigen al menos **3/5 en funcionalidad crítica** para optar a p
 - **El LLM no decide la cuota.** Solo convierte la conversación en un perfil y explica el resultado. La cuota la decide el optimizador.
 - **No es un modelo supervisado de "mejor cuota"**: no hay datos con la respuesta correcta (casi todo se pagó con cuota fija). Usamos IA para pronosticar flujo y simular, y optimización para decidir.
 - **VP para la Caja ≥ VP con cuota fija**, garantizado por construcción.
-- **Siempre hay cuota mínima** (hábito de pago).
-- **El plan B solo se activa con un disparador externo** (alerta ENFEN o emergencia en la zona), nunca a pedido del cliente.
+- **Siempre hay cuota mínima** (hábito de pago), salvo en un **período de gracia** justificado por el ciclo productivo.
+- **Factores internos en el cronograma, factores externos en el plan B.** La temporada del giro, el ciclo productivo y los ingresos del hogar se planifican en el cronograma base. El Niño y las lluvias **no bajan las cuotas por adelantado**: si el Niño no llega, el cliente pagaría poco teniendo liquidez y ese dinero se desvía.
+- **El plan B solo se activa con un disparador externo** (alerta ENFEN o emergencia en la zona) y **solo en zonas con alta probabilidad de impacto**, nunca a pedido del cliente.
+- **Capacidad de pago del hogar**: se considera el ingreso de la unidad familiar (por ejemplo, el negocio del cónyuge), no solo el del titular.
+- **No se exige RUC**: la mayoría de microempresarios es informal.
 - **Privacidad:** el agente no recibe nombres ni documentos. SUNAT solo se usa agregado por zona y rubro.
-- **La exposición de una zona sirve para diseñar el cronograma, nunca para negar el crédito.**
+- **La exposición de una zona sirve para diseñar el crédito (plazo y cronograma), nunca para negarlo.**
 
 ---
 
@@ -73,6 +80,7 @@ backend/
 │   │   ├── perfil.py
 │   │   ├── cronogramas.py
 │   │   ├── cartera.py
+│   │   ├── planificacion.py
 │   │   └── exposicion.py
 │   ├── schemas/                # modelos Pydantic de entrada/salida (contrato con frontend)
 │   ├── domain/                 # lógica pura, sin FastAPI → testeable
@@ -81,10 +89,13 @@ backend/
 │   │   ├── flujo.py            # pronóstico del flujo por giro × zona (bayesiano jerárquico)
 │   │   ├── simulacion.py       # Monte Carlo: ~1000 trayectorias por cliente y escenario
 │   │   ├── optimizador.py      # cronograma con restricciones de probabilidad
-│   │   ├── plan_b.py           # disparador y recuperación en meses fuertes
+│   │   ├── gracia.py           # período de gracia total o parcial por ciclo productivo
+│   │   ├── plan_b.py           # disparador por zona y recuperación en meses fuertes
+│   │   ├── alerta.py           # alerta temprana: plazo recomendado antes de la temporada de riesgo
 │   │   ├── metricas.py         # VP, P(atraso), costo total
 │   │   ├── exposicion.py       # SUNAT × CENEPRED por zona y rubro proveedor
-│   │   └── cartera.py          # backtest de toda la cartera sintética
+│   │   ├── cartera.py          # backtest de toda la cartera sintética
+│   │   └── planificacion.py    # riesgo por zona × mes para gerentes regionales
 │   └── agente/
 │       ├── perfil.py           # conversación → perfil estructurado (JSON)
 │       └── explicacion.py      # cronograma → explicación en lenguaje simple
@@ -112,10 +123,11 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 | `PUT` | `/enfen/estado` | **Demo:** fuerza el estado para mostrar el recálculo en pantalla |
 | `GET` | `/escenarios` | Probabilidades de `normal`, `lluvias_fuertes`, `nino_fuerte`, `nino_extraordinario` |
 | `GET` | `/catalogos/giros` · `/catalogos/zonas` | Listas para los selectores |
-| `POST` | `/perfil` | Conversación → perfil (meses fuertes, flojos, gastos fijos) |
+| `POST` | `/perfil` | Conversación → perfil (meses fuertes, flojos, meses sin ingreso, gastos fijos, otros ingresos del hogar) |
 | `POST` | `/cronogramas` | **Funcionalidad crítica.** Devuelve los 3 cronogramas |
-| `POST` | `/cronogramas/explicacion` | Explicación en lenguaje simple para el cliente |
-| `POST` | `/cartera/simulacion` | Cartera sintética: fijo vs flexible vs flexible + plan B |
+| `POST` | `/cronogramas/explicacion` | Explicación en lenguaje simple (prioridad baja: el mentor indicó que el cliente no necesita ver el detalle) |
+| `POST` | `/cartera/simulacion` | Cartera sintética: fijo vs estacional vs estacional + plan B (atraso, refinanciaciones evitadas y VP) |
+| `GET` | `/planificacion/zonas` | **Gerentes regionales:** riesgo climático por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y de cobranza |
 | `GET` | `/exposicion` | GeoJSON por zona: % de cartera en zonas/rubros proveedores expuestos |
 | `GET` | `/health` | Healthcheck |
 
@@ -124,16 +136,19 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 ```jsonc
 // request
 {
-  "giro": "calzado",
-  "zona": "el_porvenir",
+  "giro": "cultivo_palta",           // cualquier giro del catálogo
+  "zona": "chao",                    // cualquier zona del catálogo
   "monto": 15000,
   "plazo_meses": 12,
   "tea": 0.35,
-  "perfil": {                       // salida de POST /perfil (o editado por el analista)
-    "meses_fuertes": [3, 4, 11, 12],
-    "meses_flojos": [1, 2, 6],
+  "mes_inicio": "2027-01",
+  "perfil": {                        // salida de POST /perfil (o editado por el analista)
+    "meses_fuertes": [7, 8, 9],
+    "meses_flojos": [3, 4],
+    "meses_sin_ingreso": [1, 2, 3, 4, 5, 6],   // ciclo productivo: sin ingreso del negocio
     "ingreso_mensual_tipico": 6000,
-    "gastos_fijos": 2500
+    "gastos_fijos": 2500,
+    "otros_ingresos_hogar": 900      // p. ej. bodega del cónyuge
   }
 }
 ```
@@ -143,15 +158,22 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 {
   "escenarios": { "normal": 0.15, "lluvias_fuertes": 0.25, "nino_fuerte": 0.35, "nino_extraordinario": 0.25 },
   "estado_enfen": "alerta",
+  "alerta_temprana": {                    // null si la zona no tiene riesgo alto durante el plazo
+    "nivel": "alta",                      // "baja" | "media" | "alta"
+    "meses_riesgo": ["2027-01", "2027-02", "2027-03"],
+    "plazo_max_recomendado": 6,           // para terminar de pagar antes de la temporada de lluvias
+    "recomendacion": "Capital de trabajo a 6 meses; préstamo pequeño durante las lluvias y el normal después."
+  },
   "cronogramas": [
     {
-      "tipo": "fijo",                       // "fijo" | "flexible" | "flexible_plan_b"
-      "cuotas": [{ "mes": "2027-01", "monto": 1480.2 }],
+      "tipo": "fijo",                       // "fijo" | "estacional" | "estacional_plan_b"
+      "cuotas": [{ "mes": "2027-01", "monto": 1480.2, "solo_intereses": false }],
+      "periodo_gracia": null,               // { "tipo": "total" | "parcial", "meses": ["2027-01", ...] }
       "vp_caja": 15000.0,
       "costo_total_cliente": 17762.4,
       "p_atraso": { "normal": 0.04, "lluvias_fuertes": 0.11, "nino_fuerte": 0.27, "nino_extraordinario": 0.41 },
       "p_atraso_ponderada": 0.23,
-      "plan_b": null                        // en flexible_plan_b: { "disparador": ..., "cuota_minima": ..., "meses_recuperacion": [...] }
+      "plan_b": null                        // en estacional_plan_b: { "disparador": ..., "zona": ..., "meses_activables": [...], "cuota_minima": ..., "meses_recuperacion": [...] }
     }
   ],
   "tiempo_calculo_ms": 2100
@@ -192,6 +214,7 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 ### 6.2 Flujo del negocio (`domain/flujo.py`, `domain/temporada.py`)
 - Modelo **jerárquico bayesiano** por giro × zona: con poca info del cliente se apoya en el perfil del giro; con más info, se ajusta al cliente.
 - Si el cliente no sabe describir sus meses → perfil del **rubro dominante en su zona** (SUNAT).
+- **Ingreso del hogar** = ingreso del negocio + otros ingresos del hogar (cónyuge u otro negocio). Los **meses sin ingreso** del ciclo productivo (por ejemplo, de la siembra a la cosecha) tienen ingreso del negocio cero.
 - Golpe del escenario = exposición de **su zona** + exposición de **su rubro proveedor** (ej.: zapatero de Alto Trujillo depende de curtiembres de El Porvenir).
 - Empresas más nuevas (RUC más alto) → más dispersión.
 - Salida: **distribución**, no un número.
@@ -201,22 +224,29 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 - Excedente = ingreso − gastos fijos.
 
 ### 6.4 Optimizador (`domain/optimizador.py`)
+**El cronograma base (estacional) se optimiza en el escenario normal**: con la temporada del giro, el ciclo productivo y los ingresos del hogar. El Niño no entra aquí; entra en el plan B (6.5). La P(atraso) de cada escenario climático se calcula después para mostrarla.
+
 Variables: cuota `c_t` de cada mes. Restricciones:
 
 | Regla | Formulación |
 | --- | --- |
 | Caja no pierde valor | `VP(c) ≥ VP(cuota fija)` |
-| Cuota pagable en todos los caminos | `P(c_t > excedente_t) ≤ ε` (ε lo fija la Caja). Con muestras: `c_t ≤ cuantil_ε(excedente_t)` → queda **lineal** |
+| Cuota pagable | `P(c_t > excedente_t) ≤ ε` en el escenario normal (ε lo fija la Caja). Con muestras: `c_t ≤ cuantil_ε(excedente_t)` → queda **lineal** |
 | Cuota ≤ % del excedente proyectado | `c_t ≤ α · E[excedente_t]` |
-| Hábito de pago | `c_t ≥ c_min` |
+| **Cuota acorde a la capacidad** | `c_t ≥ β · E[excedente_t]` en meses con ingreso: no dejar liquidez ociosa que se desvíe |
+| Hábito de pago | `c_t ≥ c_min`, salvo en el período de gracia |
+| Período de gracia | **total**: `c_t = 0`; **parcial**: `c_t = intereses del mes`, en los meses sin ingreso del ciclo productivo. Parcial si los otros ingresos del hogar cubren los intereses |
 | Costo acotado | `Σ c_t ≤ (1 + tope) · Σ cuota_fija` |
 
 Objetivo sugerido: minimizar P(atraso) ponderada (o maximizar holgura mínima). Si el problema es infactible, se relaja ε y se informa al analista. Debe resolver en **segundos**.
 
-Tres salidas: **fijo** (francés), **flexible conservador** (optimizador sin plan B), **flexible + plan B**.
+Tres salidas: **fijo** (francés), **estacional** (optimizador, sin plan B) y **estacional + plan B**.
 
 ### 6.5 Plan B (`domain/plan_b.py`)
+- Es un plan **de reserva, pactado desde el inicio**: el cronograma no cambia mientras no haya disparador.
+- **Solo para zonas con alta probabilidad de impacto** (`UMBRAL_ALERTA_ZONA`): el Niño no afecta a todo el país por igual.
 - Disparador: ENFEN en **alerta** **o** zona en **estado de emergencia** (se combina con lluvia local PISCO para no depender solo del aviso nacional).
+- Meses activables: la **temporada de lluvias** (en el norte, de noviembre a marzo o abril).
 - Durante los meses activos: cuota = `c_min`.
 - La diferencia se recupera en los **meses fuertes del giro**, manteniendo `VP ≥ VP fijo`.
 - No aumenta el monto prestado ni abre crédito nuevo.
@@ -227,8 +257,13 @@ Tres salidas: **fijo** (francés), **flexible conservador** (optimizador sin pla
 - Si no hay internet o falla la API → formulario manual del perfil y explicación por plantilla. La demo no depende del LLM.
 
 ### 6.7 Cartera y exposición (`domain/cartera.py`, `domain/exposicion.py`)
-- Misma cartera sintética con fijo / flexible / flexible + plan B → % en atraso en escenario Niño y VP para la Caja.
+- Misma cartera sintética con fijo / estacional / estacional + plan B → % en atraso en escenario Niño, **refinanciaciones evitadas** y VP para la Caja. Los refinanciados dañan la calidad de cartera y los incentivos del asesor.
 - Mapa: qué parte de la cartera depende de zonas y rubros proveedores en peligro de inundación.
+
+### 6.8 Alerta temprana y planificación regional (`domain/alerta.py`, `domain/planificacion.py`)
+- **Alerta temprana (créditos nuevos):** si la zona supera `UMBRAL_ALERTA_ZONA` y el plazo se cruza con la temporada de riesgo, se recomienda el **plazo máximo para terminar de pagar antes de las lluvias**, un préstamo pequeño durante las lluvias y el normal después. Es una **recomendación** para el asesor: nunca niega el crédito.
+- **Planificación (gerente de negocios y regionales):** por zona × mes, riesgo climático, cartera expuesta y un **ajuste sugerido de la meta de colocación** (menor en meses de riesgo en zonas expuestas) y del **peso de la cobranza**. Considera las campañas (Navidad, Día de la Madre, Fiestas Patrias).
+- **Usuarios:** la planificación es para los gerentes; el asesor ve una versión **simple** (semáforo de la zona, producto recomendado y cronograma).
 
 ---
 
@@ -248,11 +283,13 @@ Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior f
 - [ ] `PUT /enfen/estado` recalcula.
 
 ### Fase 2 — Demo completa
-- [ ] Plan B con disparador y recuperación.
+- [ ] Período de gracia total y parcial (ciclo productivo, ingresos del hogar).
+- [ ] Plan B por zona, con disparador y recuperación.
+- [ ] Alerta temprana en `POST /cronogramas` y `GET /planificacion/zonas` para gerentes regionales.
 - [ ] `POST /perfil` y explicación con LLM (+ fallback).
-- [ ] Cartera sintética: comparación fijo / flexible / plan B.
+- [ ] Cartera sintética: comparación fijo / estacional / plan B, con refinanciaciones evitadas.
 - [ ] Exposición SUNAT × CENEPRED (GeoJSON).
-- [ ] Caso de demo: **taller de calzado en El Porvenir** listo y probado.
+- [ ] Casos de demo de **giros y zonas distintos**, entre ellos uno agrícola con período de gracia y uno en zona de alto riesgo con alerta temprana, listos y probados.
 
 ### Fase 3 — Mejoras si sobra tiempo
 - [ ] Modelo jerárquico bayesiano (PyMC) en lugar de perfiles simples.
@@ -285,10 +322,12 @@ DATA_DIR=./data/processed
 OFFLINE_MODE=false        # true → usa data/fallback y desactiva el LLM
 EPSILON_ATRASO=0.10       # umbral de probabilidad de atraso por mes
 ALFA_EXCEDENTE=0.60       # cuota máxima como % del excedente proyectado
+BETA_CAPACIDAD=0.30       # cuota mínima como % del excedente en meses con ingreso
+UMBRAL_ALERTA_ZONA=0.30   # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
 TOPE_COSTO_TOTAL=0.05     # costo extra máximo para el cliente vs cuota fija
 ```
 
-> Los valores de `EPSILON_ATRASO`, `ALFA_EXCEDENTE` y `TOPE_COSTO_TOTAL` son **supuestos** hasta que la Caja los defina.
+> Los valores de `EPSILON_ATRASO`, `ALFA_EXCEDENTE`, `BETA_CAPACIDAD`, `UMBRAL_ALERTA_ZONA` y `TOPE_COSTO_TOTAL` son **supuestos** hasta que la Caja los defina.
 
 ---
 
@@ -311,7 +350,9 @@ Cada respuesta cambia lo que construimos. Mientras no lleguen, trabajamos con el
 | --- | --- | --- |
 | 1 | ¿Los datos sintéticos traen **giro y zona** de cada cliente + historial de pagos mes a mes? | Los generamos nosotros con las fuentes públicas |
 | 2 | ¿El ajuste pactado se trata como **condición original** o como **reprogramación**? | Condición original; el backend no modela provisiones |
-| 3 | ¿Qué **indicador** define que un cronograma es mejor: mora a 30 días, pérdida esperada, VP o retención? | P(atraso) ponderada por escenario + VP; el objetivo del optimizador es configurable |
+| 3 | ¿Qué **indicador** define que un cronograma es mejor: mora a 30 días, pérdida esperada, VP o retención? | P(atraso) ponderada por escenario + VP + refinanciaciones evitadas (lo que el mentor destacó); el objetivo del optimizador es configurable |
+| 4 | ¿La Caja ofrece **período de gracia** en capital de trabajo o solo en crédito agrícola? | Se permite cuando el perfil tiene meses sin ingreso |
+| 5 | ¿Qué **roles** usan la herramienta? La autenticación tiene `analista` y `supervisor` | Se agrega un rol de gerente (regional o de negocios) para la planificación |
 
 Otras dependencias:
 - Internet en el hub para ENFEN y LLM → hay **respaldo con datos guardados** (`OFFLINE_MODE`).
