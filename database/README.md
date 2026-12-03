@@ -53,14 +53,25 @@ Supabase está desplegado en la nube: **no tiene contenedor** en nuestro Docker 
 Cada cambio de tablas es un archivo SQL en `supabase/migrations/`, creado y aplicado con la CLI de Supabase (vía `npx`, no hace falta instalarla). **Nadie cambia tablas a mano desde el dashboard.**
 
 ```bash
-npx supabase login                                 # una vez, abre el navegador
-npx supabase link --project-ref <PROJECT-REF>      # una vez por máquina; pide la contraseña de la BD
-npx supabase migration new crear_catalogos         # crea supabase/migrations/<fecha>_crear_catalogos.sql
-npx supabase db push                               # aplica a Supabase las migraciones que falten
-npx supabase migration list                        # ver cuáles están aplicadas
+npx supabase migration new create_catalogs              # crea supabase/migrations/<fecha>_create_catalogs.sql
+
+# Sin login ni link: con DATABASE_URL del .env (desde la raíz del repositorio)
+set -a; . ./.env; set +a
+npx supabase db push --remote="$DATABASE_URL" --dry-run # qué se aplicaría
+npx supabase db push --remote="$DATABASE_URL"           # aplica las que falten
+npx supabase migration list --remote="$DATABASE_URL"    # cuáles están aplicadas
 ```
 
-Supabase registra las migraciones aplicadas en su esquema `supabase_migrations`, así que `db push` nunca repite una.
+- Supabase registra las migraciones aplicadas en su esquema `supabase_migrations`, así que `db push` nunca repite una.
+- **Antes de aplicar, `--dry-run`**, y probar el SQL en un Postgres desechable si la migración es grande. Una migración aplicada **no se edita**: se corrige con otra nueva.
+- **Primero a `main`, después a Supabase**: si alguien aplica una migración que no está en `main`, el `db push` de los demás falla porque la base tiene una versión que su carpeta no tiene.
+- Nombres de tablas, columnas y valores en inglés, iguales a los del contrato de la API ([`backend/CONVENCIONES.md` §4](../backend/CONVENCIONES.md#4-estilo-de-código)).
+
+| Migración | Qué crea |
+| --- | --- |
+| `20261203000001_perfiles` | `perfiles` (1:1 con `auth.users`), su RLS y el trigger que la llena al registrarse |
+| `20261203000002_rol_gerente_regional` | Roles de gerencia en `perfiles.rol` |
+| `20261203000003_create_base` | `zones`, `business_types`, `zone_business_types` (conteo SUNAT agregado), `enfen_status` (historial) con la vista `enfen_status_current`, y `evaluations`. RLS: con sesión se leen catálogos, ENFEN y las evaluaciones propias; solo la API escribe |
 
 ### Comprobar la conexión
 
