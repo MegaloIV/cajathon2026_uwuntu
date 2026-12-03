@@ -21,7 +21,7 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 | `zone_monthly_risk` | SENAMHI PISCO + exposición | `pisco_rainfall.py` | 2 | Noviembre a abril fijo × exposición |
 | `shock` | BCRP (años análogos 1998, 2017, 2023) | `shock_analogs.py` (nuevo) | 2 | Tabla fija documentada como supuesto |
 | `supplier_business_type` | Padrón SUNAT + tabla manual | `sunat_registry.py` | 3 | Cada giro es su propio proveedor |
-| Catálogo de giros y zonas | Padrón SUNAT (ya descargado el 24/11/2026) | `sunat_registry.py` | 1 | — |
+| Catálogo de giros y zonas | Padrón SUNAT (descargado el 03/12/2026) | `sunat_registry.py` | 1 | — |
 | Variabilidad del ingreso (σ) | BCRP / ENAHO / datos de la Caja | `income_variability.py` (nuevo) | 2 | Constantes actuales de `simulation.py` |
 
 ---
@@ -71,7 +71,7 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 **Fuentes:**
 - **CENEPRED / SIGRID** ✅ `https://sigrid.cenepred.gob.pe/`: capas de susceptibilidad a inundación y a movimientos en masa (huaicos).
 - **INGEMMET**, estudio de la quebrada San Ildefonso ✅ `https://app.ingemmet.gob.pe/biblioteca/pdf/Repo-1937-31.pdf`: zonas afectadas en 2017, para validar.
-- **Overture Maps** (ya descargado, versión del 18/11/2026): ubicación de negocios.
+- **Overture Maps** (versión 2026-11-18.0, todo Perú, descargada el 03/12/2026): ubicación de negocios. En esta versión el rubro está en `taxonomy.primary` y `basic_category`, y casi ningún negocio trae región: el distrito sale de cruzar las coordenadas con los límites distritales.
 
 **Cálculo:** por distrito, la proporción de **negocios** (Overture) en zonas de susceptibilidad alta o muy alta. Si no se cruzan puntos, usar la proporción de área. Si hay dos capas, tomar el máximo. Validación: El Porvenir, Florencia de Mora, Trujillo y Víctor Larco (afectados en 2017) deben salir altos.
 

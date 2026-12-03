@@ -191,14 +191,14 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 
 | Script | Fuente | Salida | Prioridad |
 | --- | --- | --- | --- |
-| `sunat_registry.py` | Padrón reducido RUC (ya descargado 24/11/2026) | empresas activas por distrito × rubro | Alta |
+| `sunat_registry.py` | Padrón reducido RUC (descargado el 03/12/2026) | empresas activas por distrito × rubro | Alta |
 | `bcrp_sectors.py` | BCRP síntesis La Libertad / BCRPData | índice mensual por sector → temporada por giro | Alta |
 | `enfen_bulletins.py` | Comunicados ENFEN | estado vigente (+ copia en `data/fallback/`) | Alta |
 | `icen.py` | ICEN (IGP) | serie histórica → probabilidades base de escenarios | Alta |
 | `cenepred.py` | CENEPRED / SIGRID | susceptibilidad a inundación/huaico por zona | Media |
 | `midagri_calendar.py` | MIDAGRI SIEA | calendario agrícola regional | Media |
 | `pisco_rainfall.py` | SENAMHI PISCO (NetCDF) | lluvia por zona en años análogos 1998, 2017, 2023 | Media |
-| `overture.py` | Overture Maps (18/11/2026) | negocios visibles donde SUNAT no llega | Baja |
+| `overture.py` | Overture Maps, Perú (versión 2026-11-18.0) | negocios visibles donde SUNAT no llega | Baja |
 | `enaho.py` | INEI ENAHO | ingresos de independientes por oficio (verificar muestra) | Baja |
 | `synthetic_portfolio.py` | Datos sintéticos de la Caja | clientes normalizados (giro, zona, historial) | **Bloqueante** |
 
