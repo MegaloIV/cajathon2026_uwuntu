@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 03/12/2026 | [Sustento para el comité de créditos](#2026-12-03-sustento-para-el-comité-de-créditos) | Nuevo |
 | 03/12/2026 | [Fase del ciclo en `POST /schedules`](#2026-12-03-fase-del-ciclo-en-post-schedules) | Nuevo |
 | 03/12/2026 | [Acción `revert` en el plan B](#2026-12-03-acción-revert-en-el-plan-b) | Nuevo |
 | 03/12/2026 | [La API pide sesión de Supabase Auth](#2026-12-03-la-api-pide-sesión-de-supabase-auth) | **Acción requerida** |
@@ -31,6 +32,31 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | — | [Cambios propuestos tras la entrevista del ciclo del negocio](#propuestos-no-implementar-todavía) | Propuesto |
 
 ---
+
+## 2026-12-03: Sustento para el comité de créditos
+
+**Nuevo.** Decisión 4 de la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md): el asesor lleva la propuesta al comité, y si el cronograma no es una cuota igual cada mes, tiene que explicar por qué. Este sustento tiene más prioridad que la explicación para el cliente.
+
+- **Endpoint nuevo:** `POST /api/v1/schedules/committee-report`. El cuerpo es **el mismo de `POST /schedules`**, más `chosen_schedule` (`fixed`, `seasonal` o `seasonal_plan_b`; por defecto, `seasonal`): el cronograma que el asesor propone.
+- **Respuesta:**
+  ```json
+  {
+    "text": "Giro: Panadería y pastelería, en El Porvenir (Trujillo). …\n\nSe propone un crédito de S/ 8,000.00 …\n\nFrente a la cuota fija, la probabilidad de atraso baja de 36% a 21% …",
+    "origin": "template",
+    "chosen_schedule": "seasonal_plan_b",
+    "cycle": { "…": "igual que en POST /schedules" },
+    "capacity": [
+      {"month": "2026-12", "expected_surplus": 3475.79, "max_installment": 2085.47, "installment": 1661.68, "phase": "peak"}
+    ],
+    "zone_main_activity": "Construcción e inmobiliaria (28% de las empresas con giro identificado en el padrón SUNAT)",
+    "sources": ["Padrón reducido RUC de SUNAT, agregado por zona y giro …", "…"]
+  }
+  ```
+- **`text`** son 2 a 4 párrafos, separados por `\n\n`: el negocio y su zona con las fuentes, la fase del ciclo, la cuota máxima de cada mes y la comparación con la cuota fija (P(atraso), VP para la Caja y recuperación). Con LLM, `origin: "llm"`; sin LLM o si falla, sale de una plantilla (`origin: "template"`). **Nunca falla por el LLM.**
+- **`capacity`** sirve para una tabla o un gráfico de barras: por mes, la cuota máxima (`max_installment`) frente a la cuota propuesta (`installment`), coloreada por `phase`.
+- **`zone_main_activity`** es `null` cuando la zona tiene menos de 30 empresas identificadas en el padrón.
+- **Para mostrar:** una vista **“Sustento para el comité”** desde la pantalla de los cronogramas, con el texto (copiable o imprimible), la tabla de `capacity` y las fuentes al pie. Es una herramienta del asesor: no mostrarla en lo que se enseña al cliente.
+- Tarda lo mismo que `POST /schedules` y, con LLM, unos segundos más: mostrar un indicador de carga.
 
 ## 2026-12-03: Fase del ciclo en `POST /schedules`
 
@@ -171,4 +197,3 @@ Salen de la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md#
 | Propuesta | Qué cambiaría en el frontend |
 | --- | --- |
 | `evaluation_month` en el perfil | Un campo más en el formulario: el mes en que se evalúa al cliente (por defecto, el actual) |
-| Sustento para el comité de créditos | Una vista o un documento para imprimir que explique por qué el cronograma no es una cuota igual cada mes |

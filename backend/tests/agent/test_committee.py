@@ -1,0 +1,126 @@
+"""Sustento para el comité de créditos: cifras del motor, redacción del LLM o plantilla."""
+
+import dataclasses
+from datetime import date
+from typing import cast
+
+import pytest
+
+from app.agent.committee import (
+    CommitteeFacts,
+    build_facts,
+    committee_report,
+    template_report,
+)
+from app.agent.cycle import business_cycle, phases
+from app.domain.cash_flow import expected_surplus
+from app.domain.contract import SCENARIOS, LoanRequest, ScheduleType
+from app.domain.engine import generate_schedules
+from app.domain.season import monthly_factors
+from tests.agent.fake_llm import fake_llm, server_error, timeout_error
+
+
+def _facts(
+    req: LoanRequest,
+    ctx,
+    parameters,
+    chosen: ScheduleType = "seasonal",
+    activity: tuple[str, float] | None = None,
+) -> CommitteeFacts:
+    result = generate_schedules(req, "alert", ctx, parameters)
+    factors = monthly_factors(req.profile, ctx.seasonality[req.business_type])
+    return build_facts(
+        request=req,
+        result=result,
+        chosen=chosen,
+        cycle=business_cycle(factors, date(2026, 12, 3)),
+        cycle_phases={m + 1: phase for m, phase in enumerate(phases(factors))},
+        normal_surplus=expected_surplus(req, ctx)[SCENARIOS.index("normal")],
+        surplus_alpha=parameters.surplus_alpha,
+        business_type="Calzado",
+        sector="footwear",
+        zone="El Porvenir",
+        province="Trujillo",
+        zone_exposure=0.99,
+        main_activity=activity,
+        enfen_source="Comunicado Oficial ENFEN N.° 21-2026",
+        is_demo=False,
+    )
+
+
+@pytest.fixture
+def facts(shoemaker_request, ctx, parameters) -> CommitteeFacts:
+    return _facts(shoemaker_request, ctx, parameters, activity=("Construcción", 0.28))
+
+
+def test_facts_come_from_the_engine(facts, shoemaker_request):
+    assert facts.chosen.kind == "seasonal"
+    assert facts.fixed.kind == "fixed"
+    assert len(facts.capacity) == shoemaker_request.term_months
+    for month in facts.capacity:
+        assert month.max_installment == pytest.approx(
+            max(0.0, 0.60 * month.expected_surplus), abs=0.02
+        )
+    assert facts.zone_main_activity is not None
+    assert facts.zone_main_activity.startswith("Construcción (28%")
+
+
+def test_template_covers_profile_cycle_capacity_and_comparison(facts):
+    text = template_report(facts)
+    paragraphs = text.split("\n\n")
+    assert len(paragraphs) == 3
+    assert "El Porvenir" in paragraphs[0]
+    assert "cuero y calzado" in paragraphs[0]  # sector del BCRP en español
+    assert "Construcción" in paragraphs[0]
+    assert "diciembre de 2026" in paragraphs[0]  # mes de la evaluación
+    assert "cuota máxima (60% del excedente esperado)" in paragraphs[1]
+    assert "Frente a la cuota fija" in paragraphs[2]
+    assert "alerta (Comunicado" in paragraphs[2]
+
+
+def test_plan_b_is_presented_as_an_offer(shoemaker_request, ctx, parameters):
+    facts = _facts(shoemaker_request, ctx, parameters, chosen="seasonal_plan_b")
+    if not facts.chosen.plan_b_offered:
+        pytest.skip("El motor no ofrece plan B en este caso")
+    assert "se aplica solo si lo acepta" in template_report(facts)
+
+
+def test_without_llm_uses_template(facts):
+    text, origin = committee_report(None, facts)
+    assert (text, origin) == (template_report(facts), "template")
+
+
+def test_llm_only_writes_with_the_engine_figures(facts):
+    llm, messages = fake_llm(text="El cliente tiene un taller de calzado en El Porvenir.")
+    text, origin = committee_report(llm, facts)
+    assert origin == "llm"
+    assert text.startswith("El cliente tiene")
+    sent = messages.sent_text()
+    assert "No cambies, recalcules ni propongas cuotas" in sent
+    assert "Cronograma propuesto: estacional" in sent
+    assert "Probabilidad de atraso: cuota fija" in sent
+
+
+def test_facts_have_no_personal_data():
+    fields = {f.name for f in dataclasses.fields(CommitteeFacts)}
+    assert not fields & {"name", "client_name", "dni", "ruc", "document"}
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"error": timeout_error()},
+        {"error": server_error()},
+        {"stop_reason": "max_tokens"},
+        {"text": " "},
+        {"text": "Con la alerta, el plan B se activa automáticamente."},
+    ],
+)
+def test_llm_failure_falls_back_to_template(facts, kwargs):
+    llm, _ = fake_llm(**kwargs)
+    assert committee_report(llm, facts) == (template_report(facts), "template")
+
+
+def test_unknown_schedule_is_a_value_error(shoemaker_request, ctx, parameters):
+    with pytest.raises(ValueError, match="no devolvió"):
+        _facts(shoemaker_request, ctx, parameters, chosen=cast(ScheduleType, "weekly"))

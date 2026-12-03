@@ -46,7 +46,7 @@ nada su cronograma no cambia. Nunca digas que el plan B se activa solo o automá
 con la explicación."""
 
 # El plan B nunca "se activa solo": si el texto lo dice, se usa la plantilla.
-_AUTOMATIC_PLAN_B = re.compile(
+AUTOMATIC_PLAN_B = re.compile(
     r"(?<!no )\bse\s+(?:activa|activará|aplica|aplicará)\s+"
     r"(?:sol[oa]\b|autom[áa]ticamente|de\s+oficio)",
     re.IGNORECASE,
@@ -100,12 +100,23 @@ def explain_for_client(
 
 
 def _llm_explanation(llm: LLM, schedule: ScheduleToExplain) -> str:
+    text = complete_text(llm, SYSTEM_PROMPT, build_user_message(schedule))
+    if AUTOMATIC_PLAN_B.search(text):
+        raise LLMError("el LLM presentó el plan B como automático")
+    return text
+
+
+def complete_text(llm: LLM, system_prompt: str, user_message: str) -> str:
+    """Texto del LLM para un mensaje; `LLMError` si falla, se corta o no devuelve texto.
+
+    La comparten la explicación para el cliente y el sustento para el comité.
+    """
     try:
         response = llm.client.beta.messages.create(
             model=llm.model,
             max_tokens=MAX_TOKENS,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": build_user_message(schedule)}],
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_message}],
             output_config={"effort": "low"},
             betas=[FALLBACK_BETA],
             fallbacks="default",
@@ -124,8 +135,6 @@ def _llm_explanation(llm: LLM, schedule: ScheduleToExplain) -> str:
     text = " ".join(b.text.strip() for b in response.content if b.type == "text").strip()
     if not text:
         raise LLMError("el LLM no devolvió texto")
-    if _AUTOMATIC_PLAN_B.search(text):
-        raise LLMError("el LLM presentó el plan B como automático")
     return text
 
 

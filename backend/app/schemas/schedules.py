@@ -230,3 +230,39 @@ class ExplanationRequest(InputModel):
 class ExplanationResponse(OutputModel):
     text: str
     origin: Literal["llm", "template"]
+
+
+class CommitteeReportRequest(ScheduleRequest):
+    """La misma solicitud de `POST /schedules` y el cronograma que el asesor propone."""
+
+    chosen_schedule: ScheduleType = Field(
+        default="seasonal",
+        description="Cronograma que se presenta al comité: fixed, seasonal o seasonal_plan_b",
+    )
+
+
+class CapacityMonthModel(OutputModel):
+    month: Month
+    expected_surplus: float = Field(
+        description="Excedente esperado del hogar ese mes (escenario normal); puede ser negativo"
+    )
+    max_installment: Soles = Field(description="Tope de cuota: SURPLUS_ALPHA × excedente")
+    installment: Soles = Field(description="Cuota del cronograma propuesto")
+    phase: CyclePhase
+
+
+class CommitteeReportResponse(OutputModel):
+    """Sustento para el comité de créditos: el texto y las cifras de las que sale."""
+
+    text: str = Field(description="Sustento en 2 a 4 párrafos, listo para copiar")
+    origin: Literal["llm", "template"]
+    chosen_schedule: ScheduleType
+    cycle: BusinessCycleModel
+    capacity: list[CapacityMonthModel] = Field(
+        description="Mes por mes: excedente, cuota máxima y cuota propuesta"
+    )
+    zone_main_activity: str | None = Field(
+        description="Actividad principal de la zona según el padrón SUNAT; null si la zona "
+        "tiene pocas empresas identificadas o los datos son de demostración"
+    )
+    sources: list[str] = Field(description="De dónde sale cada parte del sustento")

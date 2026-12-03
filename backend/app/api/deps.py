@@ -7,6 +7,7 @@ from fastapi import Depends, Request
 from app.config import Settings, get_settings
 from app.datasets.context import LoadedData
 from app.datasets.enfen_status import EnfenStore
+from app.datasets.zone_activity import ZoneActivity
 from app.db.evaluations import EvaluationStore, PoolEvaluationStore
 from app.domain.contract import DataContext, LoanRequest, Parameters
 
@@ -19,6 +20,11 @@ def get_context(request: Request) -> DataContext:
 def get_catalog(request: Request) -> LoadedData:
     """Giros y zonas cargados al arrancar (reales o de demostración)."""
     return request.app.state.catalog
+
+
+def get_zone_activity(request: Request) -> dict[str, ZoneActivity]:
+    """Actividad principal de cada zona (vacío con datos de demostración)."""
+    return request.app.state.zone_activity
 
 
 def get_portfolio(request: Request) -> list[LoanRequest]:
@@ -60,6 +66,7 @@ def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Para
 ContextDep = Annotated[DataContext, Depends(get_context)]
 EnfenDep = Annotated[EnfenStore, Depends(get_enfen)]
 CatalogDep = Annotated[LoadedData, Depends(get_catalog)]
+ZoneActivityDep = Annotated[dict[str, ZoneActivity], Depends(get_zone_activity)]
 PortfolioDep = Annotated[list[LoanRequest], Depends(get_portfolio)]
 PortfolioNoticesDep = Annotated[list[str], Depends(get_portfolio_notices)]
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]

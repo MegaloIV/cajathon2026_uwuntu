@@ -14,6 +14,7 @@ def test_openapi_exposes_all_contract_endpoints(client):
         "/api/v1/profile",
         "/api/v1/schedules",
         "/api/v1/schedules/explanation",
+        "/api/v1/schedules/committee-report",
         "/api/v1/portfolio/simulation",
         "/api/v1/planning/zones",
         "/api/v1/exposure",

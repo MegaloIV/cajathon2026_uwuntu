@@ -106,3 +106,32 @@ def test_response_says_where_the_business_is_in_its_cycle(client, valid_payload)
     assert cycle["months"][0]["relative_to_evaluation"] == 1.0
     assert cycle["current_phase"] == cycle["months"][0]["phase"]
     assert cycle["current_phase"] in {"rising", "peak", "falling", "valley", "flat"}
+
+
+@pytest.mark.parametrize("chosen", ["fixed", "seasonal", "seasonal_plan_b"])
+def test_committee_report_for_each_schedule(client, valid_payload, chosen):
+    response = client.post(
+        "/api/v1/schedules/committee-report", json={**valid_payload, "chosen_schedule": chosen}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["origin"] == "template"  # los tests no tienen LLM
+    assert body["chosen_schedule"] == chosen
+    assert "Frente a la cuota fija" in body["text"]
+    assert len(body["capacity"]) == valid_payload["term_months"]
+    assert body["cycle"]["evaluation_month"] == datetime.now(tz=ZoneInfo("America/Lima")).strftime(
+        "%Y-%m"
+    )
+    assert body["sources"]
+
+
+def test_committee_report_defaults_to_seasonal(client, valid_payload):
+    body = client.post("/api/v1/schedules/committee-report", json=valid_payload).json()
+    assert body["chosen_schedule"] == "seasonal"
+
+
+def test_committee_report_rejects_unknown_zone(client, valid_payload):
+    response = client.post(
+        "/api/v1/schedules/committee-report", json={**valid_payload, "zone": "atlantida"}
+    )
+    assert response.status_code == 422

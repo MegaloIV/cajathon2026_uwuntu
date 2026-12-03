@@ -142,6 +142,7 @@ Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, qui�
 | `GET` | `/catalogs/business-types` · `/catalogs/zones` | Listas para los selectores (padrón SUNAT procesado; sin él, las de demostración) |
 | `POST` | `/profile` | Conversación → perfil (meses fuertes, flojos, meses sin ingreso, gastos fijos, otros ingresos del hogar, cuotas de otros créditos). Sin LLM, perfil de ejemplo (`origin: "demo"`); si el LLM falla o tarda, **503** para mostrar el formulario manual |
 | `POST` | `/schedules` | **Funcionalidad crítica.** Devuelve los 3 cronogramas y `cycle`: en qué parte de su ciclo está el negocio hoy (creciente, cima, declive, valle) y los próximos 12 meses |
+| `POST` | `/schedules/committee-report` | **Sustento para el comité de créditos** del cronograma que propone el asesor (`chosen_schedule`), con el mismo cuerpo de `/schedules`: perfil y fuentes, fase del ciclo, cuota máxima por mes y comparación con la cuota fija. El LLM solo redacta con las cifras del motor; sin LLM, plantilla (`origin`). Nunca falla por el LLM |
 | `POST` | `/schedules/explanation` | Explicación en lenguaje simple (prioridad baja: el mentor indicó que el cliente no necesita ver el detalle). Con LLM `origin: "llm"`; sin LLM o si falla, plantilla (`origin: "template"`). Nunca falla por el LLM |
 | `GET` | `/evaluations/{evaluation_id}/plan-b` | Estado del plan B de una evaluación (`not_offered`, `offered`, `accepted`, `rejected`, `confirmed`), acciones posibles e historial |
 | `POST` | `/evaluations/{evaluation_id}/plan-b` | Registra `offer` (el asesor envía la simulación), `accept`/`reject` (decide el cliente), `confirm` (el asesor, tras revisar sobreendeudamiento) o `revert` (el cliente ya no quiere el plan B confirmado y vuelve el cronograma original). Transición inválida → 409; evaluación no guardada → 404; sin base → 503 |
@@ -337,8 +338,9 @@ Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior f
 ### Fase 4 — De la entrevista sobre el ciclo del negocio ([decisiones](docs/entrevista-ciclo-negocio.md#3-decisiones-y-cambios))
 - [x] Mostrar la fase del ciclo (creciente, cima, declive, valle) en `POST /schedules`.
 - [ ] Anclar el ingreso evaluado al mes de la evaluación (con Matías).
-- [ ] Actividad principal de la zona en el perfil.
-- [ ] Sustento para el comité de créditos.
+- [x] Actividad principal de cada zona (padrón SUNAT): tabla, respaldo y uso en el sustento para el comité.
+- [ ] Peso de la actividad de la zona en la temporada del cliente (`monthly_factors`, con Matías).
+- [x] Sustento para el comité de créditos (`POST /schedules/committee-report`).
 - [x] Revertir un cambio de cronograma que el cliente no quiere (`revert` en el plan B).
 
 ### Plan de contingencia (de la propuesta, sección 8)
