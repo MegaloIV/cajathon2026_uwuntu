@@ -1,0 +1,23 @@
+# Secretos y credenciales
+.env
+.env.*
+!.env.example
+
+# Dependencias y builds
+node_modules/
+dist/
+build/
+.next/
+__pycache__/
+*.pyc
+.venv/
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# SO / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
