@@ -142,6 +142,26 @@ class ScheduleResult:
 
 
 @dataclass(frozen=True)
+class PortfolioScheduleResult:
+    """Indicadores agregados de un tipo de cronograma en la cartera."""
+
+    kind: ScheduleType
+    pct_late: float
+    refinancings_avoided: int
+    total_lender_pv: float
+
+
+@dataclass(frozen=True)
+class PortfolioResult:
+    """Backtest de los clientes válidos bajo un escenario climático."""
+
+    scenario: Scenario
+    n_clients: int
+    results: list[PortfolioScheduleResult]
+    notices: list[str]
+
+
+@dataclass(frozen=True)
 class ZoneMonthPlan:                      # una fila de la vista de planificación regional
     zone: str
     month: str                            # "YYYY-MM"
@@ -154,7 +174,8 @@ class ZoneMonthPlan:                      # una fila de la vista de planificaci�
 # Las funciones que la API llama (las implementa Matías):
 def scenario_probabilities(status: EnfenStatus, ctx: DataContext) -> dict[str, float]: ...
 def generate_schedules(req: LoanRequest, status: EnfenStatus, ctx: DataContext, p: Parameters) -> ScheduleResult: ...
-def plan_zones(portfolio: list[LoanRequest], status: EnfenStatus, ctx: DataContext, p: Parameters) -> list[ZoneMonthPlan]: ...
+def simulate_portfolio(portfolio: list[LoanRequest], scenario: Scenario, status: EnfenStatus, ctx: DataContext, p: Parameters, n_paths: int = 200) -> PortfolioResult: ...
+def plan_zones(portfolio: list[LoanRequest], status: EnfenStatus, ctx: DataContext, p: Parameters, start: date, months: int = 12) -> list[ZoneMonthPlan]: ...
 ```
 
 **Reglas del contrato:**

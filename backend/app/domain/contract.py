@@ -136,6 +136,26 @@ class ScheduleResult:
 
 
 @dataclass(frozen=True)
+class PortfolioScheduleResult:
+    """Indicadores agregados de un tipo de cronograma en la cartera."""
+
+    kind: ScheduleType
+    pct_late: float
+    refinancings_avoided: int
+    total_lender_pv: float
+
+
+@dataclass(frozen=True)
+class PortfolioResult:
+    """Backtest de los clientes válidos bajo un escenario climático."""
+
+    scenario: Scenario
+    n_clients: int
+    results: list[PortfolioScheduleResult]
+    notices: list[str]
+
+
+@dataclass(frozen=True)
 class ZoneMonthPlan:
     """Una fila de la vista de planificación regional."""
 
