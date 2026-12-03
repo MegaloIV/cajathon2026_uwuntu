@@ -15,7 +15,7 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 
 ## Bloque 0 · Esqueleto
 
-- [ ] **`domain/contract.py`, junto con Jeffry** (contrato, sección 2 del README). *Borrador en `feat/motor-base`, falta que Jeffry lo apruebe.*
+- [x] **`domain/contract.py`, junto con Jeffry** (contrato, sección 2 del README). *La API ya está construida sobre él.*
 - [x] **`backend/tests/conftest.py`**: fixture con un **`DataContext` sintético** con giros de **temporadas distintas** (por ejemplo, uno agrícola, uno manufacturero, uno de comercio de campaña y uno de turismo de playa) y zonas de **exposición alta y baja**, más `Parameters` por defecto. Así los tests cubren perfiles variados desde el inicio. Es tu base para trabajar sin esperar los datos reales.
 - [x] **`domain/metrics.py`**:
   - cuota fija (método francés) desde monto, TEA y plazo;
@@ -63,13 +63,13 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 - [x] **`domain/early_warning.py`**: alerta temprana. Si el plazo se cruza con meses de `zone_monthly_risk ≥ zone_alert_threshold`, devolver el nivel, los meses de riesgo y el **plazo máximo para terminar antes de la temporada**, con la recomendación (capital de trabajo corto, préstamo pequeño durante las lluvias, normal después). **Nunca niega el crédito.**
 - [x] **`domain/portfolio.py`** 🔁: backtest de la cartera sintética con fijo / estacional / estacional + plan B → % en atraso en el escenario Niño, **refinanciaciones evitadas** y VP para la Caja de cada uno. Debe correr la cartera completa en un tiempo razonable para la demo (vectorizar por cliente si hace falta).
 - [x] **`domain/planning.py`** 🔁 → `plan_zones(...)`: por zona × mes, riesgo, cartera expuesta, `lending_target_factor` (menor en meses de riesgo de zonas expuestas) y `collection_weight`. Es la vista que más valoró el mentor, para los gerentes regionales.
-- [ ] **Validar el motor en todos los giros × zonas** del catálogo SUNAT, con los datos reales de Jeffry (test parametrizado):
+- [x] **Validar el motor en todos los giros × zonas** del catálogo SUNAT, con los datos reales de Jeffry (test parametrizado):
   - **siempre** (si falla, es un error): `VP ≥ VP fijo`, `c_t ≥ c_min`, 3 cronogramas, menos de 5 s;
   - **se espera** (si no se cumple, se revisa y se explica): el estacional baja la P(atraso) en el escenario normal frente al fijo, y el plan B la baja en el escenario Niño.
   - Salida: un reporte de qué combinaciones no mejoran y por qué (por ejemplo, giros sin temporada marcada).
 - [x] **Casos de demo**: elegir 3 o 4 negocios de **giros y zonas distintos** (uno agrícola con período de gracia, comercio de campaña, una zona muy expuesta con alerta temprana y otra poco expuesta) que muestren bien la diferencia entre cronogramas. Dejarlos como tests de regresión con los números esperados.
 - [ ] **Revisar los supuestos** (`LATE_EPSILON`, `SURPLUS_ALPHA`, `CAPACITY_BETA`, `ZONE_ALERT_THRESHOLD`, `TOTAL_COST_CAP`) y anotar cuáles se pueden explicar en la demo y cuáles faltan definir con la Caja.
-- [ ] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)):
+- [x] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)):
   - **`other_debt_payments`** en `ClientProfile` (`contract.py`, con Jeffry) y restarlo en el excedente de `cash_flow.py` y `simulation.py`. *Test:* el ejemplo del experto (ingresos S/ 5,000, egresos S/ 3,000, cuotas de otros créditos S/ 300 → saldo neto S/ 1,700).
   - **Validar `SURPLUS_ALPHA=0.40`** (30–40 % del saldo neto) en todos los giros × zonas con `CAPACITY_BETA=0.30`: cuántos casos relajan ε o caen al fijo. Si son muchos, proponer bajar β. Avisar a Jeffry para cambiar el `.env.equipo`.
   - **Tiempo de recuperación** en `metrics.py` (por ejemplo, el mes en que se recupera el 50 % y el 100 % del capital en valor presente): es el indicador de la Caja que pidió el experto.
