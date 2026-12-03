@@ -35,7 +35,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [x] **Tests de la API** (`tests/api/`) con `TestClient`: forma de las respuestas y que el cambio de ENFEN cambie las probabilidades.
 
 - [x] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)): `other_debt_payments` en los esquemas de `/profile` y `/schedules` y en el prompt del agente (créditos en otras entidades y cuánto paga al mes); avisar al frontend. *(Hecho en los esquemas y en el prompt de `app/agent/profile.py`.)*
-- [ ] **`SURPLUS_ALPHA`** en `.env.equipo` y `config.py`: el experto financiero dijo 30–40 % del saldo neto (0.40) y la [entrevista sobre el ciclo del negocio](../entrevista-ciclo-negocio.md), 0.7 del disponible según el producto. Queda en 0.60 hasta que la Caja confirme el valor y la base, y Matías valide que el optimizador encuentra solución.
+- [x] **`SURPLUS_ALPHA`** en `.env.equipo` y `config.py`: el experto financiero dijo 30–40 % del saldo neto (0.40) y la [entrevista sobre el ciclo del negocio](../entrevista-ciclo-negocio.md), 0.7 del disponible según el producto. *(En 0.40, la regla del experto, en `.env.equipo`, `.env.example` y el valor por defecto de `config.py` (Matías, `ed3ba32`); `config.py` valida que esté entre 0 y 1 y que `CAPACITY_BETA` no lo supere. Falta que la Caja confirme el valor y la base: pregunta abierta 1 de la entrevista.)*
 
 **✅ Integración 1 (con Matías):** `POST /schedules` real de punta a punta en menos de 5 s.
 
