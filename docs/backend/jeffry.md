@@ -70,7 +70,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [ ] **`evaluation_month`** en los esquemas de `/profile` y `/schedules` y en el prompt del agente (decisión 1), cuando Matías lo tenga en `ClientProfile`.
 - [ ] **Fase del ciclo en la respuesta de `/schedules`** (decisión 2): esquema con la fase (creciente, cima, declive, valle) y los factores de los 12 meses.
 - [ ] **Actividad principal de la zona** (decisión 3): tabla `zone_main_activity` desde el padrón SUNAT, en el `DataContext` y en el respaldo.
-- [ ] **Revertir un cambio** (decisión 8): acción `revert` (`confirmed → reverted`) en la migración y en `/evaluations/{id}/plan-b`.
+- [x] **Revertir un cambio** (decisión 8): acción `revert` (`confirmed → reverted`) en la migración y en `/evaluations/{id}/plan-b`. *(Migración `20261203000006_plan_b_revert`; `allowed_actions` trae `revert` con el plan B confirmado. Aviso en `docs/avisos-frontend.md`.)*
 
 ## Bloque 3 · Si sobra tiempo
 

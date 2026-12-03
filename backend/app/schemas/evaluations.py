@@ -12,8 +12,8 @@ from pydantic import Field
 
 from app.schemas.common import InputModel, OutputModel
 
-PlanBStatus = Literal["not_offered", "offered", "accepted", "rejected", "confirmed"]
-PlanBAction = Literal["offer", "accept", "reject", "confirm"]
+PlanBStatus = Literal["not_offered", "offered", "accepted", "rejected", "confirmed", "reverted"]
+PlanBAction = Literal["offer", "accept", "reject", "confirm", "revert"]
 
 
 class PlanBActionRequest(InputModel):
@@ -21,7 +21,8 @@ class PlanBActionRequest(InputModel):
 
     action: PlanBAction = Field(
         description="offer: el asesor envía la simulación; accept/reject: respuesta del "
-        "cliente; confirm: el asesor confirma después de revisar el sobreendeudamiento",
+        "cliente; confirm: el asesor confirma después de revisar el sobreendeudamiento; "
+        "revert: el cliente ya no quiere el cambio y vuelve el cronograma original",
         examples=["offer"],
     )
     note: str | None = Field(

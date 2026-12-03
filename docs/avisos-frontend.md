@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 03/12/2026 | [Acción `revert` en el plan B](#2026-12-03-acción-revert-en-el-plan-b) | Nuevo |
 | 03/12/2026 | [La API pide sesión de Supabase Auth](#2026-12-03-la-api-pide-sesión-de-supabase-auth) | **Acción requerida** |
 | 03/12/2026 | [Los giros y las zonas son los reales](#2026-12-03-los-giros-y-las-zonas-son-los-reales) | **Acción requerida** |
 | 03/12/2026 | [Flujo del plan B y `evaluation_id`](#2026-12-03-flujo-del-plan-b-y-evaluation_id) | Nuevo |
@@ -29,6 +30,16 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | — | [Cambios propuestos tras la entrevista del ciclo del negocio](#propuestos-no-implementar-todavía) | Propuesto |
 
 ---
+
+## 2026-12-03: Acción `revert` en el plan B
+
+**Nuevo.** De la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md) (decisión 8): en la pandemia, los clientes que no querían la reprogramación llamaban al asesor y él la revertía.
+
+- **Estado nuevo:** `reverted`. **Acción nueva:** `revert`, que solo vale desde `confirmed`: el plan B ya se aplicó y el cliente pide volver al cronograma original.
+- Con el plan B confirmado, `allowed_actions` ahora trae `["revert"]` (antes, `[]`). Mostrar el botón **"Revertir a pedido del cliente"** y pedir el motivo en `note` (por ejemplo, "Cliente prefiere seguir pagando igual").
+- `reverted` es final: `allowed_actions` vuelve vacío.
+- Si el `status` se muestra con un texto o un color por estado, agregar `reverted` ("revertido").
+- Desde cualquier otro estado, `revert` responde **409**, como las demás transiciones inválidas.
 
 ## 2026-12-03: La API pide sesión de Supabase Auth
 
@@ -85,7 +96,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 - **`POST /schedules`** devuelve `evaluation_id` (UUID). Es `null` si la API trabaja sin base de datos.
 - **`GET /evaluations/{evaluation_id}/plan-b`** devuelve el estado del plan B:
-  - `status`: `not_offered`, `offered`, `accepted`, `rejected` o `confirmed`.
+  - `status`: `not_offered`, `offered`, `accepted`, `rejected`, `confirmed` o `reverted` (ver el aviso de `revert`).
   - `allowed_actions`: los botones que hay que mostrar.
   - `over_indebtedness_reminder`: el texto que hay que mostrar antes de confirmar.
   - `history`: el historial de cambios.
@@ -139,4 +150,3 @@ Salen de la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md#
 | `evaluation_month` en el perfil | Un campo más en el formulario: el mes en que se evalúa al cliente (por defecto, el actual) |
 | Fase del ciclo en `POST /schedules` | Mostrar si el cliente está en creciente, cima, declive o valle, y la curva de 12 meses de su perfil junto al cronograma |
 | Sustento para el comité de créditos | Una vista o un documento para imprimir que explique por qué el cronograma no es una cuota igual cada mes |
-| Acción `revert` en el plan B | Un botón para volver al cronograma anterior si el cliente no quiere el cambio |

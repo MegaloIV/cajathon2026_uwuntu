@@ -144,7 +144,7 @@ Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, qui�
 | `POST` | `/schedules` | **Funcionalidad crítica.** Devuelve los 3 cronogramas |
 | `POST` | `/schedules/explanation` | Explicación en lenguaje simple (prioridad baja: el mentor indicó que el cliente no necesita ver el detalle). Con LLM `origin: "llm"`; sin LLM o si falla, plantilla (`origin: "template"`). Nunca falla por el LLM |
 | `GET` | `/evaluations/{evaluation_id}/plan-b` | Estado del plan B de una evaluación (`not_offered`, `offered`, `accepted`, `rejected`, `confirmed`), acciones posibles e historial |
-| `POST` | `/evaluations/{evaluation_id}/plan-b` | Registra `offer` (el asesor envía la simulación), `accept`/`reject` (decide el cliente) o `confirm` (el asesor, tras revisar sobreendeudamiento). Transición inválida → 409; evaluación no guardada → 404; sin base → 503 |
+| `POST` | `/evaluations/{evaluation_id}/plan-b` | Registra `offer` (el asesor envía la simulación), `accept`/`reject` (decide el cliente), `confirm` (el asesor, tras revisar sobreendeudamiento) o `revert` (el cliente ya no quiere el plan B confirmado y vuelve el cronograma original). Transición inválida → 409; evaluación no guardada → 404; sin base → 503 |
 | `POST` | `/restructuring/simulation` | Créditos que ya existen: compara reprogramar (`reschedule`) y refinanciar (`refinance`), para el cliente y para la Caja. Solo simula |
 | `POST` | `/portfolio/simulation` | Cartera sintética: fijo vs estacional vs estacional + plan B (atraso, refinanciaciones evitadas y VP) |
 | `GET` | `/planning/zones` | **Gerentes regionales:** riesgo climático por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y de cobranza |
@@ -338,7 +338,7 @@ Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior f
 - [ ] Anclar el ingreso evaluado al mes de la evaluación y mostrar la fase del ciclo (creciente, cima, declive, valle).
 - [ ] Actividad principal de la zona en el perfil.
 - [ ] Sustento para el comité de créditos.
-- [ ] Revertir un cambio de cronograma que el cliente no quiere.
+- [x] Revertir un cambio de cronograma que el cliente no quiere (`revert` en el plan B).
 
 ### Plan de contingencia (de la propuesta, sección 8)
 Si el tiempo no alcanza: **perfiles de temporada simples por giro y 3 escenarios en lugar de 4**. La funcionalidad crítica sigue igual.

@@ -23,8 +23,8 @@ from psycopg_pool import PoolTimeout
 from app.db.pool import Pool
 from app.domain.contract import EnfenStatus
 
-PlanBStatus = Literal["not_offered", "offered", "accepted", "rejected", "confirmed"]
-PlanBAction = Literal["offer", "accept", "reject", "confirm"]
+PlanBStatus = Literal["not_offered", "offered", "accepted", "rejected", "confirmed", "reverted"]
+PlanBAction = Literal["offer", "accept", "reject", "confirm", "revert"]
 JsonObject = dict[str, Any]  # cuerpo JSON de la API, tal como se guarda en jsonb
 
 # Acción → (estado desde el que se puede, estado al que lleva).
@@ -33,6 +33,8 @@ TRANSITIONS: dict[PlanBAction, tuple[PlanBStatus, PlanBStatus]] = {
     "accept": ("offered", "accepted"),
     "reject": ("offered", "rejected"),
     "confirm": ("accepted", "confirmed"),
+    # El cliente ya no quiere el cambio: vuelve el cronograma original (migración 000006).
+    "revert": ("confirmed", "reverted"),
 }
 
 _STATUS_LABELS: dict[PlanBStatus, str] = {
@@ -41,12 +43,14 @@ _STATUS_LABELS: dict[PlanBStatus, str] = {
     "accepted": "aceptado",
     "rejected": "rechazado",
     "confirmed": "confirmado",
+    "reverted": "revertido",
 }
 _ACTION_LABELS: dict[PlanBAction, str] = {
     "offer": "ofrecer",
     "accept": "aceptar",
     "reject": "rechazar",
     "confirm": "confirmar",
+    "revert": "revertir",
 }
 
 

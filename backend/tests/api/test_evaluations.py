@@ -269,7 +269,7 @@ def test_offer_accept_confirm_reminds_over_indebtedness(store_client, valid_payl
 
     confirmed = _act(store_client, evaluation_id, "confirm").json()
     assert confirmed["status"] == "confirmed"
-    assert confirmed["allowed_actions"] == []
+    assert confirmed["allowed_actions"] == ["revert"]  # solo si el cliente ya no lo quiere
     assert "sobreendeudamiento" in confirmed["over_indebtedness_reminder"]
     assert [(h["from_status"], h["to_status"]) for h in confirmed["history"]] == [
         ("not_offered", "offered"),
@@ -288,6 +288,21 @@ def test_client_can_reject_and_then_nothing_is_confirmed(store_client, valid_pay
     assert _act(store_client, evaluation_id, "confirm").status_code == 409
 
 
+def test_client_can_revert_a_confirmed_plan_b(store_client, valid_payload):
+    evaluation_id = _evaluate(store_client, valid_payload)
+    for step in ("offer", "accept", "confirm"):
+        assert _act(store_client, evaluation_id, step).status_code == 200
+
+    reverted = _act(store_client, evaluation_id, "revert", "Cliente prefiere seguir igual").json()
+
+    assert reverted["status"] == "reverted"
+    assert reverted["allowed_actions"] == []
+    assert reverted["over_indebtedness_reminder"] is None
+    assert reverted["history"][-1]["from_status"] == "confirmed"
+    assert reverted["history"][-1]["to_status"] == "reverted"
+    assert reverted["history"][-1]["note"] == "Cliente prefiere seguir igual"
+
+
 @pytest.mark.parametrize(
     ("previous", "action"),
     [
@@ -298,6 +313,10 @@ def test_client_can_reject_and_then_nothing_is_confirmed(store_client, valid_pay
         (["offer"], "confirm"),  # confirmar exige que el cliente acepte antes
         (["offer", "accept"], "reject"),
         (["offer", "accept", "confirm"], "confirm"),
+        (["offer", "accept"], "revert"),  # antes de confirmar no hay nada que revertir
+        (["offer", "reject"], "revert"),
+        (["offer", "accept", "confirm", "revert"], "revert"),
+        (["offer", "accept", "confirm", "revert"], "offer"),  # revertido es final
     ],
 )
 def test_invalid_transition_returns_409(store_client, valid_payload, previous, action):

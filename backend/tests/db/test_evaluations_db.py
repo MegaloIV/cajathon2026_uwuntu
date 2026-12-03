@@ -137,6 +137,16 @@ def test_offer_accept_confirm_records_history(db):
     ]
 
 
+def test_confirmed_plan_b_can_be_reverted(db):
+    evaluation_id = _saved(db)
+    for step in ("offer", "accept", "confirm"):
+        change_plan_b_status(db, evaluation_id, step)
+    last = change_plan_b_status(db, evaluation_id, "revert", "El cliente prefiere seguir igual")
+
+    assert (last.from_status, last.to_status) == ("confirmed", "reverted")
+    assert fetch_plan_b_state(db, evaluation_id).status == "reverted"
+
+
 def test_client_rejects(db):
     evaluation_id = _saved(db)
     change_plan_b_status(db, evaluation_id, "offer")
@@ -152,6 +162,8 @@ def test_client_rejects(db):
         (["offer"], "confirm"),
         (["offer", "reject"], "accept"),
         (["offer", "accept", "confirm"], "offer"),
+        (["offer", "accept"], "revert"),
+        (["offer", "accept", "confirm", "revert"], "revert"),
     ],
 )
 def test_invalid_transition_changes_nothing(db, previous, action):
@@ -182,7 +194,13 @@ def test_unknown_evaluation_raises_not_found(db):
 
 @pytest.mark.parametrize(
     ("from_status", "to_status"),
-    [("not_offered", "accepted"), ("not_offered", "confirmed"), ("rejected", "accepted")],
+    [
+        ("not_offered", "accepted"),
+        ("not_offered", "confirmed"),
+        ("rejected", "accepted"),
+        ("accepted", "reverted"),
+        ("reverted", "confirmed"),
+    ],
 )
 def test_database_rejects_invalid_transitions_in_history(db, from_status, to_status):
     evaluation_id = _saved(db)

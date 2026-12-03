@@ -206,10 +206,12 @@ def change_plan_b(
     store: RequiredStoreDep,
     user: CurrentUserDep,
 ) -> PlanBStateResponse:
-    """Registra una acción del plan B: `offer`, `accept`, `reject` o `confirm`.
+    """Registra una acción del plan B: `offer`, `accept`, `reject`, `confirm` o `revert`.
 
     Solo `not_offered → offered` (si la evaluación trae oferta de plan B),
-    `offered → accepted | rejected` y `accepted → confirmed`; lo demás responde 409.
+    `offered → accepted | rejected`, `accepted → confirmed` y `confirmed → reverted`
+    (el cliente ya no quiere el cambio y vuelve el cronograma original; conviene dejar
+    el motivo en `note`); lo demás responde 409.
     Con el plan B aceptado o confirmado, la respuesta recuerda revisar el
     sobreendeudamiento.
     """
