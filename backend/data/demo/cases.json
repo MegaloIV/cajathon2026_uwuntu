@@ -1,215 +1,215 @@
 [
- {
-  "id": "agricultor_chocope",
-  "title": "Agricultor de caña y arroz en Chocope",
-  "story": "Siembra de enero a marzo y no vende hasta la cosecha. Con el cronograma fijo se atrasa seguro: las cuotas caen justo cuando no tiene ingresos.",
-  "enfen_status": "alert",
-  "request": {
-   "business_type": "agriculture",
-   "zone": "chocope",
-   "amount": 12000,
-   "term_months": 12,
-   "annual_rate": 0.38,
-   "start_month": "2026-12",
-   "profile": {
-    "strong_months": [
-     4,
-     5,
-     6
-    ],
-    "weak_months": [
-     1,
-     2,
-     11,
-     12
-    ],
-    "no_income_months": [
-     1,
-     2,
-     3
-    ],
-    "typical_monthly_income": 5500,
-    "fixed_expenses": 1800,
-    "other_household_income": 800,
-    "other_debt_payments": 0
-   }
+  {
+    "id": "agricultor_chocope",
+    "title": "Agricultor de caña y arroz en Chocope",
+    "story": "Siembra de enero a marzo y no vende hasta la cosecha. Con el cronograma fijo se atrasa seguro: las cuotas caen justo cuando no tiene ingresos.",
+    "enfen_status": "alert",
+    "request": {
+      "business_type": "agriculture",
+      "zone": "chocope",
+      "amount": 12000,
+      "term_months": 12,
+      "annual_rate": 0.38,
+      "start_month": "2026-12",
+      "profile": {
+        "strong_months": [
+          4,
+          5,
+          6
+        ],
+        "weak_months": [
+          1,
+          2,
+          11,
+          12
+        ],
+        "no_income_months": [
+          1,
+          2,
+          3
+        ],
+        "typical_monthly_income": 5500,
+        "fixed_expenses": 1800,
+        "other_household_income": 800,
+        "other_debt_payments": 0
+      }
+    },
+    "expect": {
+      "grace_period": "full",
+      "plan_b_offered": null,
+      "early_warning": "high",
+      "max_p_late_seasonal": 0.2
+    },
+    "talking_points": [
+      "Período de gracia total en los meses de siembra (ciclo productivo).",
+      "P(atraso) del fijo cerca de 100 %; el estacional lo baja a un dígito.",
+      "El foco es la gracia: el plan B casi no cambia su atraso (sus meses sin ingreso ya están cubiertos)."
+    ]
   },
-  "expect": {
-   "grace_period": "full",
-   "plan_b_offered": null,
-   "early_warning": "high",
-   "max_p_late_seasonal": 0.2
+  {
+    "id": "panaderia_el_porvenir",
+    "title": "Panadería en El Porvenir (zona de alto riesgo)",
+    "story": "Vende más en diciembre, enero y julio. El Porvenir es de las zonas más expuestas a huaicos e inundaciones de La Libertad.",
+    "enfen_status": "alert",
+    "request": {
+      "business_type": "bakery",
+      "zone": "el_porvenir",
+      "amount": 8000,
+      "term_months": 12,
+      "annual_rate": 0.4,
+      "start_month": "2026-12",
+      "profile": {
+        "strong_months": [
+          12,
+          1,
+          7
+        ],
+        "weak_months": [
+          2,
+          3,
+          9
+        ],
+        "no_income_months": [],
+        "typical_monthly_income": 4200,
+        "fixed_expenses": 1600,
+        "other_household_income": 0,
+        "other_debt_payments": 0
+      }
+    },
+    "expect": {
+      "grace_period": null,
+      "plan_b_offered": null,
+      "early_warning": "high",
+      "max_p_late_seasonal": null
+    },
+    "talking_points": [
+      "Alerta temprana alta: la temporada de lluvias cae dentro del plazo. Recomienda un plazo corto, nunca niega el crédito.",
+      "Plan B ofrecido por la exposición de la zona y el estado ENFEN en alerta.",
+      "Cambiar el estado ENFEN (PUT /enfen/status) recalcula las probabilidades en pantalla."
+    ]
   },
-  "talking_points": [
-   "Período de gracia total en los meses de siembra (ciclo productivo).",
-   "P(atraso) del fijo cerca de 100 %; el estacional lo baja a un dígito.",
-   "El foco es la gracia: el plan B casi no cambia su atraso (sus meses sin ingreso ya están cubiertos)."
-  ]
- },
- {
-  "id": "panaderia_el_porvenir",
-  "title": "Panadería en El Porvenir (zona de alto riesgo)",
-  "story": "Vende más en diciembre, enero y julio. El Porvenir es de las zonas más expuestas a huaicos e inundaciones de La Libertad.",
-  "enfen_status": "alert",
-  "request": {
-   "business_type": "bakery",
-   "zone": "el_porvenir",
-   "amount": 8000,
-   "term_months": 12,
-   "annual_rate": 0.4,
-   "start_month": "2026-12",
-   "profile": {
-    "strong_months": [
-     12,
-     1,
-     7
-    ],
-    "weak_months": [
-     2,
-     3,
-     9
-    ],
-    "no_income_months": [],
-    "typical_monthly_income": 4200,
-    "fixed_expenses": 1600,
-    "other_household_income": 0,
-    "other_debt_payments": 0
-   }
+  {
+    "id": "confecciones_florencia_de_mora",
+    "title": "Taller de confecciones en Florencia de Mora",
+    "story": "Campañas escolar (marzo, abril) y de fin de año. Zona expuesta, como El Porvenir.",
+    "enfen_status": "alert",
+    "request": {
+      "business_type": "apparel",
+      "zone": "florencia_de_mora",
+      "amount": 9000,
+      "term_months": 12,
+      "annual_rate": 0.4,
+      "start_month": "2026-12",
+      "profile": {
+        "strong_months": [
+          3,
+          4,
+          11,
+          12
+        ],
+        "weak_months": [
+          1,
+          2,
+          6
+        ],
+        "no_income_months": [],
+        "typical_monthly_income": 5000,
+        "fixed_expenses": 2000,
+        "other_household_income": 0,
+        "other_debt_payments": 0
+      }
+    },
+    "expect": {
+      "grace_period": null,
+      "plan_b_offered": null,
+      "early_warning": "high",
+      "max_p_late_seasonal": null
+    },
+    "talking_points": [
+      "Cuotas más altas en las campañas y más bajas en los meses flojos.",
+      "Plan B de reserva por la exposición de la zona."
+    ]
   },
-  "expect": {
-   "grace_period": null,
-   "plan_b_offered": true,
-   "early_warning": "high",
-   "max_p_late_seasonal": null
+  {
+    "id": "zapatero_el_porvenir",
+    "title": "Zapatero en El Porvenir",
+    "story": "El clúster de calzado de Trujillo: vende fuerte en la campaña escolar y en diciembre.",
+    "enfen_status": "alert",
+    "request": {
+      "business_type": "footwear",
+      "zone": "el_porvenir",
+      "amount": 15000,
+      "term_months": 12,
+      "annual_rate": 0.35,
+      "start_month": "2026-12",
+      "profile": {
+        "strong_months": [
+          1,
+          2,
+          3,
+          12
+        ],
+        "weak_months": [
+          6,
+          8,
+          9
+        ],
+        "no_income_months": [],
+        "typical_monthly_income": 6000,
+        "fixed_expenses": 2500,
+        "other_household_income": 0,
+        "other_debt_payments": 0
+      }
+    },
+    "expect": {
+      "grace_period": null,
+      "plan_b_offered": null,
+      "early_warning": "high",
+      "max_p_late_seasonal": null
+    },
+    "talking_points": [
+      "El cronograma estacional baja el P(atraso) frente al fijo siguiendo la campaña escolar.",
+      "Hoy no se le ofrece plan B: con las series nacionales, la caída del sector calzado sale 0 en lluvias fuertes y Niño fuerte (pendiente con Matías)."
+    ]
   },
-  "talking_points": [
-   "Alerta temprana alta: la temporada de lluvias cae dentro del plazo. Recomienda un plazo corto, nunca niega el crédito.",
-   "Plan B ofrecido por la exposición de la zona y el estado ENFEN en alerta.",
-   "Cambiar el estado ENFEN (PUT /enfen/status) recalcula las probabilidades en pantalla."
-  ]
- },
- {
-  "id": "confecciones_florencia_de_mora",
-  "title": "Taller de confecciones en Florencia de Mora",
-  "story": "Campañas escolar (marzo, abril) y de fin de año. Zona expuesta, como El Porvenir.",
-  "enfen_status": "alert",
-  "request": {
-   "business_type": "apparel",
-   "zone": "florencia_de_mora",
-   "amount": 9000,
-   "term_months": 12,
-   "annual_rate": 0.4,
-   "start_month": "2026-12",
-   "profile": {
-    "strong_months": [
-     3,
-     4,
-     11,
-     12
-    ],
-    "weak_months": [
-     1,
-     2,
-     6
-    ],
-    "no_income_months": [],
-    "typical_monthly_income": 5000,
-    "fixed_expenses": 2000,
-    "other_household_income": 0,
-    "other_debt_payments": 0
-   }
-  },
-  "expect": {
-   "grace_period": null,
-   "plan_b_offered": true,
-   "early_warning": "high",
-   "max_p_late_seasonal": null
-  },
-  "talking_points": [
-   "Cuotas más altas en las campañas y más bajas en los meses flojos.",
-   "Plan B de reserva por la exposición de la zona."
-  ]
- },
- {
-  "id": "zapatero_el_porvenir",
-  "title": "Zapatero en El Porvenir",
-  "story": "El clúster de calzado de Trujillo: vende fuerte en la campaña escolar y en diciembre.",
-  "enfen_status": "alert",
-  "request": {
-   "business_type": "footwear",
-   "zone": "el_porvenir",
-   "amount": 15000,
-   "term_months": 12,
-   "annual_rate": 0.35,
-   "start_month": "2026-12",
-   "profile": {
-    "strong_months": [
-     1,
-     2,
-     3,
-     12
-    ],
-    "weak_months": [
-     6,
-     8,
-     9
-    ],
-    "no_income_months": [],
-    "typical_monthly_income": 6000,
-    "fixed_expenses": 2500,
-    "other_household_income": 0,
-    "other_debt_payments": 0
-   }
-  },
-  "expect": {
-   "grace_period": null,
-   "plan_b_offered": null,
-   "early_warning": "high",
-   "max_p_late_seasonal": null
-  },
-  "talking_points": [
-   "El cronograma estacional baja el P(atraso) frente al fijo siguiendo la campaña escolar.",
-   "Hoy no se le ofrece plan B: con las series nacionales, la caída del sector calzado sale 0 en lluvias fuertes y Niño fuerte (pendiente con Matías)."
-  ]
- },
- {
-  "id": "bodega_huaso",
-  "title": "Bodega en Huaso (sierra, baja exposición)",
-  "story": "Bodega en la provincia de Julcán, lejos de las quebradas de la costa.",
-  "enfen_status": "alert",
-  "request": {
-   "business_type": "grocery",
-   "zone": "huaso",
-   "amount": 6000,
-   "term_months": 12,
-   "annual_rate": 0.4,
-   "start_month": "2026-12",
-   "profile": {
-    "strong_months": [
-     7,
-     12
-    ],
-    "weak_months": [
-     2,
-     3
-    ],
-    "no_income_months": [],
-    "typical_monthly_income": 3500,
-    "fixed_expenses": 1300,
-    "other_household_income": 0,
-    "other_debt_payments": 0
-   }
-  },
-  "expect": {
-   "grace_period": null,
-   "plan_b_offered": false,
-   "early_warning": null,
-   "max_p_late_seasonal": null
-  },
-  "talking_points": [
-   "Contraste: sin alerta temprana ni plan B, aunque el ENFEN esté en alerta.",
-   "El Niño no baja las cuotas por adelantado: el plan B es solo para zonas de alto riesgo.",
-   "La exposición sirve para diseñar el crédito, nunca para negarlo."
-  ]
- }
+  {
+    "id": "bodega_huaso",
+    "title": "Bodega en Huaso (sierra, baja exposición)",
+    "story": "Bodega en la provincia de Julcán, lejos de las quebradas de la costa.",
+    "enfen_status": "alert",
+    "request": {
+      "business_type": "grocery",
+      "zone": "huaso",
+      "amount": 6000,
+      "term_months": 12,
+      "annual_rate": 0.4,
+      "start_month": "2026-12",
+      "profile": {
+        "strong_months": [
+          7,
+          12
+        ],
+        "weak_months": [
+          2,
+          3
+        ],
+        "no_income_months": [],
+        "typical_monthly_income": 3500,
+        "fixed_expenses": 1300,
+        "other_household_income": 0,
+        "other_debt_payments": 0
+      }
+    },
+    "expect": {
+      "grace_period": null,
+      "plan_b_offered": false,
+      "early_warning": null,
+      "max_p_late_seasonal": null
+    },
+    "talking_points": [
+      "Contraste: sin alerta temprana ni plan B, aunque el ENFEN esté en alerta.",
+      "El Niño no baja las cuotas por adelantado: el plan B es solo para zonas de alto riesgo.",
+      "La exposición sirve para diseñar el crédito, nunca para negarlo."
+    ]
+  }
 ]

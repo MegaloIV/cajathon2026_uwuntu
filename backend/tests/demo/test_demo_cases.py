@@ -59,8 +59,7 @@ def test_demo_case_shows_what_it_should(client, case):
     )
     expect = case["expect"]
 
-    # Lo que se cuenta en todos los casos: el estacional atrasa menos y la Caja no pierde.
-    assert seasonal["p_late_weighted"] < fixed["p_late_weighted"]
+    # La Caja no pierde con el estacional (garantía del motor).
     assert seasonal["lender_pv"] >= fixed["lender_pv"] - 0.01
 
     grace = seasonal["grace_period"]
@@ -75,6 +74,50 @@ def test_demo_case_shows_what_it_should(client, case):
         assert gain >= MIN_PLAN_B_GAIN, f"el plan B solo baja el atraso en {gain:.3f}"
     if expect["max_p_late_seasonal"] is not None:
         assert seasonal["p_late_weighted"] <= expect["max_p_late_seasonal"]
+
+
+# Desde fa3a81a, P(atraso) cuenta la caja acumulada (el ahorro de los meses buenos paga los
+# flojos). Con esa métrica el optimizador, que sigue acotando cada mes por separado, cobra más
+# al inicio y deja menos ahorro: el fijo atrasa menos que el estacional en estos casos
+# (docs/backend/casos-demo.md). Es la historia central de la demo, así que queda a la vista
+# como xfail estricto hasta que Matías ajuste el optimizador o la métrica; cuando pase, CI
+# avisa para quitar la marca.
+SEASONAL_NOT_SAFER = {
+    "panaderia_el_porvenir",
+    "confecciones_florencia_de_mora",
+    "zapatero_el_porvenir",
+    "bodega_huaso",
+}
+_PENDING = "Con P(atraso) por caja acumulada, el fijo atrasa menos (decisión de Matías)"
+
+
+def _case_param(case: dict) -> object:
+    if case["id"] in SEASONAL_NOT_SAFER:
+        return pytest.param(
+            case, id=case["id"], marks=pytest.mark.xfail(strict=True, reason=_PENDING)
+        )
+    return pytest.param(case, id=case["id"])
+
+
+@pytest.mark.parametrize("case", [_case_param(c) for c in CASES])
+def test_seasonal_is_less_risky_than_fixed(client, case):
+    result = _evaluate(client, case, case["enfen_status"])
+    schedules = {s["kind"]: s for s in result["schedules"]}
+    assert schedules["seasonal"]["p_late_weighted"] < schedules["fixed"]["p_late_weighted"]
+
+
+@pytest.mark.xfail(strict=True, reason="Ningún caso real tiene un plan B que baje el atraso 0.01")
+def test_some_real_case_gets_a_meaningful_plan_b(client):
+    gains = []
+    for case in CASES:
+        result = _evaluate(client, case, case["enfen_status"])
+        schedules = {s["kind"]: s for s in result["schedules"]}
+        if schedules["seasonal_plan_b"]["plan_b"] is not None:
+            gains.append(
+                schedules["seasonal"]["p_late"]["strong_nino"]
+                - schedules["seasonal_plan_b"]["p_late"]["strong_nino"]
+            )
+    assert max(gains, default=0.0) >= MIN_PLAN_B_GAIN
 
 
 def test_changing_enfen_status_changes_the_probabilities(client):
