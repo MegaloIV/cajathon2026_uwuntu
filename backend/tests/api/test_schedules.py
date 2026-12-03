@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_returns_three_schedules_in_order(client, valid_payload):
     response = client.post("/api/v1/schedules", json=valid_payload)
     assert response.status_code == 200
@@ -57,3 +60,17 @@ def test_template_explanation(client, valid_payload):
     data = response.json()
     assert data["origin"] == "template"
     assert "12 cuotas" in data["text"]
+
+
+@pytest.mark.parametrize(
+    ("index", "name"),
+    [(0, "de cuota fija"), (1, "estacional"), (2, "estacional con plan B")],
+)
+def test_explanation_is_in_spanish_for_every_schedule(client, valid_payload, index, name):
+    schedule = client.post("/api/v1/schedules", json=valid_payload).json()["schedules"][index]
+    text = client.post(
+        "/api/v1/schedules/explanation",
+        json={"business_type": "footwear", "zone": "el_porvenir", "schedule": schedule},
+    ).json()["text"]
+    assert f"cronograma {name} " in text
+    assert not any(code in text for code in ("seasonal", "fixed", "plan_b"))

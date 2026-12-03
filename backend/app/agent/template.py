@@ -1,6 +1,6 @@
 """Explicación de un cronograma por plantilla, sin LLM.
 
-Es el respaldo de `explicacion.py`: se usa cuando el LLM falla o no hay internet, y
+Es el respaldo de `explanation.py`: se usa cuando el LLM falla o no hay internet, y
 mientras el agente no esté conectado.
 """
 
@@ -10,7 +10,7 @@ from app.domain.contract import ScheduleType
 
 _KIND_NAME: dict[ScheduleType, str] = {
     "fixed": "de cuota fija",
-    "seasonal": "seasonal",
+    "seasonal": "estacional",
     "seasonal_plan_b": "estacional con plan B",
 }
 
@@ -73,8 +73,9 @@ def explain(
         )
     if plan_b_months:
         parts.append(
-            "Si el ENFEN declara alerta o tu zona entra en emergencia, se activa el plan B: "
-            "en los meses de lluvia pagas una cuota mínima y la diferencia se recupera en "
-            "tus meses fuertes. Si no pasa nada, tu cronograma no cambia."
+            "Si el ENFEN declara alerta o tu zona entra en emergencia, la Caja te ofrecerá "
+            "el plan B: en los meses de lluvia pagarías una cuota mínima y la diferencia se "
+            "recuperaría en tus meses fuertes. Tú decides si lo aceptas. Si no pasa nada, "
+            "tu cronograma no cambia."
         )
     return " ".join(parts)

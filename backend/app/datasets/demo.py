@@ -2,8 +2,8 @@
 
 Arma un `DataContext` con los mismos giros y zonas que la fixture de los tests, para
 que la API devuelva respuestas coherentes con el motor real. Se reemplaza por
-`app/datos/contexto.py` (DuckDB + Supabase) en el bloque 1. Ningún valor de este
-módulo es real: las respuestas que lo usan lo avisan en `avisos`.
+`app/datasets/context.py` (DuckDB + Supabase) en el bloque 1. Ningún valor de este
+módulo es real: las respuestas que lo usan lo avisan en `notices`.
 """
 
 from dataclasses import dataclass

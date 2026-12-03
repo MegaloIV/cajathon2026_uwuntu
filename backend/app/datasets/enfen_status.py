@@ -1,6 +1,6 @@
 """Estado ENFEN vigente en memoria.
 
-La API lo lee en cada cálculo y `PUT /enfen/estado` lo cambia (punto 2 de la demo).
+La API lo lee en cada cálculo y `PUT /enfen/status` lo cambia (punto 2 de la demo).
 En el bloque 1 se guarda también en Supabase y se carga al arrancar.
 """
 

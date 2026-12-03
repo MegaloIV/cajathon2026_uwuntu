@@ -27,7 +27,7 @@ def _response(v: CurrentEnfenStatus) -> EnfenStatusResponse:
 
 @router.get("/enfen/status")
 def get_status(enfen: EnfenDep) -> EnfenStatusResponse:
-    """Estado ENFEN vigente: no_activo, vigilancia o alerta."""
+    """Estado ENFEN vigente: inactive (no activo), watch (vigilancia) o alert (alerta)."""
     return _response(enfen.current())
 
 

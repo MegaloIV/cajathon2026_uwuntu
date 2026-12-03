@@ -1,4 +1,4 @@
-"""Esquemas de POST /cronogramas (funcionalidad crítica) y de su explicación."""
+"""Esquemas de POST /schedules (funcionalidad crítica) y de su explicación."""
 
 from datetime import date
 from typing import Literal
@@ -53,7 +53,7 @@ class InstallmentModel(OutputModel):
 
 
 class GracePeriodModel(OutputModel):
-    kind: GraceType = Field(description="total: no paga; parcial: paga solo intereses")
+    kind: GraceType = Field(description="full: no paga; partial: paga solo intereses")
     months: list[Month]
 
     @classmethod
@@ -62,7 +62,7 @@ class GracePeriodModel(OutputModel):
 
 
 class PlanBModel(OutputModel):
-    """Plan de reserva: no cambia el cronograma hasta que haya disparador."""
+    """Plan de reserva: con el disparador se ofrece al cliente; se aplica solo si lo acepta."""
 
     trigger: str
     zone: str
@@ -131,7 +131,7 @@ class SchedulesResponse(OutputModel):
     enfen_status: EnfenStatus
     early_warning: EarlyWarningModel | None
     schedules: list[ScheduleModel] = Field(
-        description="Siempre 3, en este orden: fijo, estacional, estacional_plan_b"
+        description="Siempre 3, en este orden: fixed, seasonal, seasonal_plan_b"
     )
     notices: list[str]
     compute_time_ms: int
