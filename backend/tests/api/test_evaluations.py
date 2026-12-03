@@ -32,7 +32,7 @@ from app.db.evaluations import (
 from app.db.pool import Pool
 from app.main import create_app
 from app.schemas import evaluations as schemas
-from tests.api.conftest import offline_settings
+from tests.api.conftest import NO_DATA_DIR, offline_settings
 
 HIGH_RISK_ZONE = "el_porvenir"  # el motor de demostración trae oferta de plan B
 LOW_RISK_ZONE = "trujillo_cercado"  # sin oferta de plan B
@@ -360,7 +360,12 @@ def pg_url(request: pytest.FixtureRequest) -> str:
 
 
 def _db_client(url: str) -> TestClient:
-    settings = Settings(_env_file=None, database_url=url, offline_mode=False)  # pyright: ignore[reportCallIssue]
+    settings = Settings(
+        _env_file=None,  # pyright: ignore[reportCallIssue]
+        database_url=url,
+        offline_mode=False,
+        data_dir=NO_DATA_DIR,  # catálogo de demostración, como el resto de los tests de la API
+    )
     return TestClient(create_app(settings))
 
 
