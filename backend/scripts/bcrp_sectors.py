@@ -26,6 +26,7 @@ Uso (desde backend/):
 import argparse
 import json
 import logging
+import math
 import time
 import urllib.request
 from dataclasses import dataclass
@@ -118,15 +119,19 @@ _MONTHS = {
 def parse_period(name: str) -> date:
     """'Ene.2024' → date(2024, 1, 1)."""
     month, year = name.strip().split(".")
-    return date(int(year), _MONTHS[month[:3].lower()], 1)
+    number = _MONTHS.get(month[:3].lower())
+    if number is None:
+        raise ValueError(f"Mes desconocido en el período de BCRPData: {name!r}")
+    return date(int(year), number, 1)
 
 
 def parse_value(raw: str) -> float:
-    """Número de BCRPData; 'n.d.' (no disponible) → NaN."""
+    """Número de BCRPData; 'n.d.' (no disponible) o un valor no finito → NaN."""
     try:
-        return float(raw)
+        value = float(raw)
     except ValueError:
         return float("nan")
+    return value if math.isfinite(value) else float("nan")  # "inf" no es un dato
 
 
 def parse_response(payload: dict[str, Any], series_id: str) -> pd.DataFrame:

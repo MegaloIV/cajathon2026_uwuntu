@@ -30,6 +30,7 @@ Uso (desde backend/):
 import argparse
 import html
 import logging
+import math
 import re
 import time
 import urllib.request
@@ -95,7 +96,13 @@ def parse_icen(text: str) -> pd.Series:
         if not line.strip() or line.lstrip().startswith("%"):
             continue
         year, month, value = line.split()
-        values[date(int(year), int(month), 1)] = float(value)
+        month_start = date(int(year), int(month), 1)
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError(f"Valor del ICEN no numérico en {year}-{month}: {value!r}")
+        if month_start in values:
+            raise ValueError(f"Mes repetido en el ICEN: {year}-{month}")
+        values[month_start] = number
     if not values:
         raise ValueError("El archivo del ICEN no trae valores")
     return pd.Series(values, name="icen").sort_index()

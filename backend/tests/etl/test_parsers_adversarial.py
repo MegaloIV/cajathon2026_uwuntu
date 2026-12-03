@@ -1,9 +1,4 @@
-"""Entradas mal formadas en los parsers puros del ETL (sin internet).
-
-Los casos marcados `xfail(strict=True)` son fallas conocidas que no se corrigieron aquí
-(`scripts/` quedó fuera de este cambio): cuando alguien las arregle, el test pasará y
-pytest avisará para quitar la marca.
-"""
+"""Entradas mal formadas en los parsers puros del ETL (sin internet)."""
 
 import math
 
@@ -25,13 +20,11 @@ def test_malformed_icen_file_raises_value_error(text):
 
 
 @pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
-@pytest.mark.xfail(strict=True, reason="parse_icen acepta NaN e infinitos como valores del ICEN")
 def test_icen_rejects_non_finite_values(value):
     with pytest.raises(ValueError):
         parse_icen(f"2020 1 {value}")
 
 
-@pytest.mark.xfail(strict=True, reason="parse_icen sobrescribe en silencio un mes repetido")
 def test_icen_rejects_repeated_months():
     with pytest.raises(ValueError):
         parse_icen("2020 1 0.5\n2020 1 3.0")
@@ -49,7 +42,6 @@ def test_malformed_bcrp_period_raises_value_error(name):
         parse_period(name)
 
 
-@pytest.mark.xfail(strict=True, reason="un mes desconocido da KeyError, no ValueError")
 def test_unknown_bcrp_month_raises_value_error():
     with pytest.raises(ValueError):
         parse_period("Xyz.2024")
@@ -60,7 +52,6 @@ def test_unparseable_bcrp_value_is_nan(raw):
     assert math.isnan(parse_value(raw))
 
 
-@pytest.mark.xfail(strict=True, reason="parse_value acepta 'inf' como dato de BCRPData")
 def test_infinite_bcrp_value_is_not_a_number():
     assert math.isnan(parse_value("inf"))
 
