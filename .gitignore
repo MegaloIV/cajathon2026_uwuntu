@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+!**/.env.example
+# Variables del equipo cifradas con dotenvx: SÍ se versionan. Su clave (.env.keys) NUNCA.
+!.env.equipo
+.env.keys
 
 # Dependencias y builds
 node_modules/
@@ -11,10 +15,19 @@ build/
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
+.ruff_cache/
 
 # Supabase local
 supabase/.temp/
 supabase/.branches/
+
+# Datos: los Parquet se regeneran con los scripts de ETL; el catálogo DuckDB, con database/duckdb/build_catalog.py
+backend/data/raw/
+backend/data/processed/*.parquet
+backend/data/duckdb/
+*.duckdb
+*.duckdb.wal
 
 # SO / editor
 .DS_Store
