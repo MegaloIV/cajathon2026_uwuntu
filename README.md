@@ -32,7 +32,7 @@ Las bases (5.2) exigen al menos **3/5 en funcionalidad crítica** para optar a p
 - **Siempre hay cuota mínima** (hábito de pago), salvo en un **período de gracia** justificado por el ciclo productivo.
 - **Factores internos en el cronograma, factores externos en el plan B.** La temporada del giro, el ciclo productivo y los ingresos del hogar se planifican en el cronograma base. El Niño y las lluvias **no bajan las cuotas por adelantado**: si el Niño no llega, el cliente pagaría poco teniendo liquidez y ese dinero se desvía.
 - **El plan B se ofrece, nunca se impone.** Solo se habilita con un disparador externo (alerta ENFEN o emergencia en la zona) y **solo en zonas con alta probabilidad de impacto**. Entonces el asesor le envía la simulación al cliente, y se aplica **solo si el cliente la acepta** y el asesor la confirma tras revisar que no haya sobreendeudamiento ([entrevista con el experto](docs/entrevista-experto-financiero.md): las reprogramaciones de oficio de la pandemia generaron quejas).
-- **Cuota de 30 % a 40 % del saldo neto** del hogar (ingresos − gastos del negocio y del hogar − cuotas de otros créditos), como se evalúa hoy. El factor depende del producto: en la [entrevista sobre el ciclo del negocio](docs/entrevista-ciclo-negocio.md) el ejemplo fue 0.7 del disponible, así que el valor y su base quedan por confirmar con la Caja (`SURPLUS_ALPHA` sigue en 0.60).
+- **Cuota de 30 % a 40 % del saldo neto** del hogar (ingresos − gastos del negocio y del hogar − cuotas de otros créditos), como se evalúa hoy. El factor depende del producto: en la [entrevista sobre el ciclo del negocio](docs/entrevista-ciclo-negocio.md) el ejemplo fue 0.7 del disponible, así que el valor y su base quedan por confirmar con la Caja (`SURPLUS_ALPHA` = 0.40).
 - **El cronograma sigue el ciclo del negocio desde donde está el cliente hoy.** El giro, la zona y la actividad principal de la zona dan la **forma** del ciclo; la evaluación del asesor da el **nivel** del cliente. Paga más en la cima y menos en el valle, y devuelve el crédito lo antes posible sin ahogarse.
 - **Capacidad de pago del hogar**: se considera el ingreso de la unidad familiar (por ejemplo, el negocio del cónyuge), no solo el del titular.
 - **No se exige RUC**: la mayoría de microempresarios es informal.
@@ -260,7 +260,7 @@ Variables: cuota `c_t` de cada mes. Restricciones:
 | --- | --- |
 | Caja no pierde valor | `VP(c) ≥ VP(cuota fija)` |
 | Cuota pagable | `P(c_t > excedente_t) ≤ ε` en el escenario normal (ε lo fija la Caja). Con muestras: `c_t ≤ cuantil_ε(excedente_t)` → queda **lineal** |
-| Cuota ≤ % del excedente proyectado | `c_t ≤ α · E[excedente_t]`; α = **0.40** (30–40 % del saldo neto, según el experto; hoy 0.60 hasta validarlo) |
+| Cuota ≤ % del excedente proyectado | `c_t ≤ α · E[excedente_t]`; α = **0.40** (30–40 % del saldo neto, según el experto) |
 | **Cuota acorde a la capacidad** | `c_t ≥ β · E[excedente_t]` en meses con ingreso: no dejar liquidez ociosa que se desvíe |
 | Hábito de pago | `c_t ≥ c_min`, salvo en el período de gracia |
 | Período de gracia | **total**: `c_t = 0`; **parcial**: `c_t = intereses del mes`, en los meses sin ingreso del ciclo productivo. Parcial si los otros ingresos del hogar cubren los intereses |
@@ -381,7 +381,7 @@ LLM_MODEL=
 DATA_DIR=./data                # relativo a backend/; en Docker siempre es /data
 OFFLINE_MODE=false             # true → usa data/fallback y desactiva el LLM
 LATE_EPSILON=0.10              # umbral de probabilidad de atraso por mes
-SURPLUS_ALPHA=0.60             # cuota máxima como % del excedente proyectado (pasa a 0.40 tras validarlo)
+SURPLUS_ALPHA=0.40             # cuota máxima como % del excedente proyectado (regla del experto)
 CAPACITY_BETA=0.30             # cuota mínima como % del excedente en meses con ingreso
 ZONE_ALERT_THRESHOLD=0.30      # probabilidad de impacto desde la que una zona activa plan B y alerta temprana
 TOTAL_COST_CAP=0.05            # costo extra máximo para el cliente vs cuota fija
@@ -416,7 +416,7 @@ Cada respuesta cambia lo que construimos. Mientras no lleguen, trabajamos con el
 | 6 | ¿Con qué **tasa** se descuenta el VP y se incluye la **pérdida esperada**? | Sin respuesta: TEA del crédito, sin pérdida esperada |
 | 7 | ¿Cuánto **más** puede pagar el cliente en total frente a la cuota fija? | Sin respuesta: `TOTAL_COST_CAP=0.05` |
 | 8 | ¿Entra el **simulador de reprogramación y refinanciamiento** (6.9)? | **Hecho:** `POST /restructuring/simulation` |
-| 9 | ¿Cuál es el **factor de capacidad por producto** y sobre qué se aplica: el disponible o el saldo neto? ([entrevista](docs/entrevista-ciclo-negocio.md)) | `SURPLUS_ALPHA=0.60` sobre el excedente del hogar |
+| 9 | ¿Cuál es el **factor de capacidad por producto** y sobre qué se aplica: el disponible o el saldo neto? ([entrevista](docs/entrevista-ciclo-negocio.md)) | `SURPLUS_ALPHA=0.40` sobre el excedente del hogar |
 | 10 | En los meses del **valle**, ¿se puede no cobrar nada o solo el interés aunque haya algo de ingreso? | Cuota mínima (`CAPACITY_BETA`) salvo en los meses sin ingreso |
 | 11 | ¿El sistema de la Caja admite **cuotas con períodos distintos** (20, 40, 60 días)? | Cuotas mensuales de monto variable |
 | 12 | ¿Qué espera ver el **comité** para aprobar un cronograma no uniforme? | Características → perfil y fuentes → fase del ciclo → cuota máxima por mes → comparación con la cuota fija |

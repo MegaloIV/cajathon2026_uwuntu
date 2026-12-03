@@ -53,19 +53,19 @@ def facts(shoemaker_request, ctx, parameters) -> CommitteeFacts:
     return _facts(shoemaker_request, ctx, parameters, activity=("Construcción", 0.28))
 
 
-def test_facts_come_from_the_engine(facts, shoemaker_request):
+def test_facts_come_from_the_engine(facts, shoemaker_request, parameters):
     assert facts.chosen.kind == "seasonal"
     assert facts.fixed.kind == "fixed"
     assert len(facts.capacity) == shoemaker_request.term_months
     for month in facts.capacity:
         assert month.max_installment == pytest.approx(
-            max(0.0, 0.60 * month.expected_surplus), abs=0.02
+            max(0.0, parameters.surplus_alpha * month.expected_surplus), abs=0.02
         )
     assert facts.zone_main_activity is not None
     assert facts.zone_main_activity.startswith("Construcción (28%")
 
 
-def test_template_covers_profile_cycle_capacity_and_comparison(facts):
+def test_template_covers_profile_cycle_capacity_and_comparison(facts, parameters):
     text = template_report(facts)
     paragraphs = text.split("\n\n")
     assert len(paragraphs) == 3
@@ -73,7 +73,8 @@ def test_template_covers_profile_cycle_capacity_and_comparison(facts):
     assert "cuero y calzado" in paragraphs[0]  # sector del BCRP en español
     assert "Construcción" in paragraphs[0]
     assert "diciembre de 2026" in paragraphs[0]  # mes de la evaluación
-    assert "cuota máxima (60% del excedente esperado)" in paragraphs[1]
+    alpha = f"{parameters.surplus_alpha:.0%}"
+    assert f"cuota máxima ({alpha} del excedente esperado)" in paragraphs[1]
     assert "Frente a la cuota fija" in paragraphs[2]
     assert "alerta (Comunicado" in paragraphs[2]
 
