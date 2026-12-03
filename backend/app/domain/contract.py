@@ -37,6 +37,8 @@ class ClientProfile:
     fixed_expenses: float
     # capacidad de pago del hogar (p. ej. negocio del cónyuge)
     other_household_income: float = 0.0
+    # cuotas mensuales de créditos en otras entidades (entrevista con el experto)
+    other_debt_payments: float = 0.0
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ diferencia entre escenarios se debe solo al golpe climático y no al azar.
 
 import numpy as np
 
-from app.domain.cash_flow import drop_by_scenario, expected_business_income
+from app.domain.cash_flow import drop_by_scenario, expected_business_income, household_balance
 from app.domain.contract import DataContext, LoanRequest, Parameters
 
 SIGMA_MONTH = 0.20  # variación del ingreso de un mes a otro
@@ -34,4 +34,4 @@ def simulate_surplus(req: LoanRequest, ctx: DataContext, p: Parameters) -> np.nd
     simulated_drop = np.clip(drop[:, None, :] * intensity, 0.0, 1.0)
 
     business = income[None, None, :] * noise * (1 - simulated_drop)
-    return business + req.profile.other_household_income - req.profile.fixed_expenses
+    return business + household_balance(req.profile)

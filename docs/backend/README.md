@@ -59,6 +59,7 @@ class ClientProfile:                    # salida del agente LLM o del formulario
     typical_monthly_income: float
     fixed_expenses: float
     other_household_income: float = 0.0   # capacidad de pago del hogar (p. ej. negocio del cónyuge)
+    other_debt_payments: float = 0.0      # cuotas de créditos en otras entidades (experto)
 
 
 @dataclass(frozen=True)

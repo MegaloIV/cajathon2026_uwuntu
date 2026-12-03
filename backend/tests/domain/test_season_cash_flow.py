@@ -81,3 +81,27 @@ def test_expected_business_income(ctx, shoemaker_request):
     income = expected_business_income(shoemaker_request, ctx)
     assert income.shape == (12,)
     assert income.mean() == pytest.approx(6_000.0)
+
+
+def test_net_surplus_matches_expert_example(ctx, shoemaker_request):
+    """Ingresos S/ 5,000, egresos S/ 3,000 y otras cuotas S/ 300 → saldo neto S/ 1,700."""
+    profile = replace(
+        shoemaker_request.profile,
+        strong_months=[],
+        weak_months=[],
+        typical_monthly_income=5_000.0,
+        fixed_expenses=3_000.0,
+        other_debt_payments=300.0,
+    )
+    req = replace(shoemaker_request, profile=profile)
+    normal = expected_surplus(req, ctx)[0]
+    assert normal.mean() == pytest.approx(1_700.0)
+
+
+def test_other_debt_payments_lower_the_surplus(ctx, shoemaker_request):
+    indebted = replace(
+        shoemaker_request,
+        profile=replace(shoemaker_request.profile, other_debt_payments=400.0),
+    )
+    diff = expected_surplus(shoemaker_request, ctx) - expected_surplus(indebted, ctx)
+    np.testing.assert_allclose(diff, 400.0)

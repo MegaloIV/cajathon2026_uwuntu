@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from app.domain.contract import SCENARIOS, DataContext, LoanRequest
+from app.domain.contract import SCENARIOS, ClientProfile, DataContext, LoanRequest
 from app.domain.season import monthly_factors, months_in_term
 
 
@@ -33,9 +33,16 @@ def drop_by_scenario(req: LoanRequest, ctx: DataContext) -> np.ndarray:
     return np.clip(shocks[:, None] * exposure * shape[None, :], 0.0, 1.0)
 
 
+def household_balance(profile: ClientProfile) -> float:
+    """Lo que entra o sale del hogar cada mes aparte del negocio.
+
+    Otros ingresos del hogar − gastos fijos − cuotas de otros créditos.
+    """
+    return profile.other_household_income - profile.fixed_expenses - profile.other_debt_payments
+
+
 def expected_surplus(req: LoanRequest, ctx: DataContext) -> np.ndarray:
-    """Excedente del hogar = negocio × (1 − caída) + otros ingresos − gastos. (E, T)."""
+    """Excedente del hogar = negocio × (1 − caída) + balance del hogar. Forma (E, T)."""
     income = expected_business_income(req, ctx)
     drop = drop_by_scenario(req, ctx)
-    p = req.profile
-    return income[None, :] * (1 - drop) + p.other_household_income - p.fixed_expenses
+    return income[None, :] * (1 - drop) + household_balance(req.profile)
