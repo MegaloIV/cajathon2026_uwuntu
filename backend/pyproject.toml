@@ -45,24 +45,58 @@ default-groups = ["dev"]   # `uv sync` instala dev; etl y bayes con --group
 line-length = 100
 target-version = "py312"
 src = ["."]
+extend-exclude = ["data"]
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true   # también formatea los ejemplos de código dentro de docstrings
 
 [tool.ruff.lint]
 select = [
-    "E", "W", "F",   # pycodestyle y pyflakes
+    "E", "W", "F",   # pycodestyle y pyflakes: errores básicos
     "I",             # orden de imports
-    "B",             # bugbear
+    "N",             # nombres: snake_case, PascalCase
     "UP",            # sintaxis moderna de Python
+    "B",             # bugbear: errores comunes
+    "A",             # no tapar nombres de Python (id, type, sum, input…)
+    "C4",            # comprensiones más claras
     "SIM",           # simplificaciones
-    "N",             # nombres (snake_case, PascalCase)
-    "NPY",           # buenas prácticas de NumPy (p. ej. np.random.default_rng)
+    "RET",           # returns consistentes
+    "ARG",           # argumentos sin usar
+    "PTH",           # pathlib en vez de os.path
+    "ERA",           # código comentado
+    "T20",           # sin print(): usar logging
+    "LOG", "G",      # buen uso de logging
+    "DTZ",           # fechas con zona horaria
+    "S",             # seguridad (p. ej. SQL armado con f-strings)
+    "ANN",           # anotaciones de tipo en funciones
+    "PT",            # estilo de pytest
+    "PERF",          # rendimiento
+    "NPY",           # NumPy: np.random.default_rng, sin APIs obsoletas
+    "FAST",          # FastAPI: Annotated, response_model redundante…
+    "TID",           # imports prohibidos por capa (ver app/domain/ruff.toml) y sin imports relativos
     "RUF",
 ]
 ignore = [
-    "RUF001", "RUF002", "RUF003",   # permite tildes, ñ y símbolos (≥, ×) en textos y comentarios
+    "RUF001", "RUF002", "RUF003",   # permite tildes, ñ y símbolos (≥, ×, ε) en textos y comentarios
+    "PT011",                        # pytest.raises(ValueError) sin match=: aceptable en tests parametrizados
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["B011"]
+"tests/**" = ["S101", "ANN", "ARG"]   # assert, fixtures sin anotar y argumentos de fixtures
+"scripts/**" = ["T20"]                 # los scripts de ETL pueden imprimir progreso
+"app/config.py" = ["TID251"]           # único módulo que lee variables de entorno
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+combine-as-imports = true
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"os.environ".msg = "Lee la configuración con app.config.Settings, no con os.environ."
+"os.getenv".msg = "Lee la configuración con app.config.Settings, no con os.getenv."
 
 [tool.pyright]
 include = ["app", "tests", "scripts"]
@@ -70,11 +104,23 @@ venvPath = "."
 venv = ".venv"
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
+reportMissingTypeStubs = false
+reportUnnecessaryTypeIgnoreComment = "warning"
+reportUnnecessaryCast = "warning"
+reportUnnecessaryComparison = "warning"
+reportUnnecessaryIsInstance = "warning"
+reportMissingParameterType = "error"
+executionEnvironments = [
+    # las fixtures de pytest se inyectan por nombre: no hace falta anotarlas
+    { root = "tests", extraPaths = ["."], reportMissingParameterType = false },
+    { root = "app", extraPaths = ["."] },
+    { root = "scripts", extraPaths = ["."] },
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
 markers = [
     "lento: tests que tardan más de unos segundos (se excluyen con -m 'not lento')",
 ]
