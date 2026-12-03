@@ -48,11 +48,11 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
 
 ## Bloque 2 · Demo completa
 
-- [ ] **`domain/grace.py`**: período de gracia en los `no_income_months` del ciclo productivo.
+- [x] **`domain/grace.py`**: período de gracia en los `no_income_months` del ciclo productivo.
   - **Parcial** (solo intereses) si `other_household_income − gastos` cubre los intereses; si no, **total**.
   - El capital se recupera desde la cosecha, manteniendo `VP ≥ VP fijo`.
   - *Tests:* sin meses sin ingreso no hay gracia; con gracia se cumple el VP; la parcial paga exactamente los intereses.
-- [ ] **`domain/plan_b.py`**: cronograma **estacional + plan B**, de reserva.
+- [x] **`domain/plan_b.py`**: cronograma **estacional + plan B**, de reserva.
   - Solo se arma si la zona supera `zone_alert_threshold` en algún mes del plazo; si no, `plan_b` va en `None` y el cronograma es igual al estacional.
   - Meses activables: la temporada de lluvias (`zone_monthly_risk`).
   - Disparador: alerta del ENFEN **o** emergencia en la zona.
@@ -60,7 +60,7 @@ Dueño de: `backend/app/domain/` (salvo `contract.py`, compartido) y `backend/te
   - Nunca aumenta el monto prestado.
   - *Tests:* sin disparador no se ofrece; con disparador cumple VP y `c_min`; en zona de bajo riesgo no hay plan B.
   - **No se activa solo:** `plan_b` describe la oferta (meses activables, cuota mínima, recuperación). Que el cliente la acepte se registra fuera del motor.
-- [ ] **`domain/early_warning.py`**: alerta temprana. Si el plazo se cruza con meses de `zone_monthly_risk ≥ zone_alert_threshold`, devolver el nivel, los meses de riesgo y el **plazo máximo para terminar antes de la temporada**, con la recomendación (capital de trabajo corto, préstamo pequeño durante las lluvias, normal después). **Nunca niega el crédito.**
+- [x] **`domain/early_warning.py`**: alerta temprana. Si el plazo se cruza con meses de `zone_monthly_risk ≥ zone_alert_threshold`, devolver el nivel, los meses de riesgo y el **plazo máximo para terminar antes de la temporada**, con la recomendación (capital de trabajo corto, préstamo pequeño durante las lluvias, normal después). **Nunca niega el crédito.**
 - [ ] **`domain/portfolio.py`** 🔁: backtest de la cartera sintética con fijo / estacional / estacional + plan B → % en atraso en el escenario Niño, **refinanciaciones evitadas** y VP para la Caja de cada uno. Debe correr la cartera completa en un tiempo razonable para la demo (vectorizar por cliente si hace falta).
 - [ ] **`domain/planning.py`** 🔁 → `plan_zones(...)`: por zona × mes, riesgo, cartera expuesta, `lending_target_factor` (menor en meses de riesgo de zonas expuestas) y `collection_weight`. Es la vista que más valoró el mentor, para los gerentes regionales.
 - [ ] **Validar el motor en todos los giros × zonas** del catálogo SUNAT, con los datos reales de Jeffry (test parametrizado):
