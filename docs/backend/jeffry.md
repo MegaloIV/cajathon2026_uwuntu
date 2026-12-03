@@ -22,7 +22,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 ## Bloque 1 · Funcionalidad crítica
 
 - [x] **Supabase**: cadena *Session pooler* en `.env.equipo` y primera migración (`20261203000003_create_base.sql`, aplicada) con las tablas `business_types`, `zones`, `enfen_status` (con historial) y `evaluations`.
-- [x] **`app/db/`**: pool de psycopg (`DB_POOL_MAX`) en el lifespan de FastAPI y funciones SQL para leer catálogos y leer/cambiar el estado ENFEN.
+- [ ] **`app/db/`**: pool de psycopg (`DB_POOL_MAX`) en el lifespan de FastAPI y funciones SQL para leer catálogos y leer/cambiar el estado ENFEN. *(Hecho el pool y el estado ENFEN; los catálogos van con el ETL de SUNAT, que llena las tablas.)*
 - [ ] **ETL `scripts/sunat_registry.py`** (padrón reducido RUC ya descargado): empresas activas por **distrito × rubro** (rubro estimado por palabras del nombre, como en el apartado 3 de la propuesta) → `data/processed/sunat_companies.parquet`. **Solo agregados**: el Parquet no guarda RUC ni razón social.
 - [ ] **Catálogos desde SUNAT**: los **giros** son los rubros detectados y las **zonas**, los distritos. Cada giro se asigna a un **sector BCRP** (agro, manufactura, comercio, servicios/turismo, etc.) en una tabla `business_type_sector`. Carga en Supabase, copia en `data/fallback/` y endpoints `GET /catalogs/business-types` y `/catalogs/zones` reales.
 - [ ] **ETL `scripts/bcrp_sectors.py`**: series mensuales de La Libertad por sector → `data/processed/business_seasonality.parquet` (giro, 12 factores con promedio 1.0). Un giro sin serie propia usa la de su sector.
