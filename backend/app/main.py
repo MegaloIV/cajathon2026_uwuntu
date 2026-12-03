@@ -14,6 +14,7 @@ from app.datasets.demo import (
     INITIAL_STATUS_DATE,
     INITIAL_STATUS_SOURCE,
     demo_context,
+    demo_portfolio,
 )
 from app.datasets.enfen_status import load_enfen_store
 from app.db.enfen import CurrentEnfenStatus
@@ -34,6 +35,7 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         pool = create_pool(settings)
         # Bloque 1: reemplazar por el DataContext real (app/datasets/context.py).
         app.state.context = demo_context()
+        app.state.portfolio = demo_portfolio()
         app.state.enfen, enfen_notices = load_enfen_store(pool, _FALLBACK_ENFEN)
         app.state.data_notices = [DEMO_NOTICE, *enfen_notices]
         app.state.pool = pool

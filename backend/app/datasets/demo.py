@@ -11,9 +11,13 @@ from datetime import date
 
 import numpy as np
 
-from app.domain.contract import AlertLevel, DataContext, EnfenStatus
+from app.domain.contract import AlertLevel, ClientProfile, DataContext, EnfenStatus, LoanRequest
 
 DEMO_NOTICE = "Datos de demostración: el contexto (giros, zonas, riesgos) aún es sintético."
+PORTFOLIO_NOTICE = (
+    "Cartera de demostración: {n} créditos sintéticos repartidos según el saldo de cada zona, "
+    "hasta tener los datos de la Caja."
+)
 
 
 def _normalize(factors: list[float]) -> np.ndarray:
@@ -199,3 +203,56 @@ def risk_level(exposure: float) -> AlertLevel:
 
 def zone_by_id(zone_id: str) -> DemoZone | None:
     return next((z for z in ZONES if z.id == zone_id), None)
+
+
+def _annuity(amount: float, annual_rate: float, term_months: int) -> float:
+    """Cuota fija del método francés (solo para dimensionar la cartera de demostración)."""
+    r = (1 + annual_rate) ** (1 / 12) - 1
+    return amount * r / (1 - (1 + r) ** -term_months)
+
+
+def demo_portfolio(n: int = 150, seed: int = 2026) -> list[LoanRequest]:
+    """Cartera sintética y reproducible para el backtest y la planificación.
+
+    Las zonas pesan según su saldo y los ingresos se dimensionan para que la cuota sea
+    del 20 % al 38 % del saldo neto (el experto pide 30-40 %): hay clientes holgados y
+    ajustados, pero ninguno con un crédito imposible de pagar desde el inicio.
+    """
+    rng = np.random.default_rng(seed)
+    weights = np.array([z.portfolio_balance for z in ZONES])
+    zones = rng.choice(len(ZONES), size=n, p=weights / weights.sum())
+    types = rng.choice(len(BUSINESS_TYPES), size=n)
+    loans: list[LoanRequest] = []
+    for zone_index, type_index in zip(zones, types, strict=True):
+        business = BUSINESS_TYPES[int(type_index)]
+        order = np.argsort(business.seasonality)
+        amount = float(
+            np.clip(round(rng.lognormal(np.log(12_000), 0.5) / 500) * 500, 3_000, 40_000)
+        )
+        term = int(rng.choice([6, 9, 12, 18, 24], p=[0.1, 0.15, 0.4, 0.2, 0.15]))
+        rate = round(float(rng.uniform(0.28, 0.42)), 2)
+        fixed_expenses = round(float(rng.uniform(1_500, 3_500)), -1)
+        other_debt = round(float(rng.uniform(150, 600)), -1) if rng.random() < 0.3 else 0.0
+        household = round(float(rng.uniform(300, 1_200)), -1) if rng.random() < 0.3 else 0.0
+        net_surplus = _annuity(amount, rate, term) / rng.uniform(0.20, 0.38)
+        income = max(fixed_expenses + other_debt + net_surplus - household, fixed_expenses + 500)
+        loans.append(
+            LoanRequest(
+                business_type=business.id,
+                zone=ZONES[int(zone_index)].id,
+                amount=amount,
+                term_months=term,
+                annual_rate=rate,
+                start_month=date(2026, int(rng.integers(1, 13)), 1),
+                profile=ClientProfile(
+                    strong_months=sorted(int(i) + 1 for i in order[-3:]),
+                    weak_months=sorted(int(i) + 1 for i in order[:3]),
+                    no_income_months=[],
+                    typical_monthly_income=round(float(income), -1),
+                    fixed_expenses=fixed_expenses,
+                    other_household_income=household,
+                    other_debt_payments=other_debt,
+                ),
+            )
+        )
+    return loans

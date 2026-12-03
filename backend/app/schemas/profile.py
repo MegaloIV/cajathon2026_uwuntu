@@ -20,6 +20,10 @@ class ClientProfileModel(InputModel):
     other_household_income: Soles = Field(
         default=0.0, description="Ingresos del hogar fuera del negocio (p. ej. del cónyuge)"
     )
+    other_debt_payments: Soles = Field(
+        default=0.0,
+        description="Cuotas mensuales de créditos en otras entidades: se restan del saldo neto",
+    )
 
     @model_validator(mode="after")
     def _consistent_months(self) -> Self:
@@ -39,6 +43,7 @@ class ClientProfileModel(InputModel):
             typical_monthly_income=self.typical_monthly_income,
             fixed_expenses=self.fixed_expenses,
             other_household_income=self.other_household_income,
+            other_debt_payments=self.other_debt_payments,
         )
 
 

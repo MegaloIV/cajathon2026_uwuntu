@@ -61,6 +61,11 @@ class GracePeriodModel(OutputModel):
         return cls(kind=g.kind, months=g.months)
 
 
+class PlannedInstallmentModel(OutputModel):
+    month: Month
+    amount: Soles
+
+
 class PlanBModel(OutputModel):
     """Plan de reserva: con el disparador se ofrece al cliente; se aplica solo si lo acepta."""
 
@@ -69,6 +74,10 @@ class PlanBModel(OutputModel):
     activatable_months: list[Month]
     minimum_installment: Soles
     recovery_months: list[Month]
+    installments_if_accepted: list[PlannedInstallmentModel] = Field(
+        description="Cuotas si el cliente acepta el plan B; mientras no acepte, rigen las del "
+        "cronograma"
+    )
 
     @classmethod
     def from_domain(cls, p: PlanB) -> "PlanBModel":
@@ -78,6 +87,10 @@ class PlanBModel(OutputModel):
             activatable_months=p.activatable_months,
             minimum_installment=round_amount(p.minimum_installment),
             recovery_months=p.recovery_months,
+            installments_if_accepted=[
+                PlannedInstallmentModel(month=m, amount=round_amount(x))
+                for m, x in p.installments_if_accepted
+            ],
         )
 
 
@@ -107,7 +120,14 @@ class ScheduleModel(OutputModel):
     client_total_cost: Soles
     p_late: dict[Scenario, Probability] = Field(description="Probabilidad de atraso por escenario")
     p_late_weighted: Probability
-    plan_b: PlanBModel | None
+    plan_b: PlanBModel | None = Field(
+        description="Oferta de plan B; null si la zona no tiene riesgo o el plan B no reduce el "
+        "atraso"
+    )
+    recovery_time_months: int | None = Field(
+        description="Mes en que la Caja recupera la mitad de lo prestado en valor presente "
+        "(indicador del punto medio del experto); null si no lo alcanza en el plazo"
+    )
 
     @classmethod
     def from_domain(cls, c: Schedule) -> "ScheduleModel":
@@ -123,6 +143,7 @@ class ScheduleModel(OutputModel):
             p_late=c.p_late,  # pyright: ignore[reportArgumentType]  # Pydantic valida las claves
             p_late_weighted=c.p_late_weighted,
             plan_b=PlanBModel.from_domain(c.plan_b) if c.plan_b else None,
+            recovery_time_months=c.recovery_time_months,
         )
 
 

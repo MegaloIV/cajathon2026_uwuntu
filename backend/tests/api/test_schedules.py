@@ -74,3 +74,21 @@ def test_explanation_is_in_spanish_for_every_schedule(client, valid_payload, ind
     ).json()["text"]
     assert f"cronograma {name} " in text
     assert not any(code in text for code in ("seasonal", "fixed", "plan_b"))
+
+
+def test_other_debt_payments_reduce_payment_capacity(client, valid_payload):
+    base = client.post("/api/v1/schedules", json=valid_payload).json()["schedules"][0]
+    valid_payload["profile"]["other_debt_payments"] = 1500
+    indebted = client.post("/api/v1/schedules", json=valid_payload).json()["schedules"][0]
+    assert indebted["p_late_weighted"] > base["p_late_weighted"]
+
+
+def test_plan_b_offer_shows_installments_if_accepted(client, valid_payload):
+    schedules = client.post("/api/v1/schedules", json=valid_payload).json()["schedules"]
+    assert all("recovery_time_months" in s for s in schedules)
+    plan_b = schedules[2]["plan_b"]
+    if plan_b is not None:  # el motor no lo ofrece si no reduce el atraso
+        assert len(plan_b["installments_if_accepted"]) == valid_payload["term_months"]
+        assert set(plan_b["activatable_months"]) <= {
+            i["month"] for i in plan_b["installments_if_accepted"]
+        }

@@ -1,9 +1,10 @@
 """Simulación de la cartera con los tres tipos de cronograma."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
-from app.api.deps import DataNoticesDep
-from app.domain.contract import Scenario, ScheduleType
+from app.api.deps import ContextDep, DataNoticesDep, EnfenDep, ParametersDep, PortfolioDep
+from app.datasets.demo import PORTFOLIO_NOTICE
+from app.domain.portfolio import simulate_portfolio as backtest
 from app.schemas.portfolio import (
     PortfolioResultByType,
     PortfolioSimulationRequest,
@@ -12,46 +13,41 @@ from app.schemas.portfolio import (
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
-# Mock: % en atraso del cronograma fijo por escenario; el estacional y el plan B lo reducen.
-_FIXED_LATE_RATE: dict[Scenario, float] = {
-    "normal": 0.06,
-    "heavy_rains": 0.14,
-    "strong_nino": 0.27,
-    "extreme_nino": 0.41,
-}
-_N_CLIENTS = 450
-_PORTFOLIO_PV = 6_750_000.0
-
 
 @router.post("/simulation")
 def simulate_portfolio(
-    payload: PortfolioSimulationRequest, data_notices: DataNoticesDep
+    payload: PortfolioSimulationRequest,
+    portfolio: PortfolioDep,
+    ctx: ContextDep,
+    enfen: EnfenDep,
+    p: ParametersDep,
+    data_notices: DataNoticesDep,
 ) -> PortfolioSimulationResponse:
     """% en atraso, refinanciaciones evitadas y VP para la Caja de cada tipo de cronograma.
 
-    Mock: cifras ilustrativas hasta que esté el backtest del motor (bloque 2).
+    Backtest del motor sobre la cartera bajo el escenario elegido, con el estado ENFEN
+    vigente. El plan B supone que hubo disparador y que el cliente lo aceptó.
     """
-    fixed = _FIXED_LATE_RATE[payload.scenario]
-    reduction: dict[ScheduleType, float] = {
-        "fixed": 1.0,
-        "seasonal": 0.70,
-        "seasonal_plan_b": 0.35,
-    }
-    results = [
-        PortfolioResultByType(
-            kind=kind,
-            pct_late=round(fixed * factor, 4),
-            refinancings_avoided=round(_N_CLIENTS * fixed * (1 - factor)),
-            total_lender_pv=_PORTFOLIO_PV,
-        )
-        for kind, factor in reduction.items()
-    ]
+    loans = portfolio
+    if payload.zones is not None:
+        unknown = sorted(set(payload.zones) - set(ctx.zone_exposure))
+        if unknown:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"Zonas desconocidas: {unknown}"
+            )
+        loans = [loan for loan in portfolio if loan.zone in payload.zones]
+    result = backtest(loans, payload.scenario, enfen.current().status, ctx, p)
     return PortfolioSimulationResponse(
-        scenario=payload.scenario,
-        n_clients=_N_CLIENTS,
-        results=results,
-        notices=[
-            "Cifras ilustrativas: el backtest de la cartera aún no está conectado.",
-            *data_notices,
+        scenario=result.scenario,
+        n_clients=result.n_clients,
+        results=[
+            PortfolioResultByType(
+                kind=r.kind,
+                pct_late=round(r.pct_late, 4),
+                refinancings_avoided=r.refinancings_avoided,
+                total_lender_pv=round(r.total_lender_pv, 2),
+            )
+            for r in result.results
         ],
+        notices=[*result.notices, PORTFOLIO_NOTICE.format(n=len(portfolio)), *data_notices],
     )

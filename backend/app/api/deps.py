@@ -6,12 +6,17 @@ from fastapi import Depends, Request
 
 from app.config import Settings, get_settings
 from app.datasets.enfen_status import EnfenStore
-from app.domain.contract import DataContext, Parameters
+from app.domain.contract import DataContext, LoanRequest, Parameters
 
 
 def get_context(request: Request) -> DataContext:
     """DataContext cargado al arrancar (ver main.lifespan)."""
     return request.app.state.context
+
+
+def get_portfolio(request: Request) -> list[LoanRequest]:
+    """Cartera de créditos vigentes (por ahora, la de demostración)."""
+    return request.app.state.portfolio
 
 
 def get_enfen(request: Request) -> EnfenStore:
@@ -36,5 +41,6 @@ def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Para
 
 ContextDep = Annotated[DataContext, Depends(get_context)]
 EnfenDep = Annotated[EnfenStore, Depends(get_enfen)]
+PortfolioDep = Annotated[list[LoanRequest], Depends(get_portfolio)]
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]
 ParametersDep = Annotated[Parameters, Depends(get_parameters)]

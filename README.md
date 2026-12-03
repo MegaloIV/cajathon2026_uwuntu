@@ -125,9 +125,10 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 | `PUT` | `/enfen/status` | **Demo:** fuerza el estado para mostrar el recálculo en pantalla |
 | `GET` | `/scenarios` | Probabilidades de `normal`, `heavy_rains`, `strong_nino`, `extreme_nino` |
 | `GET` | `/catalogs/business-types` · `/catalogs/zones` | Listas para los selectores |
-| `POST` | `/profile` | Conversación → perfil (meses fuertes, flojos, meses sin ingreso, gastos fijos, otros ingresos del hogar) |
+| `POST` | `/profile` | Conversación → perfil (meses fuertes, flojos, meses sin ingreso, gastos fijos, otros ingresos del hogar, cuotas de otros créditos) |
 | `POST` | `/schedules` | **Funcionalidad crítica.** Devuelve los 3 cronogramas |
 | `POST` | `/schedules/explanation` | Explicación en lenguaje simple (prioridad baja: el mentor indicó que el cliente no necesita ver el detalle) |
+| `POST` | `/restructuring/simulation` | Créditos que ya existen: compara reprogramar (`reschedule`) y refinanciar (`refinance`), para el cliente y para la Caja. Solo simula |
 | `POST` | `/portfolio/simulation` | Cartera sintética: fijo vs estacional vs estacional + plan B (atraso, refinanciaciones evitadas y VP) |
 | `GET` | `/planning/zones` | **Gerentes regionales:** riesgo climático por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y de cobranza |
 | `GET` | `/exposure` | GeoJSON por zona: % de cartera en zonas/rubros proveedores expuestos |
@@ -150,7 +151,8 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
     "no_income_months": [1, 2, 3, 4, 5, 6],   // ciclo productivo: sin ingreso del negocio
     "typical_monthly_income": 6000,
     "fixed_expenses": 2500,
-    "other_household_income": 900       // p. ej. bodega del cónyuge
+    "other_household_income": 900,      // p. ej. bodega del cónyuge
+    "other_debt_payments": 300          // cuotas de créditos en otras entidades (opcional, 0 por defecto)
   }
 }
 ```
@@ -175,7 +177,8 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
       "client_total_cost": 17762.4,
       "p_late": { "normal": 0.04, "heavy_rains": 0.11, "strong_nino": 0.27, "extreme_nino": 0.41 },
       "p_late_weighted": 0.23,
-      "plan_b": null                        // en seasonal_plan_b: { "trigger": ..., "zone": ..., "activatable_months": [...], "minimum_installment": ..., "recovery_months": [...] }
+      "plan_b": null,                       // en seasonal_plan_b, la oferta: { "trigger", "zone", "activatable_months", "minimum_installment", "recovery_months", "installments_if_accepted": [{ "month", "amount" }] }
+      "recovery_time_months": 6             // mes en que la Caja recupera la mitad en VP (punto medio del experto); null si no lo alcanza
     }
   ],
   "notices": ["Datos de demostración: ..."],   // avisos en español para mostrar al asesor
@@ -224,7 +227,7 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 
 ### 6.3 Simulación (`domain/simulation.py`)
 - ~1000 trayectorias de ingreso mensual por cliente y escenario (vectorizado con NumPy).
-- Excedente (saldo neto) = ingreso del negocio + otros ingresos del hogar − gastos fijos − **cuotas de otros créditos** (`other_debt_payments`, pendiente en el contrato).
+- Excedente (saldo neto) = ingreso del negocio + otros ingresos del hogar − gastos fijos − **cuotas de otros créditos** (`other_debt_payments`).
 
 ### 6.4 Optimizador (`domain/optimizer.py`)
 **El cronograma base (estacional) se optimiza en el escenario normal**: con la temporada del giro, el ciclo productivo y los ingresos del hogar. El Niño no entra aquí; entra en el plan B (6.5). La P(atraso) de cada escenario climático se calcula después para mostrarla.
@@ -255,14 +258,14 @@ Tres salidas: **fijo** (francés), **estacional** (optimizador, sin plan B) y **
 - La diferencia se recupera en los **meses fuertes del giro**, manteniendo `VP ≥ VP fijo`.
 - No aumenta el monto prestado ni abre crédito nuevo.
 
-### 6.9 Reprogramación y refinanciamiento (propuesto, `domain/restructuring.py`)
-Para créditos que **ya existen**, cuando el golpe ya llegó ([entrevista con el experto](docs/entrevista-experto-financiero.md)). Prioridad por decidir.
+### 6.9 Reprogramación y refinanciamiento (`domain/restructuring.py`, `POST /restructuring/simulation`)
+Para créditos que **ya existen**, cuando el golpe ya llegó ([entrevista con el experto](docs/entrevista-experto-financiero.md)). Motor y endpoint hechos.
 - **Reprogramación (`reschedule`):** saldo de capital + TEA + la cuota que el cliente puede pagar según la nueva evaluación → plazo nuevo. No aplica si la capacidad es cero.
 - **Refinanciamiento (`refinance`):** toda la deuda como crédito nuevo, con período de gracia de hasta 3 meses.
 - Compara para los dos lados: cuota y costo total (cliente), VP y tiempo de recuperación (Caja). Siempre a pedido o con la aceptación del cliente.
 
 ### 6.6 Agente LLM (`agent/`)
-- `profile.py`: conversación → JSON validado con Pydantic (`strong_months`, `weak_months`, `typical_monthly_income`, `fixed_expenses`, `other_household_income` y, cuando entre al contrato, `other_debt_payments`). Pregunta como el asesor: cuaderno de ventas, gastos del negocio y del hogar, créditos en otras entidades. Antes de enviar, **se eliminan nombres/documentos**.
+- `profile.py`: conversación → JSON validado con Pydantic (`strong_months`, `weak_months`, `typical_monthly_income`, `fixed_expenses`, `other_household_income` y `other_debt_payments`). Pregunta como el asesor: cuaderno de ventas, gastos del negocio y del hogar, créditos en otras entidades. Antes de enviar, **se eliminan nombres/documentos**.
 - `explanation.py`: recibe el cronograma elegido y lo explica en lenguaje simple.
 - Si no hay internet o falla la API → formulario manual del perfil y explicación por plantilla. La demo no depende del LLM.
 

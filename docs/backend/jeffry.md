@@ -34,7 +34,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [x] **`GET` y `PUT /enfen/status`** reales: el `PUT` guarda en Supabase, actualiza el estado en memoria y el siguiente `POST /schedules` ya lo usa. `GET /scenarios` llama a `scenario_probabilities`. *(Al arrancar se carga el último de Supabase; si no responde, el de respaldo con aviso.)*
 - [x] **Tests de la API** (`tests/api/`) con `TestClient`: forma de las respuestas y que el cambio de ENFEN cambie las probabilidades.
 
-- [ ] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)): `other_debt_payments` en los esquemas de `/profile` y `/schedules` y en el prompt del agente (créditos en otras entidades y cuánto paga al mes); avisar al frontend. Cuando Matías valide, `SURPLUS_ALPHA=0.40` en `.env.equipo` y `config.py`.
+- [ ] **Del experto financiero** ([entrevista](../entrevista-experto-financiero.md)): `other_debt_payments` en los esquemas de `/profile` y `/schedules` y en el prompt del agente (créditos en otras entidades y cuánto paga al mes); avisar al frontend. *(Hecho en los esquemas; falta el prompt del agente.)* Cuando Matías valide, `SURPLUS_ALPHA=0.40` en `.env.equipo` y `config.py`.
 
 **✅ Integración 1 (con Matías):** `POST /schedules` real de punta a punta en menos de 5 s.
 
@@ -47,7 +47,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
   - Endpoints `POST /profile` y `POST /schedules/explanation`.
 - [ ] **Exposición** 🔁: ETL `scripts/cenepred.py` (susceptibilidad a inundación y huaico por zona), cruce con `sunat_companies` usando geopandas → `data/processed/zone_exposure.parquet` y GeoJSON. `GET /exposure` real, para todas las zonas del catálogo.
 - [ ] **Riesgo por zona × mes** (`zone_monthly_risk` del contexto): exposición de la zona × temporada de lluvias (noviembre a abril en el norte) × probabilidad de escenario → `data/processed/zone_monthly_risk.parquet`.
-- [ ] **`GET /planning/zones`** para gerentes regionales: llama a `plan_zones` de Matías (mock mientras tanto), con filtro por región o agencia.
+- [x] **`GET /planning/zones`** para gerentes regionales: llama a `plan_zones` de Matías (mock mientras tanto), con filtro por región o agencia. *(Con la cartera de demostración de `datasets/demo.py` hasta tener la de la Caja; filtro por zona.)*
 - [x] **`early_warning` y `grace_period`** en los esquemas de `POST /schedules` y aviso al equipo de React del cambio de nombres (`seasonal`, `seasonal_plan_b`).
 - [ ] **Cartera sintética**: cargar los datos de la Caja (o generarlos con las fuentes públicas si no traen giro y zona; incluir clientes **sin RUC**) en Supabase. Función `load_portfolio()` para el backtest de Matías y `POST /portfolio/simulation` conectado.
 - [ ] **Guardar cada evaluación** en Supabase **sin bloquear** la respuesta: si falla, se registra en el log y se responde igual.
@@ -63,7 +63,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 
 - [ ] ETL `scripts/pisco_rainfall.py` (NetCDF con xarray): lluvia por zona en 1998, 2017 y 2023, para combinar con el disparador del plan B.
 - [ ] Datos de contagio: giro → giro proveedor y su exposición (SUNAT).
-- [ ] **`POST /restructuring/simulation`** (si se aprueba): expone `reschedule` y `refinance` de Matías para créditos que ya existen.
+- [x] **`POST /restructuring/simulation`** (si se aprueba): expone `reschedule` y `refinance` de Matías para créditos que ya existen.
 
 ---
 
@@ -71,8 +71,8 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 | Qué | Cuándo | Mientras tanto |
 | --- | --- | --- |
 | `generate_schedules` y `scenario_probabilities` | Bloque 1 | `ScheduleResult` de prueba con la forma del contrato |
-| Backtest de cartera (`domain/portfolio.py`) | Bloque 2 | Mock de `/portfolio/simulation` |
-| `plan_zones` | Bloque 2 | Mock de `/planning/zones` |
+| Backtest de cartera (`domain/portfolio.py`) | Bloque 2 | ~~Mock de `/portfolio/simulation`~~ conectado |
+| `plan_zones` | Bloque 2 | ~~Mock de `/planning/zones`~~ conectado |
 
 ## Lo que Matías necesita de ti
 | Qué | Cuándo | Mientras tanto, él usa |

@@ -31,6 +31,7 @@ def extract_profile(payload: ProfileRequest, ctx: ContextDep) -> ProfileResponse
             typical_monthly_income=6_000.0,
             fixed_expenses=2_500.0,
             other_household_income=0.0,
+            other_debt_payments=0.0,
         ),
         origin="demo",
         notices=[
