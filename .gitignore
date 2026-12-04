@@ -22,6 +22,9 @@ __pycache__/
 supabase/.temp/
 supabase/.branches/
 
+# Caché local de Wrangler (Cloudflare): cuenta y proyecto de la máquina de cada uno
+.wrangler/
+
 # Datos: los Parquet se regeneran con los scripts de ETL; el catálogo DuckDB, con database/duckdb/build_catalog.py
 backend/data/raw/*
 !backend/data/raw/.gitkeep
