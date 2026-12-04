@@ -46,6 +46,7 @@ CLAUDE.local.md
 
 # Capturas y sesiones del Playwright CLI (pruebas de navegador de los agentes)
 .playwright-cli/
+.wrangler/
 
 # SO / editor
 .DS_Store

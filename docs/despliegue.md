@@ -1,6 +1,6 @@
 # Despliegue
 
-**Hoy la demo corre en Google Cloud Run** (sección 1): la API y el frontend son dos servicios, sin servidor que mantener. La guía del VPS con Docker Compose y Caddy (sección 2) queda como alternativa. En los dos casos Supabase sigue en la nube.
+**Hoy la demo corre en Google Cloud Run** (sección 1): la API y el frontend son dos servicios, sin servidor que mantener. El frontend también se sirve desde Cloudflare Pages como **CrediFlow** (sección 1.1). La guía del VPS con Docker Compose y Caddy (sección 2) queda como alternativa. En los dos casos Supabase sigue en la nube.
 
 ## 1. Google Cloud Run
 
@@ -61,13 +61,38 @@ Después, `desplegar.sh web` (también falla solo en el `run deploy` la primera 
 gcloud run services update uwuntu-api --project $P --region $R --update-env-vars FRONTEND_ORIGIN=https://<url-del-frontend>
 ```
 
+`FRONTEND_ORIGIN` acepta varios orígenes separados por coma (por ejemplo, el frontend de Cloud Run y el de Cloudflare Pages). Como `gcloud` también separa las variables con coma, se le cambia el separador con `^;^`:
+
+```bash
+gcloud run services update uwuntu-api --project $P --region $R \
+  --update-env-vars "^;^FRONTEND_ORIGIN=https://uwuntu-web-<número>.$R.run.app,https://crediflow.pages.dev"
+```
+
 `--allow-unauthenticated` solo abre el acceso de Cloud Run: la API sigue pidiendo la sesión de Supabase (401 sin token).
 
 ### Si algo falla
 
-- **Errores de CORS en el navegador:** Cloud Run da a cada servicio dos URL (`<servicio>-<número>.<región>.run.app` y `<servicio>-<hash>-<código>.a.run.app`). `FRONTEND_ORIGIN` acepta una sola: hay que entrar al frontend por esa misma.
-- **La red bloquea `*.run.app`:** hace falta un dominio propio. Cloud Run no permite mapear un dominio directamente en `southamerica-west1`; se pone delante Firebase Hosting o Cloudflare.
+- **Errores de CORS en el navegador:** Cloud Run da a cada servicio dos URL (`<servicio>-<número>.<región>.run.app` y `<servicio>-<hash>-<código>.a.run.app`). Hay que entrar al frontend por una que esté en `FRONTEND_ORIGIN`, o agregar la otra separada por coma.
+- **La red bloquea `*.run.app`:** usar el frontend de Cloudflare Pages (sección 1.1). Cloud Run no permite mapear un dominio directamente en `southamerica-west1`.
 - **Logs:** `gcloud logging read 'resource.labels.service_name="uwuntu-api"' --project $P --limit 50`.
+
+### 1.1. Frontend en Cloudflare Pages (CrediFlow)
+
+```text
+Navegador ──HTTPS──▶ crediflow-6od.pages.dev ──┬─ archivos del build de Vite
+                                               └─ /api/* ──▶ uwuntu-api (Cloud Run)
+```
+
+El mismo frontend se sirve gratis en **https://crediflow-6od.pages.dev** (el nombre `crediflow.pages.dev` ya estaba tomado). Una Pages Function ([`deploy/cloudflare/functions/api/[[path]].js`](../deploy/cloudflare/functions/api/[[path]].js)) reenvía `/api/*` a la API en Cloud Run: el navegador solo habla con `pages.dev`, así que funciona aunque la red bloquee `*.run.app` y no necesita CORS. La URL de la API se puede cambiar con la variable `API_ORIGIN` del proyecto de Pages.
+
+Para publicar una versión nueva (desde PowerShell: en Git Bash, `/api/v1` se convierte en una ruta de Windows):
+
+```powershell
+cd frontend; $env:VITE_API_URL = "/api/v1"; pnpm build; cd ..\deploy\cloudflare
+npx -y wrangler@4 pages deploy ..\..\frontend\dist --project-name crediflow --branch main
+```
+
+El `deploy` se corre **desde `deploy/cloudflare/`**, para que Wrangler suba también la carpeta `functions/`. El proyecto de Pages está en la cuenta de Cloudflare de JuanDiego; para que otro publique, hay que invitarlo a la cuenta. En Supabase Auth, la URL de Pages tiene que estar en *Authentication → URL Configuration*.
 
 ---
 
