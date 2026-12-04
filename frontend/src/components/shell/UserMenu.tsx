@@ -35,12 +35,12 @@ export function UserMenu() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="pressable flex items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-5 shadow-[0_1px_2px_rgba(60,20,10,0.05)] hover:bg-white/80"
+        className="pressable flex items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-1.5 shadow-[0_1px_2px_rgba(60,20,10,0.05)] sm:pr-5 hover:bg-white/80"
       >
         <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft font-display text-[13px] font-bold text-brand-ink">
           {initials(user.name)}
         </span>
-        <span className="text-left leading-tight">
+        <span className="hidden text-left leading-tight sm:block">
           <span className="block text-[13.5px] font-semibold">{user.name}</span>
           <span className="block text-[12px] text-muted">{ROLE_LABEL[user.role]}</span>
         </span>

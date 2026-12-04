@@ -8,7 +8,7 @@ export function RailCorner({ bottom }: { bottom?: boolean }) {
       viewBox="0 0 34 28"
       aria-hidden
       className={cx(
-        "absolute right-0 text-hoja",
+        "absolute right-0 text-hoja max-md:hidden",
         bottom ? "-bottom-[27px] -scale-y-100" : "-top-[27px]",
       )}
     >

@@ -6,7 +6,7 @@ type InstallmentTableProps = { installments: Installment[]; graceMonths?: string
 export function InstallmentTable({ installments, graceMonths = [] }: InstallmentTableProps) {
   return (
     <div className="mt-5 overflow-x-auto rounded-[24px] bg-sunken">
-      <table className="tnum w-full min-w-[480px] text-left text-[13.5px]">
+      <table className="tnum w-full sm:min-w-[480px] text-left text-[13.5px]">
         <thead>
           <tr className="text-[12px] text-muted">
             {["N.°", "Mes", "Cuota", ""].map((header) => (

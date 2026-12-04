@@ -10,7 +10,7 @@ export function Step({ number, title, detail, children }: StepProps) {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand font-display text-[18px] font-bold text-white">
           {number}
         </span>
-        <div>
+        <div className="min-w-0">
           <h2 className="font-display text-[20px] font-bold tracking-[-0.01em]">{title}</h2>
           <p className="text-[13.5px] text-muted">{detail}</p>
         </div>
