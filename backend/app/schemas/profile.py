@@ -6,13 +6,19 @@ from pydantic import Field, model_validator
 
 from app.domain.contract import ClientProfile
 from app.schemas.common import (
+    MAX_ANNUAL_RATE,
+    MAX_LOAN_AMOUNT,
+    MAX_TERM_MONTHS,
     UNIQUE_ITEMS,
     CatalogId,
     InputModel,
+    Integer,
     MonthlySoles,
     MonthOfYear,
     OutputModel,
+    RequestMonth,
 )
+from app.schemas.credit_bureau import CreditBureauModel
 
 MIN_CONVERSATION_CHARS = 20
 MAX_CONVERSATION_CHARS = 20_000  # tope de costo del LLM: unas 5 000 palabras
@@ -112,7 +118,50 @@ class ProfileRequest(InputModel):
     )
 
 
+class RequestedLoanModel(OutputModel):
+    """El préstamo que el cliente dijo que quiere pedir (no lo propone el asistente).
+
+    Mismos límites que `ScheduleRequest`; cada campo es null si el cliente no lo dijo o si
+    quedó fuera de rango.
+    """
+
+    amount: float | None = Field(
+        default=None, gt=0, le=MAX_LOAN_AMOUNT, description="Monto que pidió, en soles"
+    )
+    term_months: Integer | None = Field(
+        default=None, ge=1, le=MAX_TERM_MONTHS, description="Plazo que pidió, en meses"
+    )
+    annual_rate: float | None = Field(
+        default=None,
+        gt=0,
+        lt=MAX_ANNUAL_RATE,
+        description="TEA que mencionó, en decimales (0.32 = 32 %)",
+    )
+    first_payment_month: RequestMonth | None = Field(
+        default=None, description="Mes de la primera cuota, si lo dijo (YYYY-MM)"
+    )
+
+
 class ProfileResponse(OutputModel):
     profile: ClientProfileModel
     origin: Literal["llm", "demo"]
-    notices: list[str]
+    notices: list[str] = Field(
+        description="El primero es el aviso general; los siguientes, las notas del asistente "
+        "para el asesor (datos que faltan, supuestos, campos descartados)"
+    )
+    loan_request: RequestedLoanModel | None = Field(
+        default=None,
+        description="Monto, plazo, TEA y primera cuota que pidió el cliente, si los dijo. El "
+        "asistente solo los copia: nunca los decide ni los sugiere. null si no dijo nada",
+    )
+    credit_bureau: CreditBureauModel | None = Field(
+        default=None,
+        description="Lo que el cliente declaró sobre sus deudas, como calificación sugerida. "
+        "No es la central de riesgos: el asesor debe confirmarlo. null si no dijo nada",
+    )
+    business_type: CatalogId | None = Field(
+        default=None,
+        description="Giro del catálogo que corresponde a lo que describe la conversación. "
+        "Si es distinto del enviado, va una nota en notices: el frontend debe avisar al "
+        "cambiarlo. null si no se pudo identificar",
+    )

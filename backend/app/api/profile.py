@@ -37,9 +37,11 @@ def extract_profile(
 ) -> ProfileResponse:
     """Extrae el perfil del negocio y del hogar de la conversación.
 
-    Con el LLM configurado, `origin: "llm"`; si falla o se pasa del tiempo, 503 con un
-    mensaje en español para que el frontend muestre el formulario manual. Sin LLM, un
-    perfil de ejemplo (`origin: "demo"`) con la temporada del giro si se indica.
+    Con el LLM configurado, `origin: "llm"`, y además el préstamo que pidió el cliente, lo
+    que declaró de sus deudas y el giro del catálogo, si la conversación los dice (el LLM solo
+    los copia; nunca decide el monto, el plazo ni la cuota). Si falla o se pasa del tiempo,
+    503 con un mensaje en español para que el frontend muestre el formulario manual. Sin
+    LLM, un perfil de ejemplo (`origin: "demo"`) con la temporada del giro si se indica.
     """
     if llm is None:
         return _demo_profile(payload.business_type, ctx)
@@ -51,11 +53,18 @@ def extract_profile(
             payload.conversation,
             names.get(business_type or "", business_type),
             today_in_lima(),
+            business_types=names,
+            selected_business_type=business_type,
         )
     except LLMError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)) from e
     return ProfileResponse(
-        profile=extraction.profile, origin="llm", notices=[LLM_NOTICE, *extraction.advisor_notes]
+        profile=extraction.profile,
+        origin="llm",
+        notices=[LLM_NOTICE, *extraction.advisor_notes],
+        loan_request=extraction.loan_request,
+        credit_bureau=extraction.credit_bureau,
+        business_type=extraction.business_type,
     )
 
 

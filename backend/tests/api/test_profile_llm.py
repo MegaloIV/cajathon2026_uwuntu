@@ -10,7 +10,14 @@ from app.agent.deps import get_llm
 from app.agent.llm import LLM
 from app.config import Settings
 from app.main import create_app
-from tests.agent.fake_llm import VALID_PROFILE, fake_llm, server_error, timeout_error
+from tests.agent.fake_llm import (
+    NOTES_CONVERSATION,
+    NOTES_EXTRACTION,
+    VALID_PROFILE,
+    fake_llm,
+    server_error,
+    timeout_error,
+)
 from tests.api.conftest import offline_settings
 
 CONVERSATION = (
@@ -152,3 +159,51 @@ def test_explanation_llm_failure_is_template_never_error(error):
         status, data = _post_explanation(c)
     assert status == 200
     assert data["origin"] == "template"
+
+
+def test_profile_returns_requested_loan_bureau_and_catalog_business_type():
+    output = {**NOTES_EXTRACTION, "business_type": "seasonal_retail"}
+    llm, messages = fake_llm(output_json=json.dumps(output))
+    with _client_with(llm) as c:
+        response = c.post(
+            "/api/v1/profile",
+            json={"conversation": NOTES_CONVERSATION, "business_type": "footwear"},
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["loan_request"] == {
+        "amount": 6000.0,
+        "term_months": 12,
+        "annual_rate": 0.32,
+        "first_payment_month": None,
+    }
+    assert data["credit_bureau"] == {"sbs_rating": "normal", "has_overdue_debts": False}
+    assert data["business_type"] == "seasonal_retail"
+    assert data["notices"][0].startswith("Perfil extraído por el asistente")
+    assert any("se cambió el giro" in n for n in data["notices"])
+    sent = messages.sent_text()
+    assert "steven" not in sent.lower()
+    assert "- footwear: Fabricación de calzado" in sent
+
+
+def test_profile_drops_unknown_business_type_and_out_of_range_loan():
+    output = {
+        **NOTES_EXTRACTION,
+        "business_type": "bakery",  # no está en el catálogo de demostración
+        "loan_request": {"amount": 6000, "term_months": 99},
+    }
+    llm, _ = fake_llm(output_json=json.dumps(output))
+    with _client_with(llm) as c:
+        status, data = _post_profile(c)
+    assert status == 200
+    assert data["business_type"] is None
+    assert data["loan_request"]["amount"] == 6000
+    assert data["loan_request"]["term_months"] is None
+    assert any("99 meses" in n for n in data["notices"])
+
+
+def test_demo_profile_has_no_loan_bureau_or_business_type(client):
+    _, data = _post_profile(client)
+    assert data["loan_request"] is None
+    assert data["credit_bureau"] is None
+    assert data["business_type"] is None

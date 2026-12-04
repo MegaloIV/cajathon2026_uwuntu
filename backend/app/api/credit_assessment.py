@@ -25,24 +25,17 @@ from app.domain.contract import (
     ScheduleResult,
     ScheduleType,
 )
+from app.schemas.credit_bureau import RATING_NAMES, SbsRating
 from app.schemas.schedules import (
     AdvisorDecision,
     AdvisorSummaryModel,
     CreditBureauModel,
     ExpectedEventModel,
-    SbsRating,
     ScheduleRequest,
     TrafficLight,
     add_months,
 )
 
-RATING_NAMES: dict[SbsRating, str] = {
-    "normal": "Normal",
-    "cpp": "CPP (con problemas potenciales)",
-    "deficient": "Deficiente",
-    "doubtful": "Dudoso",
-    "loss": "Pérdida",
-}
 _LEVELS: tuple[AlertLevel, ...] = ("low", "medium", "high")
 _LEVEL_NAMES: dict[AlertLevel, str] = {"low": "baja", "medium": "media", "high": "alta"}
 # Nivel mínimo de la alerta y cuántos niveles sube por cada calificación.

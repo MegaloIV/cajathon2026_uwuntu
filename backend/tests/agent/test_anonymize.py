@@ -68,3 +68,24 @@ def test_eleven_digits_that_are_not_a_ruc_are_kept():
 def test_months_places_and_the_caja_are_not_names():
     text = "Hola, en Enero vendo más. Hola Caja Trujillo. Cliente: en Navidad también."
     assert anonymize(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "steven gana 4000 soles al mes. está pagando 300 mensual en bcp. Steven quiere 6k.",
+        "Nota de la visita.\nsteven vende pan desde hace años; steven paga puntual.",
+    ],
+)
+def test_names_in_quick_notes_are_masked_even_in_lowercase(text):
+    result = anonymize(text)
+    assert "steven" not in result.lower()
+    assert "[nombre]" in result
+
+
+def test_quick_notes_keep_common_words_that_open_a_sentence():
+    text = (
+        "diario vende 200 soles. semanal gana 900. Panadería tiene 3 hornos. cliente paga "
+        "300 en bcp. esposa gana 500. siempre vende más en julio."
+    )
+    assert anonymize(text) == text

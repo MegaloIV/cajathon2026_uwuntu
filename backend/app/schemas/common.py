@@ -9,6 +9,8 @@ from pydantic.config import JsonDict
 # El motor no revisa que los números sean finitos ni razonables: el borde es la API.
 MAX_MONTHLY_SOLES = 10_000_000.0
 MAX_TERM_MONTHS = 60
+MAX_LOAN_AMOUNT = 1_000_000.0  # monto máximo del préstamo, en soles
+MAX_ANNUAL_RATE = 3.0  # TEA máxima (exclusiva), en decimales: 3 = 300 %
 MAX_ID_LENGTH = 64
 MAX_LIST_ZONES = 200
 

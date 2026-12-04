@@ -21,6 +21,8 @@ from app.domain.contract import (
     ScheduleType,
 )
 from app.schemas.common import (
+    MAX_ANNUAL_RATE,
+    MAX_LOAN_AMOUNT,
     MAX_TERM_MONTHS,
     CatalogId,
     EchoedOutputModel,
@@ -33,12 +35,10 @@ from app.schemas.common import (
     Soles,
     round_amount,
 )
+from app.schemas.credit_bureau import CreditBureauModel
 from app.schemas.profile import ClientProfileModel
 from app.schemas.rain import RainConfirmationModel
 
-# Calificación SBS del deudor (Res. SBS 11356-2008): normal, CPP (con problemas potenciales),
-# deficiente, dudoso y pérdida.
-SbsRating = Literal["normal", "cpp", "deficient", "doubtful", "loss"]
 MAX_EXPECTED_EVENTS = 10
 MAX_EVENT_DESCRIPTION = 80
 
@@ -48,21 +48,6 @@ def add_months(month: str, count: int) -> str:
     year, number = (int(x) for x in month.split("-"))
     total = year * 12 + number - 1 + count
     return f"{total // 12:04d}-{total % 12 + 1:02d}"
-
-
-class CreditBureauModel(InputModel):
-    """Récord en las centrales de riesgo (primera variable del experto), que consulta el asesor.
-
-    Solo la calificación agregada: ningún dato que identifique al cliente.
-    """
-
-    sbs_rating: SbsRating = Field(
-        description="Calificación SBS del cliente: normal, cpp (con problemas potenciales), "
-        "deficient (deficiente), doubtful (dudoso) o loss (pérdida)"
-    )
-    has_overdue_debts: bool = Field(
-        default=False, description="Si hoy tiene deudas vencidas en otras entidades"
-    )
 
 
 class ExpectedEventModel(InputModel):
@@ -97,10 +82,10 @@ class ExpectedEventModel(InputModel):
 class ScheduleRequest(InputModel):
     business_type: CatalogId = Field(examples=["footwear"])
     zone: CatalogId = Field(examples=["el_porvenir"])
-    amount: float = Field(gt=0, le=1_000_000, description="Monto del préstamo en soles")
+    amount: float = Field(gt=0, le=MAX_LOAN_AMOUNT, description="Monto del préstamo en soles")
     term_months: Integer = Field(ge=1, le=MAX_TERM_MONTHS)
     annual_rate: float = Field(
-        gt=0, lt=3, description="Tasa efectiva anual en decimales (0.35 = 35 %)"
+        gt=0, lt=MAX_ANNUAL_RATE, description="Tasa efectiva anual en decimales (0.35 = 35 %)"
     )
     start_month: RequestMonth
     profile: ClientProfileModel

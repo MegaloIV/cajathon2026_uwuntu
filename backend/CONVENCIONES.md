@@ -120,6 +120,7 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
   | impacto confirmado por lluvia (temporada en curso, informativo) | `rain_confirmation`, `confirmed`, `cumulative_ratio` |
   | tiempo de recuperación | `recovery_time_months` |
   | centrales de riesgo, calificación SBS (normal, CPP, deficiente, dudoso, pérdida), deudas vencidas | `credit_bureau`, `sbs_rating` (`normal`, `cpp`, `deficient`, `doubtful`, `loss`), `has_overdue_debts` |
+  | préstamo que pidió el cliente (lo copia el asistente de la conversación), primera cuota pedida | `loan_request` (`RequestedLoanModel`), `first_payment_month` |
   | eventos esperados (evaluación cualitativa), ajuste del ingreso | `expected_events`, `income_change_percent`, `income_adjustments` |
   | semáforo (verde, ámbar, rojo), otorgar / con cuidado / derivar a comité | `light` (`green`, `amber`, `red`), `decision` (`grant`, `grant_with_care`, `refer_to_committee`) |
   | historial de evaluaciones, cronograma recomendado, región del gerente regional | `evaluations` (`GET /evaluations`), `recommended_kind`, `region` |

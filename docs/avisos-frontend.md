@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [`POST /profile` también llena el crédito, las centrales y el giro](#2026-12-04-post-profile-también-llena-el-crédito-las-centrales-y-el-giro) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [La explicación y el sustento llegan a trozos (streaming)](#2026-12-04-la-explicación-y-el-sustento-llegan-a-trozos-streaming) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Id real del crédito en la cobranza prioritaria](#2026-12-04-id-real-del-crédito-en-la-cobranza-prioritaria) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Nombre del asesor en el historial y en la reprogramación](#2026-12-04-nombre-del-asesor-en-el-historial-y-en-la-reprogramación) | Nuevo (frontend ya adaptado) |
@@ -50,6 +51,16 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 ---
 
+
+## 2026-12-04: `POST /profile` también llena el crédito, las centrales y el giro
+
+**Nuevo: el frontend ya está adaptado** (`src/api/schema.d.ts`, `src/features/evaluation/EvaluationView.tsx` → `applyProfile`, `ConversationImport.tsx`). Antes, de unos apuntes como "gana 4000 al mes… quiere 6k a un año con tea de 32%… no es moroso" solo se llenaban el flujo de caja y la temporada. Lo que ya existía no cambia: los campos nuevos de `ProfileResponse` son opcionales y llegan en `null` sin LLM (`origin: "demo"`) o si la conversación no los dice.
+
+- **`loan_request`** (`RequestedLoanModel` o `null`): `amount` (soles), `term_months`, `annual_rate` (en decimales: `0.32` = 32 %) y `first_payment_month` (`YYYY-MM`), cada uno `null` si el cliente no lo dijo. Es lo que el cliente **pidió**: el asistente solo lo copia, nunca lo propone (regla 3). Lo que queda fuera de los límites de `ScheduleRequest` llega en `null` con una nota en `notices`.
+- **`credit_bureau`** (`CreditBureauModel` o `null`): calificación SBS **sugerida** a partir de lo que declara el cliente ("no es moroso" → `normal`; atrasos actuales → `has_overdue_debts: true` y al menos `cpp`). No es la central de riesgos: siempre llega con la nota "Confírmalo en la central de riesgos".
+- **`business_type`** (id de `/catalogs/business-types` o `null`): el giro que corresponde a la conversación; solo ids que existen en el catálogo. Si es distinto del enviado en la petición, llega una nota en `notices` y el frontend avisa al cambiarlo.
+- **`notices`**: el primero sigue siendo el aviso general; desde el segundo, las notas del asistente para el asesor (datos que faltan, supuestos, campos descartados). Hay que mostrarlas todas.
+- **En el frontend:** `applyProfile` llena además el monto, el plazo, la TEA (en %), la primera cuota (solo si es una de las opciones; si no, una nota), las centrales de riesgo y el giro (con un aviso si cambia). Las notas del asistente se ven en un bloque descartable debajo de la conversación, y el botón "Llenar el perfil" muestra un spinner mientras espera.
 
 ## 2026-12-04: La explicación y el sustento llegan a trozos (streaming)
 

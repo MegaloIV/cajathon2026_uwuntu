@@ -26,6 +26,38 @@ VALID_PROFILE = {
     "advisor_notes": ["Confirmar con el cuaderno las ventas de agosto."],
 }
 
+# Apuntes rápidos de un asesor (caso real del equipo) y lo que el LLM debería devolver.
+NOTES_CONVERSATION = (
+    "steven gana 4000 soles al mes. está pagando 300 mensual en bcp. tiene ingresos externos "
+    "que ascienden a 500 soles x mes por parte de su esposa. no es moroso en sus deudas. vende "
+    "mas a fines de año, noviembre a enero y en julio. quiere pedir un prestamo con una tea de "
+    "32% a un año por un monto de 6k soles para abrir otra panaderia"
+)
+NOTES_EXTRACTION = {
+    "profile": {
+        "strong_months": [11, 12, 1, 7],
+        "weak_months": [],
+        "no_income_months": [],
+        "typical_monthly_income": 4000,
+        "evaluation_month": None,
+        "fixed_expenses": 0,
+        "other_household_income": 500,
+        "other_debt_payments": 300,
+    },
+    "advisor_notes": [
+        "No mencionó gastos del negocio ni del hogar: se puso 0; pregúntalos antes de evaluar.",
+        "Confirma si los 4000 son lo que vende o lo que le queda.",
+    ],
+    "loan_request": {
+        "amount": 6000,
+        "term_months": 12,
+        "annual_rate": 0.32,
+        "first_payment_month": None,
+    },
+    "credit_bureau": {"sbs_rating": "normal", "has_overdue_debts": False},
+    "business_type": "bakery",
+}
+
 
 def timeout_error() -> anthropic.APITimeoutError:
     return anthropic.APITimeoutError(request=_REQUEST)

@@ -20,7 +20,7 @@ from app.agent.llm import (
 )
 from app.agent.profile import extract_profile
 from app.config import Settings
-from tests.agent.fake_llm import VALID_PROFILE
+from tests.agent.fake_llm import NOTES_CONVERSATION, NOTES_EXTRACTION, VALID_PROFILE
 
 
 def _settings(**kwargs) -> Settings:
@@ -149,3 +149,37 @@ def test_profile_failures_become_advisor_messages(handler, message_part):
     with pytest.raises(LLMError) as info:
         extract_profile(_llm(handler), "conversación", None)
     assert message_part in str(info.value)
+
+
+def test_notes_conversation_with_the_compat_provider_fills_everything():
+    seen: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return _answer(json.dumps(NOTES_EXTRACTION))
+
+    result = extract_profile(
+        _llm(handler),
+        NOTES_CONVERSATION,
+        "Calzado",
+        business_types={"footwear": "Calzado", "bakery": "Panadería y pastelería"},
+        selected_business_type="footwear",
+    )
+    assert result.loan_request is not None
+    assert (result.loan_request.amount, result.loan_request.term_months) == (6000, 12)
+    assert result.loan_request.annual_rate == 0.32
+    assert result.credit_bureau is not None
+    assert result.credit_bureau.sbs_rating == "normal"
+    assert result.business_type == "bakery"
+    assert any("se cambió el giro" in n for n in result.advisor_notes)
+    system = seen[0]["messages"][0]["content"]  # pyright: ignore[reportIndexIssue]
+    assert "loan_request" in system
+    assert '"unreadable"' not in system  # el campo interno no va en el esquema
+
+
+def test_compat_loan_out_of_range_is_dropped_without_losing_the_profile():
+    output = {**NOTES_EXTRACTION, "loan_request": {"amount": -5, "term_months": 120}}
+    result = extract_profile(_llm(lambda _r: _answer(json.dumps(output))), "conversación", None)
+    assert result.loan_request is None
+    assert result.profile.typical_monthly_income == 4000
+    assert sum("no se llenó" in n for n in result.advisor_notes) == 2
