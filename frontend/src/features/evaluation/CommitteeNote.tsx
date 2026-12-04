@@ -15,7 +15,6 @@ import { PHASE, SCHEDULE_LABEL } from "./labels";
 type CommitteeNoteProps = {
   request: ScheduleRequest;
   chosenSchedule: Schedule["kind"];
-  number: number;
 };
 
 // El sustento lo redacta el LLM y tarda segundos: se pide una sola vez por solicitud y cronograma.
@@ -35,7 +34,7 @@ function rememberedReport(request: ScheduleRequest, chosenSchedule: Schedule["ki
   return pending;
 }
 
-export function CommitteeNote({ request, chosenSchedule, number }: CommitteeNoteProps) {
+export function CommitteeNote({ request, chosenSchedule }: CommitteeNoteProps) {
   const { notify } = useToast();
   const load = useCallback(
     () => rememberedReport(request, chosenSchedule),
@@ -53,7 +52,6 @@ export function CommitteeNote({ request, chosenSchedule, number }: CommitteeNote
 
   return (
     <Step
-      number={number}
       title="Sustento para el comité"
       detail={`Por qué se propone el cronograma ${SCHEDULE_LABEL[chosenSchedule].toLowerCase()} y no una cuota igual cada mes.`}
     >

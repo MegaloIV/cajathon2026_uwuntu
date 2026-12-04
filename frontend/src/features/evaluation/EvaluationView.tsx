@@ -1,5 +1,5 @@
-import { Calculator } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { ArrowLeft, Calculator } from "lucide-react";
+import { useMemo, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { ProfileResponse, Schedule, ScheduleRequest, SchedulesResponse } from "@/api/types";
 import { useToast } from "@/components/toast/useToast";
@@ -64,7 +64,13 @@ export function EvaluationView() {
   const [chosenKind, setChosenKind] = useState<Schedule["kind"]>("seasonal");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const resultsRef = useRef<HTMLDivElement>(null);
+  /** Formulario o resultados: los resultados reemplazan al formulario en la misma pantalla. */
+  const [view, setView] = useState<"form" | "results">("form");
+
+  const show = (next: "form" | "results") => {
+    setView(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const selectedBusiness = businessType || catalogs.businessTypes[0]?.id || "";
   const selectedZone =
@@ -130,9 +136,7 @@ export function EvaluationView() {
           ? "seasonal_plan_b"
           : "seasonal",
       );
-      requestAnimationFrame(() =>
-        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      );
+      show("results");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -141,6 +145,87 @@ export function EvaluationView() {
   };
 
   const planB = result?.schedules.find((s) => s.kind === "seasonal_plan_b");
+  const businessName =
+    catalogs.businessTypes.find((b) => b.id === sentRequest?.business_type)?.name ?? "";
+  const zoneName = catalogs.zones.find((z) => z.id === sentRequest?.zone)?.name ?? "";
+
+  const sidebar = (
+    <>
+      <Reveal index={1}>
+        <RiskCard result={view === "results" ? result : null} />
+      </Reveal>
+      {view === "results" && result?.early_warning && (
+        <Reveal index={2}>
+          <EarlyWarningCard warning={result.early_warning} />
+        </Reveal>
+      )}
+      {view === "results" && result && result.notices.length > 0 && (
+        <Reveal index={3} className="space-y-2">
+          {result.notices.map((notice) => (
+            <Notice key={notice}>{notice}</Notice>
+          ))}
+        </Reveal>
+      )}
+    </>
+  );
+
+  if (view === "results" && result && sentRequest) {
+    return (
+      <div className="space-y-5">
+        <Reveal index={0}>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => show("form")}
+              className="pressable inline-flex h-11 items-center gap-2 rounded-full bg-white pl-3 pr-5 text-[14px] font-semibold shadow-[0_1px_2px_rgba(60,20,10,0.05)] hover:bg-surface-alt"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-sunken">
+                <ArrowLeft size={15} />
+              </span>
+              Editar datos
+            </button>
+            <p className="tnum min-w-0 text-[13.5px] text-muted">
+              {[
+                businessName,
+                zoneName,
+                formatSoles(sentRequest.amount),
+                `${sentRequest.term_months} meses`,
+                `TEA ${Math.round(sentRequest.annual_rate * 1000) / 10} %`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+        </Reveal>
+
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
+          <div className="min-w-0 space-y-5">
+            <Reveal index={1}>
+              <SchedulesSection
+                schedules={result.schedules}
+                kind={chosenKind}
+                onKindChange={setChosenKind}
+              />
+            </Reveal>
+            {result.cycle && (
+              <Reveal index={2}>
+                <CycleSection cycle={result.cycle} />
+              </Reveal>
+            )}
+            {planB && (
+              <Reveal index={3}>
+                <PlanBSection schedule={planB} evaluationId={result.evaluation_id ?? null} />
+              </Reveal>
+            )}
+            <Reveal index={4}>
+              <CommitteeNote request={sentRequest} chosenSchedule={chosenKind} />
+            </Reveal>
+          </div>
+          <div className="space-y-5 xl:sticky xl:top-6">{sidebar}</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -161,7 +246,6 @@ export function EvaluationView() {
         <div className="space-y-5">
           <Reveal index={0}>
             <Step
-              number={1}
               title="Negocio y zona"
               detail="Cualquier actividad del cliente, del catálogo de giros, y la zona donde trabaja."
             >
@@ -213,7 +297,6 @@ export function EvaluationView() {
 
           <Reveal index={1}>
             <Step
-              number={2}
               title="Flujo de caja de un mes típico"
               detail="Ingresos menos todo lo que sale: negocio, hogar y cuotas en otras entidades."
             >
@@ -258,7 +341,6 @@ export function EvaluationView() {
 
           <Reveal index={2}>
             <Step
-              number={3}
               title="Temporada del negocio"
               detail="Lo que contó el cliente: en qué meses vende más, menos o no tiene ingreso del negocio."
             >
@@ -267,11 +349,7 @@ export function EvaluationView() {
           </Reveal>
 
           <Reveal index={3}>
-            <Step
-              number={4}
-              title="Crédito"
-              detail="Monto, plazo y tasa del préstamo que se evalúa."
-            >
+            <Step title="Crédito" detail="Monto, plazo y tasa del préstamo que se evalúa.">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <MoneyField label="Monto" value={loan.amount} onChange={setLoanField("amount")} />
                 <NumberField
@@ -322,53 +400,18 @@ export function EvaluationView() {
         </div>
 
         <div className="space-y-5 xl:sticky xl:top-6">
-          <Reveal index={1}>
-            <RiskCard result={result} />
-          </Reveal>
-          {result?.early_warning && (
-            <Reveal index={2}>
-              <EarlyWarningCard warning={result.early_warning} />
-            </Reveal>
-          )}
-          {result && result.notices.length > 0 && (
-            <Reveal index={3} className="space-y-2">
-              {result.notices.map((notice) => (
-                <Notice key={notice}>{notice}</Notice>
-              ))}
-            </Reveal>
+          {sidebar}
+          {result && sentRequest && (
+            <button
+              type="button"
+              onClick={() => show("results")}
+              className="pressable flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 text-[14px] font-semibold shadow-[0_1px_2px_rgba(60,20,10,0.05)] hover:bg-surface-alt"
+            >
+              Ver el último resultado
+            </button>
           )}
         </div>
       </div>
-
-      {result && sentRequest && (
-        <div ref={resultsRef} className="scroll-mt-6 space-y-5">
-          {result.cycle && (
-            <Reveal index={0}>
-              <CycleSection cycle={result.cycle} number={5} />
-            </Reveal>
-          )}
-          <Reveal index={1}>
-            <SchedulesSection
-              schedules={result.schedules}
-              kind={chosenKind}
-              onKindChange={setChosenKind}
-              number={6}
-            />
-          </Reveal>
-          {planB && (
-            <Reveal index={2}>
-              <PlanBSection
-                schedule={planB}
-                evaluationId={result.evaluation_id ?? null}
-                number={7}
-              />
-            </Reveal>
-          )}
-          <Reveal index={3}>
-            <CommitteeNote request={sentRequest} chosenSchedule={chosenKind} number={8} />
-          </Reveal>
-        </div>
-      )}
     </div>
   );
 }

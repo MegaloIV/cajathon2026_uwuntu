@@ -13,13 +13,12 @@ import { errorMessage } from "@/lib/errorMessage";
 import { formatMonth, formatSoles } from "@/lib/format";
 import { PLAN_B_ACTION, PLAN_B_STATUS } from "./labels";
 
-type PlanBSectionProps = { schedule: Schedule; evaluationId: string | null; number: number };
+type PlanBSectionProps = { schedule: Schedule; evaluationId: string | null };
 
-export function PlanBSection({ schedule, evaluationId, number }: PlanBSectionProps) {
+export function PlanBSection({ schedule, evaluationId }: PlanBSectionProps) {
   const planB = schedule.plan_b;
   return (
     <Step
-      number={number}
       title="Plan B de reserva"
       detail="Se habilita con el aviso oficial del ENFEN en zonas de alto riesgo. Se ofrece con la simulación y se aplica solo si el cliente acepta."
     >
@@ -142,7 +141,7 @@ function PlanBFlow({ evaluationId }: { evaluationId: string }) {
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}
             placeholder="Nota opcional (sin nombres, DNI ni RUC)"
-            className="mt-4 h-12 w-full rounded-full bg-white px-5 text-[14px] outline-none ring-brand transition-shadow placeholder:text-faint focus:ring-2"
+            className="mt-4 h-12 w-full rounded-full bg-white px-5 text-[14px] outline-none field placeholder:text-faint"
           />
           <div className="mt-3 flex flex-wrap gap-2">
             {data.allowed_actions.map((action) => (

@@ -12,10 +12,9 @@ type SchedulesSectionProps = {
   schedules: Schedule[];
   kind: Schedule["kind"];
   onKindChange: (kind: Schedule["kind"]) => void;
-  number: number;
 };
 
-export function SchedulesSection({ schedules, kind, onKindChange, number }: SchedulesSectionProps) {
+export function SchedulesSection({ schedules, kind, onKindChange }: SchedulesSectionProps) {
   const selected = schedules.find((s) => s.kind === kind) ?? schedules[0];
   const fixed = schedules.find((s) => s.kind === "fixed");
   const graceMonths = selected.grace_period?.months ?? [];
@@ -23,7 +22,6 @@ export function SchedulesSection({ schedules, kind, onKindChange, number }: Sche
 
   return (
     <Step
-      number={number}
       title="Cronogramas"
       detail="Los tres que calcula el motor: la cuota fija de siempre, la estacional y la estacional con plan B."
     >

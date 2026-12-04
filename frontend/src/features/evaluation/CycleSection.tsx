@@ -4,13 +4,12 @@ import { Wave } from "@/components/ui/Wave";
 import { formatMonth, MONTH_NAMES, MONTH_SHORT, monthOf } from "@/lib/format";
 import { PHASE } from "./labels";
 
-export function CycleSection({ cycle, number }: { cycle: BusinessCycle; number: number }) {
+export function CycleSection({ cycle }: { cycle: BusinessCycle }) {
   const phase = PHASE[cycle.current_phase];
   const highs = cycle.months.filter((m) => m.factor >= 1.08).map((m) => formatMonth(m.month));
   const lows = cycle.months.filter((m) => m.factor <= 0.92).map((m) => formatMonth(m.month));
   return (
     <Step
-      number={number}
       title="Ciclo del negocio"
       detail="Cuánto vende cada mes frente a un mes promedio, desde hoy y por los próximos 12 meses."
     >

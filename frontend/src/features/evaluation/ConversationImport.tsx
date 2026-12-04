@@ -61,7 +61,7 @@ export function ConversationImport({ businessType, onProfile }: ConversationImpo
                 onChange={(e) => setText(e.target.value)}
                 rows={4}
                 placeholder="Lo que contó el cliente: cuándo vende más o menos, cuánto gana en un mes típico, sus gastos… Sin nombres, DNI ni RUC."
-                className="w-full resize-y rounded-[24px] bg-sunken px-5 py-4 text-[14.5px] leading-relaxed outline-none ring-brand transition-shadow placeholder:text-faint focus:ring-2"
+                className="w-full resize-y rounded-[24px] bg-sunken px-5 py-4 text-[14.5px] leading-relaxed outline-none field placeholder:text-faint"
               />
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <button
