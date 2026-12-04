@@ -69,7 +69,7 @@ Se quitó el solape en el fixture.
 
 ### La historia del cronograma estacional
 
-Es el pendiente urgente. Desde el commit `fa3a81a`, `p_late` cuenta trayectorias con **caja
+Era el pendiente urgente; la decisión está al final de esta sección. Desde el commit `fa3a81a`, `p_late` cuenta trayectorias con **caja
 acumulada** negativa en vez de comparar la cuota contra el excedente del mes. Eso supone que el
 hogar guarda el 100 % del excedente, para siempre y sin fugas. Consecuencias, ya documentadas por
 Jeffry: **el fijo atrasa menos que el estacional en 4 de los 5 casos reales**, y **ningún caso real
@@ -89,10 +89,9 @@ El intento del optimizador se revirtió para no dejar complejidad que no resuelv
 existe, está en los escenarios de Niño y en otros indicadores —cuota contra capacidad mes a mes, VP
 para la Caja, tiempo de recuperación—, **no en P(atraso) del escenario normal**.
 
-**Recomendación:** no seguir buscando un arreglo de código. La decisión de fondo es **si la demo
-compara en el escenario normal o en el estresado**, y es de Matías. Mientras no se decida, los
-`xfail` estrictos de `tests/demo/test_demo_cases.py` dejan el problema a la vista sin romper CI, lo
-cual está bien: cuando se arregle, CI avisa para quitar la marca.
+**Decisión del equipo (04/12/2026):** se mantiene `p_late` tal cual, como métrica conservadora, y se agrega la **presión de pago** (`p_payment_pressure`, por escenario y ponderada): la probabilidad de que alguna cuota supere el excedente **de ese mes**, sin ahorro previo. Es el riesgo de tener que "ruletear" (pedir prestado en otra entidad para pagar un mes flojo), y el mentor advirtió que el cliente no guarda. La demo muestra los dos indicadores. Con los 5 casos reales, el estacional tiene menos presión de pago que el fijo en todos (tabla en [casos de demo](backend/casos-demo.md)), así que los `xfail` de `SEASONAL_NOT_SAFER` se quitaron. Un test aparte deja documentado, sin `xfail`, que `p_late` por caja acumulada favorece al fijo.
+
+**Plan B:** la regla es "se ofrece si baja la presión de pago en Niño fuerte"; la subida de `p_late` no lo impide pero queda a la vista (y el sustento del comité la dice). Con los casos reales se ofrece en la panadería (presión 0.289 → 0.239, `p_late` 0.006 → 0.022) y en las confecciones (0.272 → 0.236, 0.009 → 0.027); en el agricultor y el zapatero no baja la presión. `test_some_real_case_gets_a_meaningful_plan_b` ya no es `xfail`.
 
 ---
 
@@ -105,7 +104,7 @@ cual está bien: cuando se arregle, CI avisa para quitar la marca.
 | **La historia del estacional** | — | **Decisión, no código.** Ver la sección 3 |
 | ~~Propuestas de la entrevista del ciclo del negocio~~ | hecho 04/12 | `evaluation_month` es opcional, así que no rompe al frontend; el peso de la zona solo aplica en zonas agro o pesca |
 | ~~Contagio por rubro proveedor~~ | hecho 04/12 | Opción 1 de fuentes-datos-etl.md §2.7: `SUPPLIER_CONTAGION = 0.5` en `cash_flow.py` |
-| Modelo bayesiano por giro × zona | 4–8 h | Bloque 3, "si sobra tiempo" |
+| ~~Modelo bayesiano por giro × zona~~ | hecho 04/12 | Por sector del BCRP (no hay ingreso por zona): temporada y σ del ingreso, [fuentes-datos-etl.md §2.12](backend/fuentes-datos-etl.md#212-modelo-bayesiano-de-la-temporada-y-la-volatilidad-sector_seasonality_bayes-sector_income_volatility) |
 
 ### 4.2 API e infraestructura · [jeffry.md](backend/jeffry.md): 1
 

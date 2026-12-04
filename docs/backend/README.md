@@ -87,6 +87,7 @@ class DataContext:                    # lo arma Jeffry al arrancar la API; el mo
     base_probabilities: dict[str, float]                     # escenario -> probabilidad base (ICEN)
     enfen_adjustment: dict[str, dict[str, float]]       # estado ENFEN -> escenario -> multiplicador
     zone_season: dict[str, ZoneSeason] = field(default_factory=dict)   # zona -> temporada de su actividad principal
+    income_volatility: dict[str, tuple[float, float]] = field(default_factory=dict)   # giro -> (sigma_month, sigma_year) escalados por sector; vacío: constantes de simulation.py
 
 
 @dataclass(frozen=True)
@@ -148,6 +149,8 @@ class Schedule:
     client_total_cost: float
     p_late: dict[str, float]          # escenario -> probabilidad
     p_late_weighted: float
+    p_payment_pressure: dict[str, float]  # escenario -> probabilidad (alguna cuota > excedente del mes)
+    p_payment_pressure_weighted: float
     plan_b: PlanB | None
     recovery_time_months: int | None = None
 
@@ -217,7 +220,7 @@ Se trabaja en este orden. **No se pasa al siguiente bloque sin cerrar el punto d
 | **0 · Esqueleto** | Proyecto uv, FastAPI con `/health` y **todos los endpoints con mocks**, esquemas Pydantic, `.env`, Docker | `contract.py` (con Jeffry), cuota fija (método francés), VP, fixture `DataContext` sintético | El frontend consume los mocks. `contract.py` acordado. Los dos proyectos pasan ruff, pyright y pytest |
 | **1 · Funcionalidad crítica** | Padrón SUNAT → catálogos de giros y zonas, estacionalidad para **todos** los giros (BCRP), estado ENFEN en Supabase + fallback, `DataContext` real al arrancar, conectar `POST /schedules` y `PUT /enfen/status` al motor | Escenarios por estado ENFEN, flujo del hogar, simulación Monte Carlo, optimizador estacional (escenario normal), `generate_schedules` | **`POST /schedules` real de punta a punta en menos de 5 s, y cambiar el ENFEN recalcula. Esto asegura el 3/5** |
 | **2 · Demo completa** | Agente LLM (perfil con hogar y ciclo productivo, con respaldo), exposición SUNAT × CENEPRED (GeoJSON) y **riesgo por zona × mes**, cartera sintética en Supabase, endpoint `GET /planning/zones`, guardar evaluaciones, despliegue en el VPS | **Período de gracia**, plan B por zona, **alerta temprana**, backtest de cartera con refinanciaciones evitadas, **planificación regional**, validar el motor en todos los giros × zonas y elegir los casos de demo | **Ensayo completo de los 4 puntos de la demo** contra el VPS |
-| **3 · Si sobra tiempo** | Lluvia PISCO (ETL), datos de contagio por rubro proveedor (hecho el 04/12/2026) | Modelo bayesiano con PyMC (fuera de línea), calibración con años análogos | — |
+| **3 · Si sobra tiempo** | Lluvia PISCO (ETL), datos de contagio por rubro proveedor (hecho el 04/12/2026) | Modelo bayesiano con PyMC (fuera de línea, hecho el 04/12/2026), calibración con años análogos | — |
 
 **Si uno termina antes:** toma la siguiente tarea del otro marcada como 🔁 en su archivo, avisando primero en el grupo.
 

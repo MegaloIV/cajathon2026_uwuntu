@@ -110,6 +110,7 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
   | período de gracia total / parcial | `grace_period`: `full`, `partial` |
   | alerta temprana (baja, media, alta) | `early_warning` (`low`, `medium`, `high`) |
   | P(atraso), VP para la Caja, costo total | `p_late`, `lender_pv`, `client_total_cost` |
+  | presión de pago | `payment_pressure` |
   | cartera, planificación, exposición, perfil | `portfolio`, `planning`, `exposure`, `profile` |
   | solicitud, contexto de datos, parámetros, resultado | `LoanRequest`, `DataContext`, `Parameters`, `ScheduleResult` |
   | saldo neto, cuotas de otros créditos, saldo de capital | `net_surplus`, `other_debt_payments`, `outstanding_principal` |

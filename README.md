@@ -98,7 +98,7 @@ backend/
 │   │   ├── gracia.py           # período de gracia total o parcial por ciclo productivo
 │   │   ├── plan_b.py           # disparador por zona y recuperación en meses fuertes
 │   │   ├── alerta.py           # alerta temprana: plazo recomendado antes de la temporada de riesgo
-│   │   ├── metrics.py         # VP, P(atraso), costo total
+│   │   ├── metrics.py         # VP, P(atraso), presión de pago, costo total
 │   │   ├── exposure.py       # SUNAT × CENEPRED por zona y rubro proveedor
 │   │   ├── portfolio.py          # backtest de toda la cartera sintética
 │   │   └── planning.py    # riesgo por zona × mes para gerentes regionales
@@ -195,6 +195,8 @@ Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, qui�
       "client_total_cost": 17762.4,
       "p_late": { "normal": 0.04, "heavy_rains": 0.11, "strong_nino": 0.27, "extreme_nino": 0.41 },
       "p_late_weighted": 0.23,
+      "p_payment_pressure": { "normal": 0.14, "heavy_rains": 0.20, "strong_nino": 0.29, "extreme_nino": 0.35 },
+      "p_payment_pressure_weighted": 0.21,
       "plan_b": null,                       // en seasonal_plan_b, la oferta: { "trigger", "zone", "activatable_months", "minimum_installment", "recovery_months", "installments_if_accepted": [{ "month", "amount" }] }
       "recovery_time_months": 6             // mes en que la Caja recupera la mitad en VP (punto medio del experto); null si no lo alcanza
     }
@@ -255,6 +257,8 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 **El cronograma base (estacional) se optimiza en el escenario normal**: con la temporada del giro, el ciclo productivo y los ingresos del hogar. El Niño no entra aquí; entra en el plan B (6.5). La P(atraso) de cada escenario climático se calcula después para mostrarla.
 
 P(atraso) es la proporción de trayectorias con caja acumulada `Σ(excedente − cuota) < −1e-9` en algún mes con cuota positiva, sin ahorro inicial: el ahorro de los meses buenos paga los flojos. La gracia total no cuenta como atraso, pero su déficit se arrastra. Esta métrica es distinta de la restricción mensual del optimizador que se describe abajo.
+
+**Presión de pago** (`p_payment_pressure`, por escenario, y `p_payment_pressure_weighted`): proporción de trayectorias en que, en algún mes con cuota positiva, la cuota supera el excedente **de ese mes**, sin ahorro previo. Mide el riesgo de tener que "ruletear" (pedir prestado en otra entidad para pagar un mes flojo), que `p_late` no ve si el hogar no guarda. Se muestra junto a P(atraso). El plan B se ofrece si baja la presión de pago en Niño fuerte; su `p_late` puede subir y se muestra al lado.
 
 Variables: cuota `c_t` de cada mes. Restricciones:
 
@@ -333,7 +337,7 @@ Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior f
 - [ ] Despliegue en el VPS ([guía](docs/despliegue.md)): falta el servidor y el subdominio.
 
 ### Fase 3 — Mejoras si sobra tiempo
-- [ ] Modelo jerárquico bayesiano (PyMC) en lugar de perfiles simples.
+- [x] Modelo jerárquico bayesiano (PyMC), ajustado fuera de línea por sector del BCRP: temporada y volatilidad del ingreso por sector ([§2.12](docs/backend/fuentes-datos-etl.md#212-modelo-bayesiano-de-la-temporada-y-la-volatilidad-sector_seasonality_bayes-sector_income_volatility)); no hay nivel por zona por falta de datos de ingreso zonal.
 - [x] Calibración con años análogos: golpe por sector con el ICEN y las series del BCRP (1998, 2017, 2023); lluvia por zona en esos años.
 - [x] Contagio por rubro proveedor: el golpe del giro es el máximo entre el suyo y 0.5 × el de su proveedor (`SUPPLIER_CONTAGION`, supuesto sin fuente; `cash_flow.drop_by_scenario`).
 
@@ -412,7 +416,7 @@ Cada respuesta cambia lo que construimos. Mientras no lleguen, trabajamos con el
 | --- | --- | --- |
 | 1 | ¿Los datos sintéticos traen **giro y zona** de cada cliente + historial de pagos mes a mes? | Los generamos nosotros: 600 créditos sobre el padrón SUNAT (giro según la mezcla de cada zona) y 86.8 % sin RUC (ComexPerú con la ENAHO 2024), en Supabase y en `data/fallback/` |
 | 2 | ¿El ajuste pactado se trata como **condición original** o como **reprogramación**? | Reprogramación **preaprobada y voluntaria**: el cliente la acepta (experto). El backend no modela provisiones |
-| 3 | ¿Qué **indicador** define que un cronograma es mejor? | **Respondida:** un punto intermedio entre la cuota del cliente y la recuperación de la Caja. Mostramos cuota y costo total (cliente), VP y tiempo de recuperación (Caja), P(atraso) y refinanciaciones evitadas |
+| 3 | ¿Qué **indicador** define que un cronograma es mejor? | **Respondida:** un punto intermedio entre la cuota del cliente y la recuperación de la Caja. Mostramos cuota y costo total (cliente), VP y tiempo de recuperación (Caja), P(atraso), presión de pago y refinanciaciones evitadas |
 | 4 | ¿La Caja ofrece **período de gracia** en capital de trabajo o solo en crédito agrícola? | **Respondida:** el crédito agrícola se paga al vencimiento (cosecha) y el refinanciamiento admite gracia de hasta 3 meses. Mantenemos la gracia cuando el perfil tiene meses sin ingreso |
 | 5 | ¿Qué **roles** usan la herramienta? La autenticación tiene `analista` y `supervisor` | **Respondida en el código:** `analista`, `supervisor`, `gerente_negocios` y `gerente_regional`; la API exige sesión y limita la planificación, la cartera y el cambio de estado ENFEN a supervisores y gerentes. El comité de créditos usa el sustento que le lleva el asesor |
 | 6 | ¿Con qué **tasa** se descuenta el VP y se incluye la **pérdida esperada**? | Sin respuesta: TEA del crédito, sin pérdida esperada |

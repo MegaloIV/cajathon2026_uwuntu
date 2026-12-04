@@ -9,7 +9,7 @@ Estado del backend al 04/12/2026. Sirve para responder al jurado sin inventar: q
 - **Garantías con test:** VP ≥ VP fijo, cuota mínima fuera de la gracia, plan B solo con disparador ENFEN y en zonas de alto riesgo, costo total acotado.
 - **Capacidad de pago:** cuota de hasta el 40 % del excedente esperado (regla del experto financiero). Si el crédito no cabe, el motor avisa con el monto máximo recomendable.
 - **Período de gracia** total o parcial en los meses sin ingreso del ciclo productivo.
-- **Simulación Monte Carlo** en 4 escenarios (normal, lluvias fuertes, Niño fuerte, Niño extremo), con P(atraso) por escenario y ponderada. P(atraso) cuenta el ahorro: un mes flojo no es atraso si el hogar lo cubre con lo que guardó en los meses buenos.
+- **Simulación Monte Carlo** en 4 escenarios (normal, lluvias fuertes, Niño fuerte, Niño extremo), con P(atraso) por escenario y ponderada. P(atraso) cuenta el ahorro: un mes flojo no es atraso si el hogar lo cubre con lo que guardó en los meses buenos (métrica conservadora). Junto a ella, la **presión de pago** (`p_payment_pressure`) es la probabilidad de que alguna cuota supere el excedente de ese mes, sin ahorro previo: el riesgo de tener que "ruletear" (pedir prestado en otra entidad). La demo muestra las dos. El plan B se ofrece si baja la presión de pago en Niño fuerte, aunque suba P(atraso); el sustento del comité dice cuánto cambia cada una.
 - **Plan B como oferta:** solo se ofrece si baja el atraso en un Niño fuerte, y solo se aplica si el cliente acepta.
 - **Alerta temprana** para créditos nuevos, **backtest de cartera**, **planificación** por zona y mes, y **simulador de reprogramación y refinanciamiento**.
 - **Ciclo del negocio:** el ingreso se ancla al mes de la evaluación cuando el perfil trae `evaluation_month` (si no, es el promedio), y la temporada del cliente suma la de la actividad principal de su zona, solo en zonas confiables de agro, agroexportación, pesca o pecuario (hoy Paiján, Pacanga y Pueblo Nuevo; peso máximo 0.5).
@@ -61,6 +61,5 @@ Estado del backend al 04/12/2026. Sirve para responder al jurado sin inventar: q
 | Costo extra máximo frente al fijo (`TOTAL_COST_CAP`) | 5 % | Supuesto |
 
 ### Funciones que no están
-- **Modelo bayesiano** por giro y zona.
 - **Frontend:** tiene pantallas de evaluación y reprogramación; le faltan las 3 vistas de gerencia (planificación, cartera y exposición, [revision-y-pendientes.md §4.3](../revision-y-pendientes.md)).
 - **Despliegue en el VPS:** pendiente (Jeffry).
