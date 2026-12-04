@@ -2,506 +2,506 @@
  {
   "sector":"agriculture",
   "month":1,
-  "factor":0.7724,
-  "factor_sd":0.0127
+  "factor":0.7745,
+  "factor_sd":0.0103
  },
  {
   "sector":"agriculture",
   "month":2,
-  "factor":0.7651,
-  "factor_sd":0.0122
+  "factor":0.7672,
+  "factor_sd":0.0101
  },
  {
   "sector":"agriculture",
   "month":3,
-  "factor":0.9367,
-  "factor_sd":0.0154
+  "factor":0.9403,
+  "factor_sd":0.0121
  },
  {
   "sector":"agriculture",
   "month":4,
-  "factor":1.3804,
-  "factor_sd":0.0219
+  "factor":1.389,
+  "factor_sd":0.0179
  },
  {
   "sector":"agriculture",
   "month":5,
-  "factor":1.6369,
-  "factor_sd":0.0255
+  "factor":1.6482,
+  "factor_sd":0.0212
  },
  {
   "sector":"agriculture",
   "month":6,
-  "factor":1.4684,
-  "factor_sd":0.0232
+  "factor":1.4776,
+  "factor_sd":0.0191
  },
  {
   "sector":"agriculture",
   "month":7,
-  "factor":1.0813,
-  "factor_sd":0.0177
+  "factor":1.0868,
+  "factor_sd":0.0143
  },
  {
   "sector":"agriculture",
   "month":8,
-  "factor":0.7978,
-  "factor_sd":0.0137
+  "factor":0.8008,
+  "factor_sd":0.0111
  },
  {
   "sector":"agriculture",
   "month":9,
-  "factor":0.7244,
-  "factor_sd":0.0124
+  "factor":0.715,
+  "factor_sd":0.0103
  },
  {
   "sector":"agriculture",
   "month":10,
-  "factor":0.7783,
-  "factor_sd":0.0133
+  "factor":0.7503,
+  "factor_sd":0.0114
  },
  {
   "sector":"agriculture",
   "month":11,
-  "factor":0.8258,
-  "factor_sd":0.0138
+  "factor":0.8152,
+  "factor_sd":0.0117
  },
  {
   "sector":"agriculture",
   "month":12,
-  "factor":0.8325,
-  "factor_sd":0.0138
+  "factor":0.8352,
+  "factor_sd":0.0117
  },
  {
   "sector":"livestock",
   "month":1,
-  "factor":0.9712,
-  "factor_sd":0.0042
+  "factor":0.9713,
+  "factor_sd":0.0043
  },
  {
   "sector":"livestock",
   "month":2,
-  "factor":0.9695,
+  "factor":0.9694,
   "factor_sd":0.0042
  },
  {
   "sector":"livestock",
   "month":3,
   "factor":1.0081,
-  "factor_sd":0.0044
+  "factor_sd":0.0043
  },
  {
   "sector":"livestock",
   "month":4,
   "factor":0.9927,
-  "factor_sd":0.0043
+  "factor_sd":0.0044
  },
  {
   "sector":"livestock",
   "month":5,
-  "factor":1.0308,
-  "factor_sd":0.0045
+  "factor":1.0307,
+  "factor_sd":0.0046
  },
  {
   "sector":"livestock",
   "month":6,
-  "factor":1.0166,
+  "factor":1.0165,
   "factor_sd":0.0046
  },
  {
   "sector":"livestock",
   "month":7,
   "factor":1.0301,
-  "factor_sd":0.0046
+  "factor_sd":0.0047
  },
  {
   "sector":"livestock",
   "month":8,
   "factor":1.0002,
-  "factor_sd":0.0045
- },
- {
-  "sector":"livestock",
-  "month":9,
-  "factor":0.9807,
   "factor_sd":0.0044
  },
  {
   "sector":"livestock",
+  "month":9,
+  "factor":0.9808,
+  "factor_sd":0.0043
+ },
+ {
+  "sector":"livestock",
   "month":10,
-  "factor":0.9798,
+  "factor":0.98,
   "factor_sd":0.0044
  },
  {
   "sector":"livestock",
   "month":11,
-  "factor":0.999,
-  "factor_sd":0.0045
+  "factor":0.9991,
+  "factor_sd":0.0044
  },
  {
   "sector":"livestock",
   "month":12,
-  "factor":1.0214,
+  "factor":1.0213,
   "factor_sd":0.0046
  },
  {
   "sector":"agroexport",
   "month":1,
-  "factor":0.9141,
-  "factor_sd":0.0388
+  "factor":0.9066,
+  "factor_sd":0.0352
  },
  {
   "sector":"agroexport",
   "month":2,
-  "factor":0.8033,
-  "factor_sd":0.0349
+  "factor":0.7965,
+  "factor_sd":0.0321
  },
  {
   "sector":"agroexport",
   "month":3,
-  "factor":0.8315,
-  "factor_sd":0.0349
+  "factor":0.8717,
+  "factor_sd":0.0363
  },
  {
   "sector":"agroexport",
   "month":4,
-  "factor":0.7246,
-  "factor_sd":0.0312
+  "factor":0.7175,
+  "factor_sd":0.0297
  },
  {
   "sector":"agroexport",
   "month":5,
-  "factor":0.9101,
-  "factor_sd":0.0387
+  "factor":0.9027,
+  "factor_sd":0.0359
  },
  {
   "sector":"agroexport",
   "month":6,
-  "factor":1.0702,
-  "factor_sd":0.0451
+  "factor":1.0633,
+  "factor_sd":0.0417
  },
  {
   "sector":"agroexport",
   "month":7,
-  "factor":1.0393,
-  "factor_sd":0.0445
+  "factor":1.0383,
+  "factor_sd":0.0414
  },
  {
   "sector":"agroexport",
   "month":8,
-  "factor":1.0131,
-  "factor_sd":0.0443
+  "factor":1.0113,
+  "factor_sd":0.0411
  },
  {
   "sector":"agroexport",
   "month":9,
-  "factor":1.007,
-  "factor_sd":0.0436
+  "factor":1.0065,
+  "factor_sd":0.0415
  },
  {
   "sector":"agroexport",
   "month":10,
-  "factor":1.1868,
-  "factor_sd":0.0502
+  "factor":1.1862,
+  "factor_sd":0.0465
  },
  {
   "sector":"agroexport",
   "month":11,
-  "factor":1.2185,
-  "factor_sd":0.0527
+  "factor":1.2176,
+  "factor_sd":0.0491
  },
  {
   "sector":"agroexport",
   "month":12,
-  "factor":1.2815,
-  "factor_sd":0.0543
+  "factor":1.2818,
+  "factor_sd":0.0511
  },
  {
   "sector":"fishing",
   "month":1,
-  "factor":1.0051,
-  "factor_sd":0.0754
+  "factor":1.0047,
+  "factor_sd":0.074
  },
  {
   "sector":"fishing",
   "month":2,
-  "factor":0.776,
-  "factor_sd":0.0602
+  "factor":0.7754,
+  "factor_sd":0.0609
  },
  {
   "sector":"fishing",
   "month":3,
-  "factor":0.764,
-  "factor_sd":0.0617
+  "factor":0.7665,
+  "factor_sd":0.0608
  },
  {
   "sector":"fishing",
   "month":4,
-  "factor":1.0957,
-  "factor_sd":0.083
+  "factor":1.0983,
+  "factor_sd":0.0827
  },
  {
   "sector":"fishing",
   "month":5,
-  "factor":1.545,
-  "factor_sd":0.1186
+  "factor":1.5445,
+  "factor_sd":0.1192
  },
  {
   "sector":"fishing",
   "month":6,
-  "factor":1.3908,
-  "factor_sd":0.1083
+  "factor":1.3884,
+  "factor_sd":0.1064
  },
  {
   "sector":"fishing",
   "month":7,
-  "factor":0.8203,
-  "factor_sd":0.065
+  "factor":0.8201,
+  "factor_sd":0.0648
  },
  {
   "sector":"fishing",
   "month":8,
-  "factor":0.6059,
-  "factor_sd":0.0532
+  "factor":0.6068,
+  "factor_sd":0.0536
  },
  {
   "sector":"fishing",
   "month":9,
-  "factor":0.5966,
-  "factor_sd":0.0526
+  "factor":0.5977,
+  "factor_sd":0.0528
  },
  {
   "sector":"fishing",
   "month":10,
-  "factor":0.6598,
-  "factor_sd":0.0563
+  "factor":0.6596,
+  "factor_sd":0.0564
  },
  {
   "sector":"fishing",
   "month":11,
-  "factor":1.2916,
-  "factor_sd":0.0983
+  "factor":1.2896,
+  "factor_sd":0.0975
  },
  {
   "sector":"fishing",
   "month":12,
-  "factor":1.4491,
-  "factor_sd":0.1122
+  "factor":1.4485,
+  "factor_sd":0.1106
  },
  {
   "sector":"manufacturing",
   "month":1,
-  "factor":0.9848,
+  "factor":0.9847,
   "factor_sd":0.0061
  },
  {
   "sector":"manufacturing",
   "month":2,
-  "factor":0.9491,
+  "factor":0.949,
   "factor_sd":0.006
  },
  {
   "sector":"manufacturing",
   "month":3,
-  "factor":0.9982,
+  "factor":0.9984,
   "factor_sd":0.0062
  },
  {
   "sector":"manufacturing",
   "month":4,
   "factor":0.9564,
-  "factor_sd":0.0061
+  "factor_sd":0.0062
  },
  {
   "sector":"manufacturing",
   "month":5,
-  "factor":0.994,
+  "factor":0.9939,
   "factor_sd":0.0064
  },
  {
   "sector":"manufacturing",
   "month":6,
-  "factor":0.9684,
-  "factor_sd":0.0063
+  "factor":0.9686,
+  "factor_sd":0.0062
  },
  {
   "sector":"manufacturing",
   "month":7,
-  "factor":0.9986,
-  "factor_sd":0.0064
+  "factor":0.9987,
+  "factor_sd":0.0065
  },
  {
   "sector":"manufacturing",
   "month":8,
-  "factor":1.0271,
-  "factor_sd":0.0065
+  "factor":1.0272,
+  "factor_sd":0.0066
  },
  {
   "sector":"manufacturing",
   "month":9,
-  "factor":1.0289,
-  "factor_sd":0.0065
+  "factor":1.029,
+  "factor_sd":0.0066
  },
  {
   "sector":"manufacturing",
   "month":10,
-  "factor":1.0644,
+  "factor":1.0643,
   "factor_sd":0.0068
  },
  {
   "sector":"manufacturing",
   "month":11,
-  "factor":1.0308,
-  "factor_sd":0.0065
+  "factor":1.0307,
+  "factor_sd":0.0066
  },
  {
   "sector":"manufacturing",
   "month":12,
-  "factor":0.9993,
-  "factor_sd":0.0065
+  "factor":0.9991,
+  "factor_sd":0.0063
  },
  {
   "sector":"footwear",
   "month":1,
-  "factor":1.0132,
-  "factor_sd":0.0705
+  "factor":0.9858,
+  "factor_sd":0.0508
  },
  {
   "sector":"footwear",
   "month":2,
-  "factor":0.943,
-  "factor_sd":0.067
+  "factor":0.9146,
+  "factor_sd":0.047
  },
  {
   "sector":"footwear",
   "month":3,
-  "factor":0.8673,
-  "factor_sd":0.0606
+  "factor":0.9694,
+  "factor_sd":0.0521
  },
  {
   "sector":"footwear",
   "month":4,
-  "factor":1.0078,
-  "factor_sd":0.0744
+  "factor":1.0812,
+  "factor_sd":0.0593
  },
  {
   "sector":"footwear",
   "month":5,
-  "factor":1.1047,
-  "factor_sd":0.0793
+  "factor":1.0781,
+  "factor_sd":0.0565
  },
  {
   "sector":"footwear",
   "month":6,
-  "factor":1.114,
-  "factor_sd":0.0791
+  "factor":1.0913,
+  "factor_sd":0.0571
  },
  {
   "sector":"footwear",
   "month":7,
-  "factor":1.0281,
-  "factor_sd":0.0748
+  "factor":0.995,
+  "factor_sd":0.053
  },
  {
   "sector":"footwear",
   "month":8,
-  "factor":0.9514,
-  "factor_sd":0.0686
+  "factor":0.9154,
+  "factor_sd":0.0488
  },
  {
   "sector":"footwear",
   "month":9,
-  "factor":0.9102,
-  "factor_sd":0.0668
+  "factor":0.9494,
+  "factor_sd":0.0524
  },
  {
   "sector":"footwear",
   "month":10,
-  "factor":1.0303,
-  "factor_sd":0.0733
+  "factor":1.0001,
+  "factor_sd":0.053
  },
  {
   "sector":"footwear",
   "month":11,
-  "factor":1.0271,
-  "factor_sd":0.0731
+  "factor":0.9915,
+  "factor_sd":0.0511
  },
  {
   "sector":"footwear",
   "month":12,
-  "factor":1.003,
-  "factor_sd":0.071
+  "factor":1.0281,
+  "factor_sd":0.0558
  },
  {
   "sector":"apparel",
   "month":1,
-  "factor":0.9875,
+  "factor":0.9851,
+  "factor_sd":0.016
+ },
+ {
+  "sector":"apparel",
+  "month":2,
+  "factor":0.9759,
+  "factor_sd":0.0161
+ },
+ {
+  "sector":"apparel",
+  "month":3,
+  "factor":0.9743,
+  "factor_sd":0.0162
+ },
+ {
+  "sector":"apparel",
+  "month":4,
+  "factor":0.9665,
   "factor_sd":0.0174
  },
  {
   "sector":"apparel",
-  "month":2,
-  "factor":0.9786,
-  "factor_sd":0.0175
- },
- {
-  "sector":"apparel",
-  "month":3,
-  "factor":0.9769,
-  "factor_sd":0.0175
- },
- {
-  "sector":"apparel",
-  "month":4,
-  "factor":0.9487,
-  "factor_sd":0.0179
- },
- {
-  "sector":"apparel",
   "month":5,
-  "factor":0.9744,
-  "factor_sd":0.0181
+  "factor":0.9938,
+  "factor_sd":0.0174
  },
  {
   "sector":"apparel",
   "month":6,
-  "factor":1.019,
-  "factor_sd":0.019
+  "factor":1.016,
+  "factor_sd":0.0176
  },
  {
   "sector":"apparel",
   "month":7,
-  "factor":1.0331,
-  "factor_sd":0.0193
+  "factor":1.0282,
+  "factor_sd":0.0177
  },
  {
   "sector":"apparel",
   "month":8,
-  "factor":0.9925,
-  "factor_sd":0.0185
+  "factor":0.9883,
+  "factor_sd":0.0167
  },
  {
   "sector":"apparel",
   "month":9,
-  "factor":1.0064,
-  "factor_sd":0.0188
+  "factor":1.0018,
+  "factor_sd":0.0176
  },
  {
   "sector":"apparel",
   "month":10,
-  "factor":1.0288,
-  "factor_sd":0.0191
+  "factor":1.0245,
+  "factor_sd":0.0173
  },
  {
   "sector":"apparel",
   "month":11,
-  "factor":0.9934,
-  "factor_sd":0.0181
+  "factor":0.9891,
+  "factor_sd":0.0168
  },
  {
   "sector":"apparel",
   "month":12,
-  "factor":1.0607,
-  "factor_sd":0.0197
+  "factor":1.0563,
+  "factor_sd":0.0178
  },
  {
   "sector":"bakery",
@@ -512,55 +512,55 @@
  {
   "sector":"bakery",
   "month":2,
-  "factor":0.9472,
-  "factor_sd":0.011
+  "factor":0.947,
+  "factor_sd":0.0107
  },
  {
   "sector":"bakery",
   "month":3,
-  "factor":0.8962,
+  "factor":0.8964,
   "factor_sd":0.0102
  },
  {
   "sector":"bakery",
   "month":4,
-  "factor":0.907,
-  "factor_sd":0.0106
+  "factor":0.9071,
+  "factor_sd":0.0105
  },
  {
   "sector":"bakery",
   "month":5,
-  "factor":0.921,
+  "factor":0.9208,
   "factor_sd":0.0109
  },
  {
   "sector":"bakery",
   "month":6,
-  "factor":0.9817,
-  "factor_sd":0.0114
+  "factor":0.9818,
+  "factor_sd":0.0115
  },
  {
   "sector":"bakery",
   "month":7,
-  "factor":1.0133,
-  "factor_sd":0.0118
+  "factor":1.0131,
+  "factor_sd":0.0116
  },
  {
   "sector":"bakery",
   "month":8,
-  "factor":1.0373,
-  "factor_sd":0.0123
+  "factor":1.0372,
+  "factor_sd":0.012
  },
  {
   "sector":"bakery",
   "month":9,
-  "factor":1.0572,
+  "factor":1.0571,
   "factor_sd":0.0122
  },
  {
   "sector":"bakery",
   "month":10,
-  "factor":1.0881,
+  "factor":1.0884,
   "factor_sd":0.0126
  },
  {
@@ -572,511 +572,511 @@
  {
   "sector":"bakery",
   "month":12,
-  "factor":1.0714,
+  "factor":1.0716,
   "factor_sd":0.0125
  },
  {
   "sector":"furniture",
   "month":1,
-  "factor":1.071,
+  "factor":1.0705,
   "factor_sd":0.0236
  },
  {
   "sector":"furniture",
   "month":2,
-  "factor":0.9632,
-  "factor_sd":0.0216
+  "factor":0.9631,
+  "factor_sd":0.0212
  },
  {
   "sector":"furniture",
   "month":3,
-  "factor":1.0118,
-  "factor_sd":0.0225
+  "factor":1.0124,
+  "factor_sd":0.0226
  },
  {
   "sector":"furniture",
   "month":4,
-  "factor":0.9963,
-  "factor_sd":0.0228
+  "factor":0.9967,
+  "factor_sd":0.0227
  },
  {
   "sector":"furniture",
   "month":5,
-  "factor":1.0414,
-  "factor_sd":0.024
+  "factor":1.0415,
+  "factor_sd":0.0242
  },
  {
   "sector":"furniture",
   "month":6,
   "factor":0.867,
-  "factor_sd":0.0199
+  "factor_sd":0.02
  },
  {
   "sector":"furniture",
   "month":7,
-  "factor":1.0911,
-  "factor_sd":0.0243
+  "factor":1.0907,
+  "factor_sd":0.0253
  },
  {
   "sector":"furniture",
   "month":8,
-  "factor":1.1044,
-  "factor_sd":0.0244
+  "factor":1.1039,
+  "factor_sd":0.0247
  },
  {
   "sector":"furniture",
   "month":9,
-  "factor":0.9352,
-  "factor_sd":0.0216
+  "factor":0.9356,
+  "factor_sd":0.0218
  },
  {
   "sector":"furniture",
   "month":10,
-  "factor":0.9631,
-  "factor_sd":0.0225
+  "factor":0.9632,
+  "factor_sd":0.0223
  },
  {
   "sector":"furniture",
   "month":11,
-  "factor":0.9366,
-  "factor_sd":0.021
+  "factor":0.936,
+  "factor_sd":0.0217
  },
  {
   "sector":"furniture",
   "month":12,
-  "factor":1.0189,
-  "factor_sd":0.0233
+  "factor":1.0196,
+  "factor_sd":0.0235
  },
  {
   "sector":"printing",
   "month":1,
-  "factor":1.0601,
-  "factor_sd":0.0314
+  "factor":1.0609,
+  "factor_sd":0.031
  },
  {
   "sector":"printing",
   "month":2,
-  "factor":1.018,
-  "factor_sd":0.0298
+  "factor":1.0173,
+  "factor_sd":0.0291
  },
  {
   "sector":"printing",
   "month":3,
-  "factor":1.0224,
-  "factor_sd":0.0292
+  "factor":1.0233,
+  "factor_sd":0.0301
  },
  {
   "sector":"printing",
   "month":4,
-  "factor":0.9438,
+  "factor":0.9434,
   "factor_sd":0.0293
  },
  {
   "sector":"printing",
   "month":5,
-  "factor":0.9535,
+  "factor":0.9538,
   "factor_sd":0.0297
  },
  {
   "sector":"printing",
   "month":6,
-  "factor":0.8905,
-  "factor_sd":0.0278
+  "factor":0.8906,
+  "factor_sd":0.0274
  },
  {
   "sector":"printing",
   "month":7,
-  "factor":0.938,
-  "factor_sd":0.0292
+  "factor":0.9373,
+  "factor_sd":0.0289
  },
  {
   "sector":"printing",
   "month":8,
-  "factor":0.9789,
-  "factor_sd":0.0299
+  "factor":0.9787,
+  "factor_sd":0.0297
  },
  {
   "sector":"printing",
   "month":9,
   "factor":0.9896,
-  "factor_sd":0.0301
+  "factor_sd":0.0299
  },
  {
   "sector":"printing",
   "month":10,
-  "factor":1.0724,
-  "factor_sd":0.0327
+  "factor":1.0733,
+  "factor_sd":0.0324
  },
  {
   "sector":"printing",
   "month":11,
-  "factor":1.0553,
-  "factor_sd":0.0318
+  "factor":1.055,
+  "factor_sd":0.0314
  },
  {
   "sector":"printing",
   "month":12,
-  "factor":1.0776,
-  "factor_sd":0.033
+  "factor":1.0767,
+  "factor_sd":0.0325
  },
  {
   "sector":"metalworking",
   "month":1,
   "factor":0.9707,
-  "factor_sd":0.0235
+  "factor_sd":0.0239
  },
  {
   "sector":"metalworking",
   "month":2,
-  "factor":0.9808,
-  "factor_sd":0.0237
+  "factor":0.9807,
+  "factor_sd":0.0236
  },
  {
   "sector":"metalworking",
   "month":3,
-  "factor":1.0056,
-  "factor_sd":0.0245
+  "factor":1.0059,
+  "factor_sd":0.0248
  },
  {
   "sector":"metalworking",
   "month":4,
-  "factor":0.9415,
-  "factor_sd":0.024
+  "factor":0.9412,
+  "factor_sd":0.0241
  },
  {
   "sector":"metalworking",
   "month":5,
   "factor":0.9824,
-  "factor_sd":0.0253
+  "factor_sd":0.0252
  },
  {
   "sector":"metalworking",
   "month":6,
   "factor":0.9546,
-  "factor_sd":0.0244
+  "factor_sd":0.0248
  },
  {
   "sector":"metalworking",
   "month":7,
-  "factor":0.9718,
-  "factor_sd":0.0245
+  "factor":0.9717,
+  "factor_sd":0.0253
  },
  {
   "sector":"metalworking",
   "month":8,
-  "factor":1.0019,
-  "factor_sd":0.025
+  "factor":1.0017,
+  "factor_sd":0.0254
  },
  {
   "sector":"metalworking",
   "month":9,
-  "factor":1.0964,
-  "factor_sd":0.0275
+  "factor":1.0963,
+  "factor_sd":0.0272
  },
  {
   "sector":"metalworking",
   "month":10,
-  "factor":1.0518,
-  "factor_sd":0.027
+  "factor":1.0517,
+  "factor_sd":0.0274
  },
  {
   "sector":"metalworking",
   "month":11,
-  "factor":1.0424,
-  "factor_sd":0.0261
+  "factor":1.0431,
+  "factor_sd":0.0258
  },
  {
   "sector":"metalworking",
   "month":12,
-  "factor":1.0002,
-  "factor_sd":0.0256
+  "factor":1.0001,
+  "factor_sd":0.025
  },
  {
   "sector":"construction",
   "month":1,
-  "factor":0.8138,
-  "factor_sd":0.0102
+  "factor":0.8136,
+  "factor_sd":0.0103
  },
  {
   "sector":"construction",
   "month":2,
-  "factor":0.853,
-  "factor_sd":0.0106
+  "factor":0.8526,
+  "factor_sd":0.0107
  },
  {
   "sector":"construction",
   "month":3,
-  "factor":0.9202,
-  "factor_sd":0.0114
+  "factor":0.9201,
+  "factor_sd":0.0113
  },
  {
   "sector":"construction",
   "month":4,
-  "factor":0.9334,
+  "factor":0.9335,
   "factor_sd":0.012
  },
  {
   "sector":"construction",
   "month":5,
-  "factor":0.9207,
+  "factor":0.9205,
   "factor_sd":0.0116
  },
  {
   "sector":"construction",
   "month":6,
-  "factor":0.9233,
-  "factor_sd":0.0117
+  "factor":0.9231,
+  "factor_sd":0.0119
  },
  {
   "sector":"construction",
   "month":7,
-  "factor":0.986,
-  "factor_sd":0.0128
+  "factor":0.9862,
+  "factor_sd":0.0126
  },
  {
   "sector":"construction",
   "month":8,
-  "factor":1.0112,
-  "factor_sd":0.013
+  "factor":1.0113,
+  "factor_sd":0.0128
  },
  {
   "sector":"construction",
   "month":9,
-  "factor":1.0349,
-  "factor_sd":0.0132
+  "factor":1.0353,
+  "factor_sd":0.013
  },
  {
   "sector":"construction",
   "month":10,
-  "factor":1.1171,
-  "factor_sd":0.014
+  "factor":1.1175,
+  "factor_sd":0.0139
  },
  {
   "sector":"construction",
   "month":11,
   "factor":1.0752,
-  "factor_sd":0.0135
+  "factor_sd":0.0136
  },
  {
   "sector":"construction",
   "month":12,
   "factor":1.4111,
-  "factor_sd":0.0178
+  "factor_sd":0.0171
  },
  {
   "sector":"retail",
   "month":1,
-  "factor":0.9008,
-  "factor_sd":0.0086
+  "factor":0.8987,
+  "factor_sd":0.004
  },
  {
   "sector":"retail",
   "month":2,
-  "factor":0.9549,
-  "factor_sd":0.009
+  "factor":0.9531,
+  "factor_sd":0.0041
  },
  {
   "sector":"retail",
   "month":3,
-  "factor":0.9863,
-  "factor_sd":0.0094
+  "factor":0.9932,
+  "factor_sd":0.005
  },
  {
   "sector":"retail",
   "month":4,
-  "factor":0.9842,
-  "factor_sd":0.0098
+  "factor":0.9704,
+  "factor_sd":0.0045
  },
  {
   "sector":"retail",
   "month":5,
-  "factor":0.9809,
-  "factor_sd":0.0096
+  "factor":0.9643,
+  "factor_sd":0.0044
  },
  {
   "sector":"retail",
   "month":6,
-  "factor":1.0168,
-  "factor_sd":0.0101
+  "factor":1.0148,
+  "factor_sd":0.0046
  },
  {
   "sector":"retail",
   "month":7,
-  "factor":1.0447,
-  "factor_sd":0.0102
+  "factor":1.0481,
+  "factor_sd":0.0048
  },
  {
   "sector":"retail",
   "month":8,
-  "factor":1.0471,
-  "factor_sd":0.0102
+  "factor":1.0548,
+  "factor_sd":0.0049
  },
  {
   "sector":"retail",
   "month":9,
-  "factor":1.0374,
-  "factor_sd":0.0102
+  "factor":1.0549,
+  "factor_sd":0.0051
  },
  {
   "sector":"retail",
   "month":10,
-  "factor":1.0362,
-  "factor_sd":0.01
+  "factor":1.0416,
+  "factor_sd":0.0048
  },
  {
   "sector":"retail",
   "month":11,
-  "factor":0.9619,
-  "factor_sd":0.0097
+  "factor":0.9595,
+  "factor_sd":0.0043
  },
  {
   "sector":"retail",
   "month":12,
-  "factor":1.049,
-  "factor_sd":0.0101
+  "factor":1.0466,
+  "factor_sd":0.0047
  },
  {
   "sector":"services",
   "month":1,
-  "factor":0.944,
-  "factor_sd":0.0029
+  "factor":0.9438,
+  "factor_sd":0.0026
  },
  {
   "sector":"services",
   "month":2,
   "factor":0.9494,
-  "factor_sd":0.003
+  "factor_sd":0.0026
  },
  {
   "sector":"services",
   "month":3,
   "factor":0.9893,
-  "factor_sd":0.0031
+  "factor_sd":0.0028
  },
  {
   "sector":"services",
   "month":4,
   "factor":1.0033,
-  "factor_sd":0.0032
+  "factor_sd":0.0028
  },
  {
   "sector":"services",
   "month":5,
-  "factor":0.9892,
-  "factor_sd":0.0031
+  "factor":0.9856,
+  "factor_sd":0.0029
  },
  {
   "sector":"services",
   "month":6,
   "factor":0.9698,
-  "factor_sd":0.0032
+  "factor_sd":0.0028
  },
  {
   "sector":"services",
   "month":7,
   "factor":1.0212,
-  "factor_sd":0.0033
+  "factor_sd":0.0029
  },
  {
   "sector":"services",
   "month":8,
-  "factor":0.9981,
-  "factor_sd":0.0032
+  "factor":0.9979,
+  "factor_sd":0.0029
  },
  {
   "sector":"services",
   "month":9,
-  "factor":1.0211,
-  "factor_sd":0.0033
+  "factor":1.0252,
+  "factor_sd":0.003
  },
  {
   "sector":"services",
   "month":10,
   "factor":1.0046,
-  "factor_sd":0.0032
+  "factor_sd":0.0028
  },
  {
   "sector":"services",
   "month":11,
-  "factor":1.0034,
-  "factor_sd":0.0032
+  "factor":1.0033,
+  "factor_sd":0.0029
  },
  {
   "sector":"services",
   "month":12,
   "factor":1.1066,
-  "factor_sd":0.0035
+  "factor_sd":0.0031
  },
  {
   "sector":"tourism",
   "month":1,
-  "factor":1.0864,
-  "factor_sd":0.0164
+  "factor":1.0862,
+  "factor_sd":0.0165
  },
  {
   "sector":"tourism",
   "month":2,
-  "factor":1.0234,
-  "factor_sd":0.0158
+  "factor":1.023,
+  "factor_sd":0.0156
  },
  {
   "sector":"tourism",
   "month":3,
-  "factor":0.9856,
-  "factor_sd":0.015
+  "factor":0.9855,
+  "factor_sd":0.0149
  },
  {
   "sector":"tourism",
   "month":4,
-  "factor":0.9586,
+  "factor":0.9588,
   "factor_sd":0.0148
  },
  {
   "sector":"tourism",
   "month":5,
-  "factor":0.947,
+  "factor":0.9468,
   "factor_sd":0.0147
  },
  {
   "sector":"tourism",
   "month":6,
-  "factor":0.9509,
-  "factor_sd":0.0146
+  "factor":0.9508,
+  "factor_sd":0.0148
  },
  {
   "sector":"tourism",
   "month":7,
-  "factor":1.0472,
+  "factor":1.0478,
   "factor_sd":0.0165
  },
  {
   "sector":"tourism",
   "month":8,
-  "factor":1.0369,
-  "factor_sd":0.0167
+  "factor":1.0367,
+  "factor_sd":0.0168
  },
  {
   "sector":"tourism",
   "month":9,
   "factor":0.9481,
-  "factor_sd":0.0152
+  "factor_sd":0.0151
  },
  {
   "sector":"tourism",
   "month":10,
-  "factor":1.0065,
-  "factor_sd":0.016
+  "factor":1.0067,
+  "factor_sd":0.0162
  },
  {
   "sector":"tourism",
   "month":11,
-  "factor":0.999,
-  "factor_sd":0.0161
+  "factor":0.9986,
+  "factor_sd":0.0158
  },
  {
   "sector":"tourism",
   "month":12,
-  "factor":1.0105,
-  "factor_sd":0.0164
+  "factor":1.011,
+  "factor_sd":0.0163
  }
 ]

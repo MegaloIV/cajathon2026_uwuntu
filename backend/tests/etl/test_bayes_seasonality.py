@@ -6,9 +6,11 @@ import pytest
 
 from scripts.bayes_seasonality import (
     MAX_SIGMA,
+    OUTLIER_SCALES,
     build_observations,
     load_series,
     seasonal_table,
+    typical_months,
     volatility_table,
 )
 from scripts.bcrp_sectors import SECTORS, seasonal_ratios
@@ -130,3 +132,40 @@ def test_minimal_sampling_recovers_the_pattern():
     first = table[table["sector"] == obs.sectors[0]]
     np.testing.assert_allclose(first["factor"], PATTERN, atol=0.05)
     assert diagnostics["divergences"] == 0
+
+
+def test_typical_months_drops_a_one_month_collapse():
+    rng = np.random.default_rng(0)
+    month = np.tile(np.arange(1, 13), 12)
+    log_ratio = np.log(PATTERN[month - 1]) + rng.normal(0, 0.05, len(month))
+    log_ratio[30] -= 1.4  # un mes que cae a la cuarta parte: paro o error de la serie
+    keep = typical_months(log_ratio, month)
+    assert not keep[30]
+    assert keep.sum() == len(month) - 1
+
+
+def test_typical_months_keeps_everything_without_noise():
+    month = np.tile(np.arange(1, 13), 5)
+    log_ratio = np.log(PATTERN[month - 1])
+    assert typical_months(log_ratio, month).all()
+
+
+def test_typical_months_keeps_ordinary_noise():
+    rng = np.random.default_rng(1)
+    month = np.tile(np.arange(1, 13), 20)
+    log_ratio = rng.normal(0, 0.1, len(month))
+    keep = typical_months(log_ratio, month)
+    assert keep.mean() > 0.99
+    assert OUTLIER_SCALES >= 4  # el filtro solo corta lo que no puede ser ruido
+
+
+def test_outliers_do_not_enter_the_observations():
+    series = _long_series([SECTORS[0].sector])
+    clean = build_observations(series)
+    rng = np.random.default_rng(2)
+    noisy = series.copy()
+    noisy["value"] = noisy["value"] * np.exp(rng.normal(0, 0.03, len(noisy)))
+    noisy.loc[70, "value"] *= 0.25
+    obs = build_observations(noisy)
+    assert len(obs.log_ratio) < len(clean.log_ratio)
+    assert obs.log_ratio.min() > -0.5

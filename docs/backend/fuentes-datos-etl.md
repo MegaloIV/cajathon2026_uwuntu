@@ -387,7 +387,9 @@ Pendiente del Bloque 3 de Matías: el modelo jerárquico bayesiano (PyMC), **aju
 
 **Alcance.** El nivel jerárquico es el **sector del BCRP** (el `bcrp_sector` de cada giro), no la zona: no hay datos de ingreso por zona para estimar un nivel zonal. La zona ya entra al motor por otra vía (`season.client_seasonality` mezcla la temporada de la actividad principal de la zona, §2.11). Es el límite principal del modelo.
 
-**Datos.** Las series mensuales de `bcrp_series.parquet` (salida de `bcrp_sectors.py`, que las baja de la API BCRPData). Cada observación es el cociente de un mes contra el promedio móvil centrado de 12 meses, con los mismos años excluidos (2017, 2020, 2021, 2023) que `sector_seasonality`: la función `bcrp_sectors.seasonal_ratios` es la misma que usa `seasonal_factors`. En total, 15 sectores, 2 343 observaciones y 234 pares sector-año. El log del cociente se centra en cero por sector (el promedio de los cocientes es 1, pero el de sus logs queda algo por debajo de 0).
+**Datos.** Las series mensuales de `bcrp_series.parquet` (salida de `bcrp_sectors.py`, que las baja de la API BCRPData). Cada observación es el cociente de un mes contra el promedio móvil centrado de 12 meses, con los mismos años excluidos (2017, 2020, 2021, 2023) que `sector_seasonality`: la función `bcrp_sectors.seasonal_ratios` es la misma que usa `seasonal_factors`. En total, 15 sectores, 2 318 observaciones (25 meses atípicos fuera, ver abajo) y 234 pares sector-año. El log del cociente se centra en cero por sector (el promedio de los cocientes es 1, pero el de sus logs queda algo por debajo de 0).
+
+**Meses atípicos.** Antes de ajustar, se descarta el mes que se aleja de la mediana de su mes calendario más de 5 desvíos robustos del sector (MAD × 1.4826, `typical_months`). Son paros, cambios de base o errores de la serie, no temporada ni ruido del negocio: en calzado, tres meses con caídas de 70 % a 75 % en un solo mes inflaban su σ mensual de 0.22 a 0.32 y movían sus factores de temporada hasta 0.10. Pesca no cambia (0.35): su variación es real, por las vedas. El filtro no toca series sin ruido.
 
 **Modelo.** Para el sector *s*, el mes calendario *m* y el año *y*:
 
@@ -411,9 +413,9 @@ Los efectos mensuales se encogen hacia el patrón común μ (*partial pooling*):
 
 | Diagnóstico | Valor | Criterio |
 | --- | --- | --- |
-| R-hat máximo | 1.009 | < 1.01 |
-| ESS *bulk* mínimo | 786 | > 400 |
-| ESS *tail* mínimo | 940 | > 400 |
+| R-hat máximo | 1.006 | < 1.01 |
+| ESS *bulk* mínimo | 1 412 | > 400 |
+| ESS *tail* mínimo | 1 966 | > 400 |
 | Divergencias | 0 | 0 |
 | τ (media posterior) | 0.139 | — |
 

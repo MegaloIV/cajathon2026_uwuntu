@@ -1,8 +1,8 @@
 [
  {
   "sector":"agriculture",
-  "sigma_month":0.0624,
-  "sigma_year":0.0072
+  "sigma_month":0.0504,
+  "sigma_year":0.0048
  },
  {
   "sector":"livestock",
@@ -11,13 +11,13 @@
  },
  {
   "sector":"agroexport",
-  "sigma_month":0.1581,
-  "sigma_year":0.0347
+  "sigma_month":0.148,
+  "sigma_year":0.0199
  },
  {
   "sector":"fishing",
-  "sigma_month":0.345,
-  "sigma_year":0.0367
+  "sigma_month":0.3452,
+  "sigma_year":0.0374
  },
  {
   "sector":"manufacturing",
@@ -26,13 +26,13 @@
  },
  {
   "sector":"footwear",
-  "sigma_month":0.3174,
-  "sigma_year":0.0387
+  "sigma_month":0.2169,
+  "sigma_year":0.0187
  },
  {
   "sector":"apparel",
-  "sigma_month":0.0708,
-  "sigma_year":0.017
+  "sigma_month":0.0643,
+  "sigma_year":0.0073
  },
  {
   "sector":"bakery",
@@ -42,17 +42,17 @@
  {
   "sector":"furniture",
   "sigma_month":0.0872,
-  "sigma_year":0.0099
+  "sigma_year":0.0098
  },
  {
   "sector":"printing",
-  "sigma_month":0.1178,
+  "sigma_month":0.1177,
   "sigma_year":0.0099
  },
  {
   "sector":"metalworking",
-  "sigma_month":0.0967,
-  "sigma_year":0.0147
+  "sigma_month":0.0968,
+  "sigma_year":0.0144
  },
  {
   "sector":"construction",
@@ -61,17 +61,17 @@
  },
  {
   "sector":"retail",
-  "sigma_month":0.0371,
-  "sigma_year":0.0033
+  "sigma_month":0.0166,
+  "sigma_year":0.0043
  },
  {
   "sector":"services",
-  "sigma_month":0.012,
+  "sigma_month":0.0107,
   "sigma_year":0.001
  },
  {
   "sector":"tourism",
   "sigma_month":0.0553,
-  "sigma_year":0.0082
+  "sigma_year":0.0083
  }
 ]

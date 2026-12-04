@@ -57,6 +57,11 @@ PRIOR_TAU = 0.15  # cuánto se aleja un sector del patrón común (HalfNormal)
 PRIOR_SIGMA_YEAR = 0.15  # variación entre años de un sector (HalfNormal)
 PRIOR_SIGMA_MONTH = 0.3  # ruido mensual de un sector (HalfNormal)
 MAX_SIGMA = 0.99  # tope de seguridad: datasets/context.py exige σ < 1
+# Un mes que se aleja de la mediana de su mes calendario más de OUTLIER_SCALES veces el
+# desvío robusto del sector (MAD × 1.4826) no es temporada ni ruido del negocio: es un paro,
+# un cambio de base o un error de la serie. Sin este filtro, tres meses de la serie de
+# calzado (caídas de 70 % a 75 % en un solo mes) inflaban su σ mensual de 0.20 a 0.32.
+OUTLIER_SCALES = 5.0
 
 
 @dataclass(frozen=True)
@@ -71,10 +76,27 @@ class Observations:
     log_ratio: np.ndarray  # (N,) log del cociente, centrado en cero por sector
 
 
+def typical_months(log_ratio: np.ndarray, month: np.ndarray) -> np.ndarray:
+    """Máscara de los meses que no son atípicos dentro de un sector.
+
+    Se compara cada mes con la mediana de su mes calendario y se descarta el que se aleja
+    más de `OUTLIER_SCALES` desvíos robustos (MAD × 1.4826, que no se deja arrastrar por
+    los mismos atípicos). Si el desvío robusto es cero, se conservan todos.
+    """
+    deviation = log_ratio.astype(float).copy()
+    for m in np.unique(month):
+        deviation[month == m] -= np.median(log_ratio[month == m])
+    scale = 1.4826 * float(np.median(np.abs(deviation - np.median(deviation))))
+    if scale <= 0:
+        return np.ones(len(log_ratio), dtype=bool)
+    return np.abs(deviation) <= OUTLIER_SCALES * scale
+
+
 def build_observations(series: pd.DataFrame) -> Observations:
     """Series largas (sector, period, value) → observaciones del modelo.
 
-    Un sector con menos de `MIN_YEARS` años por mes se deja fuera. El log del cociente se
+    Los meses atípicos se descartan (`typical_months`). Un sector con menos de `MIN_YEARS`
+    años por mes se deja fuera. El log del cociente se
     centra por sector: el promedio de los cocientes es 1, pero el de sus logs queda un poco
     por debajo de 0 y, sin centrarlo, ese desvío lo absorberían los efectos de año.
     """
@@ -91,6 +113,10 @@ def build_observations(series: pd.DataFrame) -> Observations:
         month = np.asarray(ratios["month"], dtype=int)[ratio > 0]
         year = np.asarray(ratios["year"], dtype=int)[ratio > 0]
         log_ratio = np.log(ratio[ratio > 0])
+        keep = typical_months(log_ratio, month)
+        if not keep.all():
+            logger.info("Sector %s: %d meses atípicos fuera del modelo", sec, int((~keep).sum()))
+        month, year, log_ratio = month[keep], year[keep], log_ratio[keep]
         years_per_month = np.bincount(month, minlength=13)[1:]
         if len(log_ratio) == 0 or years_per_month.min() < MIN_YEARS:
             logger.warning("Sector %s sin años normales suficientes: no entra al modelo", sec)
