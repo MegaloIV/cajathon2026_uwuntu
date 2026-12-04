@@ -88,7 +88,7 @@ Con la lluvia de la temporada en curso (CHIRPS v3.0, satélite) frente a lo norm
 **Qué hay de nuevo**
 
 - `POST /schedules`, en cada elemento de `schedules[]`: `p_payment_pressure` (objeto escenario → probabilidad, igual que `p_late`) y `p_payment_pressure_weighted` (número entre 0 y 1). Si el frontend reenvía un cronograma (`/schedules/explanation`, `/schedules/committee-report`), los campos son opcionales.
-- `POST /portfolio/simulate`, en cada elemento de `results[]`: `pct_payment_pressure` (0 a 1), la presión de pago media de los clientes en el escenario pedido.
+- `POST /portfolio/simulation`, en cada elemento de `results[]`: `pct_payment_pressure` (0 a 1), la presión de pago media de los clientes en el escenario pedido.
 
 **Qué hacer**
 

@@ -21,7 +21,7 @@ Documentos de referencia:
 | [docs/backend/](docs/backend/README.md) | Reparto de tareas del backend y contrato `contract.py` entre motor y API |
 | [docs/entorno.md](docs/entorno.md) | Variables de entorno cifradas con dotenvx |
 | [docs/avisos-frontend.md](docs/avisos-frontend.md) | **Avisos para el frontend:** cada cambio del contrato de la API, qué hay que hacer y qué está por venir |
-| [docs/despliegue.md](docs/despliegue.md) | Despliegue en el VPS: Docker Compose, Caddy con HTTPS, datos y operación |
+| [docs/despliegue.md](docs/despliegue.md) | Despliegue en Google Cloud Run (el actual) y, como alternativa, en un VPS con Docker Compose y Caddy |
 | [Propuesta_NEG-01_UWUNTU.md](Propuesta_NEG-01_UWUNTU.md) | Propuesta entregada. **No se modifica** |
 
 ## Mapa del repositorio
@@ -52,7 +52,7 @@ Documentos de referencia:
 ├── .editorconfig         formato básico para cualquier editor
 ├── compose.yaml          Docker Compose: API (backend/Dockerfile) + catálogo DuckDB (database/compose.yaml)
 ├── compose.prod.yaml     producción en el VPS: agrega Caddy (HTTPS) delante de la API
-├── deploy/               Caddyfile del VPS
+├── deploy/               cloudrun/ (despliegue en Google Cloud Run) y el Caddyfile del VPS
 ├── .env.equipo           variables compartidas, las secretas cifradas con dotenvx (sí se versiona)
 └── .env.example          referencia de variables (frontend y backend)
 ```

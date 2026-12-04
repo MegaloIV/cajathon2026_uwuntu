@@ -55,9 +55,9 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 - [x] **Plan B ofrecido y aceptado**: migración `20261203000004_plan_b_offer` y `GET`/`POST /evaluations/{id}/plan-b` (`offer`, `accept`, `reject`, `confirm`). Al aceptar o confirmar, la respuesta recuerda revisar el sobreendeudamiento. *(Falta: que el frontend lo consuma y llenar `advisor_id` y `changed_by` con la sesión de Supabase Auth.)*
 - [x] **Estado ENFEN de respaldo** en `data/fallback/` (último comunicado) y respuestas de ejemplo para `OFFLINE_MODE=true`. *(`scripts/enfen_bulletins.py` lee los 108 comunicados y guarda el vigente, N.° 21-2026: alerta, extraordinario; la API lo usa si Supabase no responde.)*
 - [x] **Sesión de Supabase Auth en la API**: `app/api/auth.py` verifica el token (ES256, llaves públicas del proyecto, sin secretos), lee el rol de `perfiles` y exige rol de gerencia en `/planning/zones`, `/portfolio/simulation` y `PUT /enfen/status`. Las evaluaciones guardan `advisor_id` y el historial del plan B, `changed_by`; un analista solo ve las suyas. `AUTH_REQUIRED=false` solo en local.
-- [ ] **Despliegue en el VPS**: Docker y Compose instalados, `.env` descifrado con la clave como variable de entorno, catálogo DuckDB construido, API detrás de HTTPS (Caddy o el proxy que tenga el VPS) y URL entregada al equipo de React.
-  - *Terminado cuando:* el frontend desplegado consume la API del VPS.
-  - *(Preparado: `compose.prod.yaml` con Caddy y HTTPS automático, probado en local, y la guía [despliegue.md](../despliegue.md). Falta el VPS y el dominio de la API.)*
+- [x] **Despliegue**: API y frontend en Google Cloud Run, con HTTPS de Cloud Run y la sesión de Supabase.
+  - *Terminado cuando:* el frontend desplegado consume la API desplegada.
+  - *(En lugar del VPS: dos servicios de Cloud Run en `southamerica-west1`, `uwuntu-api` con los datos dentro de la imagen y los secretos en Secret Manager, y `uwuntu-web` con nginx. Se actualiza con `deploy/cloudrun/desplegar.sh` ([despliegue.md](../despliegue.md#1-google-cloud-run)). La guía del VPS con Caddy sigue en la sección 2. Falta un dominio propio: algunas redes, como la de la UPAO, bloquean `*.run.app`.)*
 
 - [x] **Casos de demo con los datos reales** (`backend/data/demo/cases.json`, test en `tests/demo/`): agricultor con gracia, panadería y confecciones con plan B, zapatero y bodega en la sierra como contraste ([casos-demo.md](casos-demo.md#casos-con-los-datos-reales-api)).
 

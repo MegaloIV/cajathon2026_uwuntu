@@ -335,7 +335,7 @@ Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior f
 - [x] Exposición SUNAT × CENEPRED por zona (`GET /exposure`, un punto por distrito; los polígonos quedan para después).
 - [x] Sesión de Supabase Auth en toda la API, con roles.
 - [x] Casos de demo de **giros y zonas distintos** con los datos reales, entre ellos uno agrícola con período de gracia y uno en zona de alto riesgo con alerta temprana, probados en CI ([casos](docs/backend/casos-demo.md)).
-- [ ] Despliegue en el VPS ([guía](docs/despliegue.md)): falta el servidor y el subdominio.
+- [x] Despliegue en Google Cloud Run: API y frontend, con `deploy/cloudrun/desplegar.sh` ([guía](docs/despliegue.md)). Falta un dominio propio: algunas redes bloquean `*.run.app`.
 
 ### Fase 3 — Mejoras si sobra tiempo
 - [x] Modelo jerárquico bayesiano (PyMC), ajustado fuera de línea por sector del BCRP: temporada y volatilidad del ingreso por sector ([§2.12](docs/backend/fuentes-datos-etl.md#212-modelo-bayesiano-de-la-temporada-y-la-volatilidad-sector_seasonality_bayes-sector_income_volatility)); no hay nivel por zona por falta de datos de ingreso zonal.
