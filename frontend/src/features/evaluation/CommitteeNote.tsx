@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { Copy } from "lucide-react";
 import { useCallback } from "react";
 import { api } from "@/api/endpoints";
-import type { CapacityMonth, Schedule, ScheduleRequest } from "@/api/types";
+import type { CapacityMonth, CommitteeReport, Schedule, ScheduleRequest } from "@/api/types";
 import { useToast } from "@/components/toast/useToast";
 import { Notice } from "@/components/ui/Notice";
 import { Step } from "@/components/ui/Step";
@@ -18,10 +18,27 @@ type CommitteeNoteProps = {
   number: number;
 };
 
+// El sustento lo redacta el LLM y tarda segundos: se pide una sola vez por solicitud y cronograma.
+// Volver a un cronograma ya visto, o el doble montaje de React en desarrollo, no repite la llamada.
+const MAX_REMEMBERED_REPORTS = 8;
+const reports = new Map<string, Promise<CommitteeReport>>();
+
+function rememberedReport(request: ScheduleRequest, chosenSchedule: Schedule["kind"]) {
+  const key = JSON.stringify([request, chosenSchedule]);
+  const known = reports.get(key);
+  if (known) return known;
+  const pending = api.committeeReport(request, chosenSchedule);
+  reports.set(key, pending);
+  if (reports.size > MAX_REMEMBERED_REPORTS) reports.delete(reports.keys().next().value!);
+  // Si falla no se recuerda: "Reintentar" tiene que volver a pedirlo.
+  pending.catch(() => reports.delete(key));
+  return pending;
+}
+
 export function CommitteeNote({ request, chosenSchedule, number }: CommitteeNoteProps) {
   const { notify } = useToast();
   const load = useCallback(
-    () => api.committeeReport(request, chosenSchedule),
+    () => rememberedReport(request, chosenSchedule),
     [request, chosenSchedule],
   );
   const { data, error, loading, reload } = useApiResource(load);

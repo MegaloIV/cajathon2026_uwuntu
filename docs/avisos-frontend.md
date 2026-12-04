@@ -19,6 +19,8 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [El sustento del comité se reutiliza (más rápido)](#2026-12-04-el-sustento-del-comité-se-reutiliza-más-rápido) | Informativo |
+| 04/12/2026 | [Impacto confirmado por lluvia (informativo)](#2026-12-04-impacto-confirmado-por-lluvia-informativo) | Nuevo |
 | 04/12/2026 | [Presión de pago junto a P(atraso)](#2026-12-04-presión-de-pago-junto-a-patraso) | Nuevo |
 | 04/12/2026 | [`evaluation_month` en el perfil](#2026-12-04-evaluation_month-en-el-perfil) | Nuevo |
 | 04/12/2026 | [La temporada considera la zona y el rubro proveedor](#2026-12-04-la-temporada-considera-la-zona-y-el-rubro-proveedor) | Informativo |
@@ -36,6 +38,46 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | 03/12/2026 | [Cartera, planificación y exposición con datos reales](#2026-12-03-cartera-planificación-y-exposición-con-datos-reales) | Informativo |
 
 ---
+
+## 2026-12-04: El sustento del comité se reutiliza (más rápido)
+
+**Tipo:** Informativo. No cambia ningún campo ni ninguna cifra; no hay nada que adaptar.
+
+- `POST /schedules/committee-report` ya **no recalcula el motor** si antes se llamó a `POST /schedules` con la misma solicitud, y la misma solicitud con el mismo cronograma elegido y el mismo ENFEN devuelve **el mismo sustento guardado** sin volver a llamar al LLM (la caché es del servidor, de 128 entradas, y se vacía con `PUT /enfen/status`). Si el LLM falla y sale la plantilla, esa respuesta **no** se guarda: un reintento vuelve a probar el LLM.
+- Los tiempos del motor no cambian: `POST /schedules` tarda unos 20-50 ms (hasta ~120 ms en casos con muchos pasos del optimizador); lo lento del análisis es el LLM del sustento.
+- En el frontend (`CommitteeNote`), el sustento ya se pedía aparte y sin bloquear los cronogramas; ahora además recuerda lo pedido por solicitud y cronograma (8 entradas): volver a un cronograma ya visto no repite la llamada, y el doble montaje de React en desarrollo tampoco.
+
+## 2026-12-04: Impacto confirmado por lluvia (informativo)
+
+**Tipo:** Nuevo. Todos los campos son opcionales: lo que ya existe sigue igual y **no rompe nada**. No cambia ninguna cuota, P(atraso), presión de pago ni la regla de oferta del plan B.
+
+Con la lluvia de la temporada en curso (CHIRPS v3.0, satélite) frente a lo normal 1991-2020, el backend dice si una zona ya tiene **impacto confirmado por lluvia**: al cierre de febrero, marzo o abril, la lluvia acumulada desde enero llegó a **2.0 veces lo normal** (costa árida) o **1.75 veces** (el resto). Es una señal para priorizar el contacto del asesor: el plan B sigue habilitándose con el aviso del ENFEN y se aplica **solo si el cliente lo acepta**.
+
+**Qué hay de nuevo**
+
+- `POST /schedules`: en el cronograma con plan B (`schedules[2].plan_b`), campo **`rain_confirmation`** (objeto o `null`; `null` si no hay dato de la temporada o si no se ofrece plan B):
+
+  | Campo | Tipo | Qué es |
+  | --- | --- | --- |
+  | `season` | texto | Temporada de noviembre a abril, p. ej. `"2026-2027"` |
+  | `last_month` | `YYYY-MM` | Último mes con dato |
+  | `season_ratio_to_date` | número ≥ 0 | Lluvia desde noviembre ÷ lo normal (1.0 = normal) |
+  | `cumulative_ratio` | número ≥ 0 o `null` | Lo mismo desde enero; `null` antes de enero |
+  | `threshold` | número | 2.0 costa árida, 1.75 el resto |
+  | `confirmed` | booleano | `true` = impacto confirmado por lluvia |
+  | `confirmed_month` | `YYYY-MM` o `null` | Primer cierre que llegó al umbral |
+  | `product` | `"final"` o `"preliminary"` | CHIRPS del último mes; el preliminar puede cambiar un poco |
+  | `arid_coast` | booleano | En la costa árida CHIRPS subestima el cociente: es una señal relativa |
+
+  Con `confirmed: true`, `notices` agrega un aviso ("Impacto confirmado por lluvia en la zona…"). Como `plan_b` se reenvía en `/schedules/explanation`, el campo viaja con él (opcional, estricto en tipos).
+- `GET /planning/zones`: campo **`rain_confirmations`** en la respuesta, un objeto `zona → mismo objeto de arriba` (solo las zonas con dato; `{}` si no hay). `rows` no cambia (el riesgo y las metas siguen igual).
+- `POST /schedules/committee-report`: el `text` agrega una frase con la lluvia de la temporada y `sources` suma CHIRPS cuando hay dato.
+
+**Qué hacer**
+
+- En planificación, marcar las zonas con `confirmed: true` ("Impacto confirmado por lluvia") y, si se quiere, ordenar el contacto de los clientes con plan B en esas zonas primero. Con `confirmed: false`, mostrar el avance (`cumulative_ratio` frente a `threshold`), sin alarma.
+- En la tarjeta del plan B, mostrar la confirmación como dato de apoyo, **sin presentarla como requisito ni como activación automática**.
+- Hoy (diciembre de 2026) solo hay noviembre, así que todas las zonas salen sin confirmar: la medida empieza en enero.
 
 ## 2026-12-04: Presión de pago junto a P(atraso)
 

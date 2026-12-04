@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5173"
     data_dir: Path = Path("./data")
     offline_mode: bool = False
+    # Cartera (vista de gerencia): procesos para evaluar los 600 clientes en paralelo (0 = uno
+    # solo) y si se precalcula en segundo plano al arrancar y al cambiar el ENFEN. Los
+    # resultados son idénticos con cualquier valor.
+    portfolio_workers: int = Field(default=0, ge=0, le=16)
+    portfolio_precompute: bool = False
     seed: int = Field(default=2026, ge=0)  # np.random.default_rng no acepta negativas
 
     # Parámetros de la Caja (supuestos hasta que los defina). Rangos: fracciones con sentido;

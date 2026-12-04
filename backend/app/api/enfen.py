@@ -7,7 +7,12 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter
 
 from app.api.auth import ManagerDep
-from app.api.deps import ContextDep, EnfenDep
+from app.api.deps import (
+    ContextDep,
+    EnfenDep,
+    EngineCacheDep,
+    ReportCacheDep,
+)
 from app.api.responses import FORBIDDEN
 from app.db.enfen import CurrentEnfenStatus
 from app.domain.scenarios import scenario_probabilities
@@ -37,7 +42,11 @@ def get_status(enfen: EnfenDep) -> EnfenStatusResponse:
 
 @router.put("/enfen/status", responses=FORBIDDEN)
 def update_status(
-    change: EnfenStatusUpdate, enfen: EnfenDep, user: ManagerDep
+    change: EnfenStatusUpdate,
+    enfen: EnfenDep,
+    user: ManagerDep,
+    engine_cache: EngineCacheDep,
+    report_cache: ReportCacheDep,
 ) -> EnfenStatusResponse:
     """**Demo:** fuerza el estado ENFEN; los cálculos siguientes ya lo usan.
 
@@ -45,7 +54,12 @@ def update_status(
     """
     today = datetime.now(tz=_LIMA).date()
     logger.info("Estado ENFEN cambiado a %s por %s (%s)", change.status, user.id, user.role)
-    return _response(enfen.update(change.status, change.expected_magnitude, today))
+    updated = enfen.update(change.status, change.expected_magnitude, today)
+    # Los resultados guardados eran del estado anterior (sus llaves ya llevan la versión del
+    # ENFEN, así que no se reutilizarían); se sueltan para no ocupar memoria.
+    engine_cache.clear()
+    report_cache.clear()
+    return _response(updated)
 
 
 @router.get("/scenarios")

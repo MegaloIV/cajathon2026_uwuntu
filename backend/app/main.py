@@ -10,7 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.agent.llm import create_llm
 from app.api.auth import create_authenticator
+from app.api.cache import ResultCache
+from app.api.deps import parameters_from
 from app.api.errors import handle_validation_error
+from app.api.portfolio_service import PortfolioService
 from app.api.router import api_router
 from app.config import Settings, get_settings
 from app.datasets.context import load_data
@@ -18,6 +21,7 @@ from app.datasets.demo import INITIAL_ENFEN_STATUS, INITIAL_STATUS_DATE, INITIAL
 from app.datasets.enfen_status import load_enfen_store, read_fallback_status
 from app.datasets.portfolio import load_portfolio
 from app.datasets.zone_activity import load_zone_activity, zone_seasons
+from app.datasets.zone_rainfall_current import load_zone_rainfall_current
 from app.db.enfen import CurrentEnfenStatus
 from app.db.pool import create_pool
 
@@ -30,6 +34,11 @@ _DEMO_ENFEN = CurrentEnfenStatus(
 )
 
 
+# Tope de entradas de cada caché (unos pocos KB cada una): memoria acotada por proceso.
+ENGINE_CACHE_ENTRIES = 128
+REPORT_CACHE_ENTRIES = 128
+
+
 def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -39,6 +48,10 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         app.state.catalog = data
         # Actividad principal de cada zona (padrón SUNAT); con zonas de demostración no aplica.
         app.state.zone_activity = {} if data.is_demo else load_zone_activity(settings.data_dir)
+        # Lluvia de la temporada en curso (CHIRPS): señal informativa, no entra al motor.
+        app.state.rain_confirmations, rain_notices = (
+            ({}, []) if data.is_demo else load_zone_rainfall_current(settings.data_dir)
+        )
         # El motor mezcla la temporada del giro con la de la actividad principal de la zona.
         app.state.context = dataclasses.replace(
             data.context, zone_season=zone_seasons(app.state.zone_activity)
@@ -49,16 +62,27 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         )
         fallback_enfen = read_fallback_status(settings.data_dir) or _DEMO_ENFEN
         app.state.enfen, enfen_notices = load_enfen_store(pool, fallback_enfen)
-        app.state.data_notices = [*data.notices, *enfen_notices]
+        # Cachés de resultados repetidos (motor y sustento del comité): ver api/schedules.py.
+        app.state.engine_cache = ResultCache(ENGINE_CACHE_ENTRIES)
+        app.state.report_cache = ResultCache(REPORT_CACHE_ENTRIES)
+        # Cartera evaluada: caché, procesos en paralelo y precálculo (api/portfolio_service.py).
+        portfolio_service = PortfolioService(settings.portfolio_workers)
+        app.state.portfolio_service = portfolio_service
+        app.state.data_notices = [*data.notices, *enfen_notices, *rain_notices]
         app.state.pool = pool
         # Verificador de sesiones de Supabase Auth (None sin SUPABASE_URL: ver api/auth.py).
         app.state.auth = create_authenticator(settings, pool)
         # Cliente del LLM: None sin LLM_API_KEY o con OFFLINE_MODE (respaldos sin LLM).
         llm = create_llm(settings)
         app.state.llm = llm
+        if settings.portfolio_precompute:
+            portfolio_service.warm(
+                app.state.portfolio, app.state.context, parameters_from(settings)
+            )
         try:
             yield
         finally:
+            portfolio_service.close()
             if pool is not None:
                 pool.close()
             if llm is not None:

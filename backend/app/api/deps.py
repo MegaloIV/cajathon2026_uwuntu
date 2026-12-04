@@ -4,12 +4,16 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from app.api.cache import ResultCache
+from app.api.portfolio_service import PortfolioService
 from app.config import Settings, get_settings
 from app.datasets.context import LoadedData
 from app.datasets.enfen_status import EnfenStore
 from app.datasets.zone_activity import ZoneActivity
+from app.datasets.zone_rainfall_current import RainConfirmation
 from app.db.evaluations import EvaluationStore, PoolEvaluationStore
-from app.domain.contract import DataContext, LoanRequest, Parameters
+from app.domain.contract import DataContext, LoanRequest, Parameters, ScheduleResult
+from app.schemas.schedules import CommitteeReportResponse
 
 
 def get_context(request: Request) -> DataContext:
@@ -27,6 +31,11 @@ def get_zone_activity(request: Request) -> dict[str, ZoneActivity]:
     return request.app.state.zone_activity
 
 
+def get_rain_confirmations(request: Request) -> dict[str, RainConfirmation]:
+    """Lluvia de la temporada en curso por zona (vacío sin la tabla del ETL)."""
+    return request.app.state.rain_confirmations
+
+
 def get_portfolio(request: Request) -> list[LoanRequest]:
     """Cartera de créditos vigentes (por ahora, sintética sobre el catálogo cargado)."""
     return request.app.state.portfolio
@@ -41,6 +50,21 @@ def get_enfen(request: Request) -> EnfenStore:
     return request.app.state.enfen
 
 
+def get_engine_cache(request: Request) -> ResultCache[ScheduleResult]:
+    """Caché de los resultados del motor (ver main.lifespan y api/schedules.py)."""
+    return request.app.state.engine_cache
+
+
+def get_report_cache(request: Request) -> ResultCache[CommitteeReportResponse]:
+    """Caché del sustento para el comité (se vacía al cambiar el estado ENFEN)."""
+    return request.app.state.report_cache
+
+
+def get_portfolio_service(request: Request) -> PortfolioService:
+    """Clientes de la cartera evaluados, con su caché (ver main.lifespan)."""
+    return request.app.state.portfolio_service
+
+
 def get_data_notices(request: Request) -> list[str]:
     """Avisos sobre el origen de los datos (p. ej. si aún son de demostración)."""
     return list(request.app.state.data_notices)
@@ -52,7 +76,8 @@ def get_evaluation_store(request: Request) -> EvaluationStore | None:
     return None if pool is None else PoolEvaluationStore(pool)
 
 
-def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Parameters:
+def parameters_from(settings: Settings) -> Parameters:
+    """Los parámetros de la Caja que salen de la configuración."""
     return Parameters(
         late_epsilon=settings.late_epsilon,
         surplus_alpha=settings.surplus_alpha,
@@ -63,12 +88,20 @@ def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Para
     )
 
 
+def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Parameters:
+    return parameters_from(settings)
+
+
 ContextDep = Annotated[DataContext, Depends(get_context)]
 EnfenDep = Annotated[EnfenStore, Depends(get_enfen)]
 CatalogDep = Annotated[LoadedData, Depends(get_catalog)]
 ZoneActivityDep = Annotated[dict[str, ZoneActivity], Depends(get_zone_activity)]
+RainConfirmationsDep = Annotated[dict[str, RainConfirmation], Depends(get_rain_confirmations)]
 PortfolioDep = Annotated[list[LoanRequest], Depends(get_portfolio)]
 PortfolioNoticesDep = Annotated[list[str], Depends(get_portfolio_notices)]
+EngineCacheDep = Annotated[ResultCache[ScheduleResult], Depends(get_engine_cache)]
+ReportCacheDep = Annotated[ResultCache[CommitteeReportResponse], Depends(get_report_cache)]
+PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]
 ParametersDep = Annotated[Parameters, Depends(get_parameters)]
 EvaluationStoreDep = Annotated[EvaluationStore | None, Depends(get_evaluation_store)]

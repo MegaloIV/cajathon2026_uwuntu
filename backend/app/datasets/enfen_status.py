@@ -78,10 +78,19 @@ class EnfenStore:
         self._status = initial
         self._save = save
         self._lock = Lock()
+        self._version = 0
 
     def current(self) -> CurrentEnfenStatus:
         with self._lock:
             return self._status
+
+    def current_with_version(self) -> tuple[CurrentEnfenStatus, int]:
+        """El estado vigente y su versión, leídos juntos; la versión sube con cada cambio.
+
+        Sirve de llave de las cachés: un resultado calculado con otra versión no se reutiliza.
+        """
+        with self._lock:
+            return self._status, self._version
 
     def update(
         self, status: EnfenStatus, magnitude: Magnitude | None, today: date
@@ -91,6 +100,7 @@ class EnfenStore:
         Si no se puede guardar en Supabase, el cambio vale igual en memoria.
         """
         with self._lock:
+            self._version += 1
             self._status = replace(
                 self._status,
                 status=status,

@@ -26,6 +26,8 @@ services:
         required: false
     environment:
       DATA_DIR: /data # en el contenedor los datos siempre están en /data
+      PORTFOLIO_WORKERS: "4" # procesos para evaluar la cartera (0 = uno solo); mismos resultados
+      PORTFOLIO_PRECOMPUTE: "true" # deja la cartera lista en segundo plano tras el arranque
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
