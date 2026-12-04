@@ -105,6 +105,7 @@ def parameters_from(settings: Settings) -> Parameters:
         zone_alert_threshold=settings.zone_alert_threshold,
         total_cost_cap=settings.total_cost_cap,
         seed=settings.seed,
+        n_paths=settings.simulation_paths,
     )
 
 

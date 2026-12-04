@@ -337,6 +337,12 @@ def _finish(
     business_type, business_notes = _checked_business_type(
         extraction.business_type, business_types, selected
     )
+    # Las notas del sistema sobre centrales y giro ya lo dicen: se quitan las del LLM que
+    # repiten lo mismo con otras palabras.
+    if bureau_notes:
+        notes = [n for n in notes if not _mentions(n, _BUREAU_WORDS)]
+    if business_notes:
+        notes = [n for n in notes if not _mentions(n, _BUSINESS_WORDS)]
     return ProfileResult(
         profile=extraction.profile,
         advisor_notes=[*notes, *loan_notes, *bureau_notes, *business_notes],
@@ -344,6 +350,15 @@ def _finish(
         credit_bureau=bureau,
         business_type=business_type,
     )
+
+
+_BUREAU_WORDS = ("central", "moros", "calificación", "sbs")
+_BUSINESS_WORDS = ("giro",)
+
+
+def _mentions(note: str, words: tuple[str, ...]) -> bool:
+    lowered = note.lower()
+    return any(word in lowered for word in words)
 
 
 def _checked_loan_request(

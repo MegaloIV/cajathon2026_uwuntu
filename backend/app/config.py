@@ -69,7 +69,12 @@ class Settings(BaseSettings):
     # resultados son idénticos con cualquier valor.
     portfolio_workers: int = Field(default=0, ge=0, le=16)
     portfolio_precompute: bool = False
-    seed: int = Field(default=2026, ge=0)  # np.random.default_rng no acepta negativas
+    seed: int = Field(default=2026, ge=0)
+    # Trayectorias de Monte Carlo por evaluación: con 4000 el ruido de P(atraso) baja de ~±0.9 a
+    # ~±0.2 puntos y cada evaluación sigue por debajo de 0.1 s. La cartera usa 200 por cliente.
+    simulation_paths: int = Field(
+        default=4000, ge=100, le=20000
+    )  # np.random.default_rng no acepta negativas
 
     # Parámetros de la Caja (supuestos hasta que los defina). Rangos: fracciones con sentido;
     # un valor fuera de rango detiene el arranque con un mensaje claro en vez de dar
