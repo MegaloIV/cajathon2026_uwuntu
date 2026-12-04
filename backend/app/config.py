@@ -8,7 +8,7 @@ tiene un valor por defecto para que la API y los tests funcionen sin `.env`.
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -50,9 +50,13 @@ class Settings(BaseSettings):
     # los tests (AUTH_REQUIRED=false): en el VPS va siempre en true.
     auth_required: bool = True
 
-    # LLM
+    # LLM. Dos proveedores: la API de Claude (SDK `anthropic`) o una compatible con OpenAI
+    # Chat Completions (p. ej. Devlum, https://devlum.ai/apidocs). Con "auto" decide la clave:
+    # `sk-ant-…` es Claude; `sk-dl-…` o un `LLM_BASE_URL` definido es la compatible con OpenAI.
     llm_api_key: SecretStr | None = None
     llm_model: str = Field(default="claude-sonnet-5-5", min_length=1)
+    llm_provider: Literal["auto", "anthropic", "openai"] = "auto"
+    llm_base_url: str | None = None  # solo para "openai"; por defecto la de Devlum
 
     # API
     frontend_origin: str = "http://localhost:5173"

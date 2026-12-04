@@ -233,6 +233,7 @@ class _OnlyBlocks(FakeMessages):
 )
 def test_response_without_text_falls_back_to_template(blocks):
     llm, _ = fake_llm()
+    assert llm.client is not None
     llm.client.beta.messages = _OnlyBlocks(blocks)  # pyright: ignore[reportAttributeAccessIssue]
     text, origin = explain_for_client(llm, SCHEDULE)
     assert origin == "template"

@@ -86,7 +86,7 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
             if pool is not None:
                 pool.close()
             if llm is not None:
-                llm.client.close()
+                llm.close()
 
     return lifespan
 

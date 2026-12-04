@@ -15,7 +15,7 @@ import anthropic
 
 from app.agent import template
 from app.agent.anonymize import anonymize
-from app.agent.llm import FALLBACK_BETA, LLM, LLMError
+from app.agent.llm import FALLBACK_BETA, LLM, LLMError, compat_complete
 from app.domain.contract import GraceType, ScheduleType
 
 logger = logging.getLogger(__name__)
@@ -148,6 +148,8 @@ def complete_text(llm: LLM, system_prompt: str, user_message: str) -> str:
 
     La comparten la explicación para el cliente y el sustento para el comité.
     """
+    if llm.client is None:  # proveedor compatible con OpenAI
+        return compat_complete(llm, system_prompt, user_message, MAX_TOKENS)
     try:
         response = llm.client.beta.messages.create(
             model=llm.model,

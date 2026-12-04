@@ -23,6 +23,7 @@ def test_no_client_in_offline_mode():
 def test_client_uses_configured_model_timeout_and_no_retries():
     llm = create_llm(_settings(llm_api_key=SecretStr("clave-falsa"), llm_model="otro-modelo"))
     assert llm is not None
+    assert llm.client is not None
     try:
         assert llm.model == "otro-modelo"
         assert llm.client.timeout == TIMEOUT_SECONDS

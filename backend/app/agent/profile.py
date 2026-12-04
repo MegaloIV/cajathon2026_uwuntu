@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.agent.anonymize import anonymize
 from app.agent.cycle import today_in_lima
-from app.agent.llm import FALLBACK_BETA, LLM, LLMError
+from app.agent.llm import FALLBACK_BETA, LLM, LLMError, LLMTimeoutError, compat_parse
 from app.agent.template import MONTH_NAMES
 from app.schemas.profile import ClientProfileModel
 
@@ -119,19 +119,15 @@ def extract_profile(
     `today` es la fecha de la conversación (hoy en Lima si no se indica): el LLM la usa
     para saber qué mes es "ahora".
     """
+    user_message = build_user_message(conversation, business_type, today or today_in_lima())
+    if llm.client is None:  # proveedor compatible con OpenAI
+        return _extract_compat(llm, user_message)
     try:
         response = llm.client.beta.messages.parse(
             model=llm.model,
             max_tokens=MAX_TOKENS,
             system=SYSTEM_PROMPT,
-            messages=[
-                {
-                    "role": "user",
-                    "content": build_user_message(
-                        conversation, business_type, today or today_in_lima()
-                    ),
-                }
-            ],
+            messages=[{"role": "user", "content": user_message}],
             output_format=ProfileExtraction,
             output_config={"effort": "low"},
             betas=[FALLBACK_BETA],
@@ -159,6 +155,28 @@ def extract_profile(
     if response.stop_reason == "refusal" or extraction is None:
         logger.warning("El LLM no devolvió un perfil (stop_reason=%s)", response.stop_reason)
         raise LLMError(INVALID_MESSAGE)
+    return _with_short_notes(extraction)
+
+
+def _extract_compat(llm: LLM, user_message: str) -> ProfileExtraction:
+    """Perfil con el proveedor compatible con OpenAI: mismos mensajes de error al asesor."""
+    try:
+        extraction = compat_parse(llm, SYSTEM_PROMPT, user_message, ProfileExtraction, MAX_TOKENS)
+    except LLMTimeoutError as e:
+        logger.warning("El LLM se pasó del tiempo al extraer el perfil")
+        raise LLMError(TIMEOUT_MESSAGE) from e
+    except LLMError as e:
+        logger.warning("El LLM falló al extraer el perfil: %s", e)
+        raise LLMError(UNAVAILABLE_MESSAGE) from e
+    except ValidationError as e:
+        logger.warning("El perfil del LLM no pasó la validación (%d errores)", e.error_count())
+        if _only_income_unknown(e):
+            raise LLMError(MISSING_INCOME_MESSAGE) from e
+        raise LLMError(INVALID_MESSAGE) from e
+    return _with_short_notes(extraction)
+
+
+def _with_short_notes(extraction: ProfileExtraction) -> ProfileExtraction:
     notes = [_short(n) for n in extraction.advisor_notes if n.strip()][:MAX_ADVISOR_NOTES]
     return extraction.model_copy(update={"advisor_notes": notes})
 
