@@ -17,6 +17,7 @@ dependencies = [
     "duckdb>=2.0",
     "anthropic>=2.16",
     "pyjwt[crypto]>=2.10",
+    "httpx>=0.29",
 ]
 
 [dependency-groups]
