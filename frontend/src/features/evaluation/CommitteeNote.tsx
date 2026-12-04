@@ -3,6 +3,8 @@ import { Copy } from "lucide-react";
 import { useCallback } from "react";
 import { api } from "@/api/endpoints";
 import type { CapacityMonth, CommitteeReport, Schedule, ScheduleRequest } from "@/api/types";
+import { PrintArea } from "@/components/PrintArea";
+import { ShareActions } from "@/components/ShareActions";
 import { useToast } from "@/components/toast/useToast";
 import { Notice } from "@/components/ui/Notice";
 import { Step } from "@/components/ui/Step";
@@ -20,6 +22,7 @@ type CommitteeNoteProps = {
 // El sustento lo redacta el LLM y tarda segundos: se pide una sola vez por solicitud y cronograma.
 // Volver a un cronograma ya visto, o el doble montaje de React en desarrollo, no repite la llamada.
 const MAX_REMEMBERED_REPORTS = 8;
+const PRINT_ID = "print-committee";
 const reports = new Map<string, Promise<CommitteeReport>>();
 
 function rememberedReport(request: ScheduleRequest, chosenSchedule: Schedule["kind"]) {
@@ -51,70 +54,77 @@ export function CommitteeNote({ request, chosenSchedule }: CommitteeNoteProps) {
   };
 
   return (
-    <Step
-      title="Sustento para el comité"
-      detail={`Por qué se propone el cronograma ${SCHEDULE_LABEL[chosenSchedule].toLowerCase()} y no una cuota igual cada mes.`}
-    >
-      {loading && <p className="text-[13.5px] text-muted">Preparando el sustento…</p>}
-      {error && (
-        <Notice
-          tone="error"
-          action={
-            <button type="button" onClick={reload} className="font-semibold underline">
-              Reintentar
-            </button>
-          }
-        >
-          {error}
-        </Notice>
-      )}
-      {data && !loading && (
-        <>
-          <ol className="space-y-3">
-            {paragraphs.map((paragraph, i) => (
-              <li key={i} className="flex gap-3 text-[14.5px] leading-relaxed">
-                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[12px] font-bold text-brand-ink">
-                  {i + 1}
-                </span>
-                <span>{paragraph}</span>
-              </li>
-            ))}
-          </ol>
-          {data.zone_main_activity && (
-            <p className="mt-4 rounded-full bg-sunken px-5 py-3 text-[13.5px] text-muted">
-              Actividad principal de la zona: {data.zone_main_activity}
-            </p>
-          )}
-          <CapacityChart capacity={data.capacity} />
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={copy}
-              className="pressable inline-flex h-14 items-center gap-2 rounded-full bg-sunken px-7 text-[15px] font-semibold hover:bg-[#efe9e8]"
-            >
-              <Copy size={17} /> Copiar sustento
-            </button>
-          </div>
-          {data.sources.length > 0 && (
-            <div className="mt-6 border-t border-sep pt-4">
-              <p className="text-[12px] font-semibold text-muted">Fuentes</p>
-              <ul className="mt-1.5 space-y-1 text-[12px] leading-snug text-muted">
-                {data.sources.map((source) => (
-                  <li key={source}>{source}</li>
-                ))}
-              </ul>
+    <PrintArea id={PRINT_ID} title="Sustento para el comité de créditos">
+      <Step
+        title="Sustento para el comité"
+        detail={`Por qué se propone el cronograma ${SCHEDULE_LABEL[chosenSchedule].toLowerCase()} y no una cuota igual cada mes.`}
+      >
+        {loading && <p className="text-[13.5px] text-muted">Preparando el sustento…</p>}
+        {error && (
+          <Notice
+            tone="error"
+            action={
+              <button type="button" onClick={reload} className="font-semibold underline">
+                Reintentar
+              </button>
+            }
+          >
+            {error}
+          </Notice>
+        )}
+        {data && !loading && (
+          <>
+            <ol className="space-y-3">
+              {paragraphs.map((paragraph, i) => (
+                <li key={i} className="flex gap-3 text-[14.5px] leading-relaxed">
+                  <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[12px] font-bold text-brand-ink">
+                    {i + 1}
+                  </span>
+                  <span>{paragraph}</span>
+                </li>
+              ))}
+            </ol>
+            {data.zone_main_activity && (
+              <p className="mt-4 rounded-full bg-sunken px-5 py-3 text-[13.5px] text-muted">
+                Actividad principal de la zona: {data.zone_main_activity}
+              </p>
+            )}
+            <CapacityChart capacity={data.capacity} />
+            <div className="no-print mt-6 flex flex-wrap items-center gap-3">
+              <ShareActions
+                title="Sustento para el comité"
+                printTarget={PRINT_ID}
+                actions={["print"]}
+              />
+              <button
+                type="button"
+                onClick={copy}
+                className="pressable inline-flex h-14 items-center gap-2 rounded-full bg-sunken px-7 text-[15px] font-semibold hover:bg-[#efe9e8]"
+              >
+                <Copy size={17} /> Copiar sustento
+              </button>
             </div>
-          )}
-        </>
-      )}
-    </Step>
+            {data.sources.length > 0 && (
+              <div className="mt-6 border-t border-sep pt-4">
+                <p className="text-[12px] font-semibold text-muted">Fuentes</p>
+                <ul className="mt-1.5 space-y-1 text-[12px] leading-snug text-muted">
+                  {data.sources.map((source) => (
+                    <li key={source}>{source}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+      </Step>
+    </PrintArea>
   );
 }
 
 function CapacityChart({ capacity }: { capacity: CapacityMonth[] }) {
   const max = Math.max(...capacity.map((c) => Math.max(c.max_installment, c.installment)), 1);
   return (
-    <div className="mt-6 rounded-[28px] bg-sunken p-5">
+    <div className="print-keep mt-6 rounded-[28px] bg-sunken p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[13.5px] font-semibold">Cuota propuesta frente a lo que puede pagar</p>
         <p className="text-[12px] text-muted">Cada mes, según su ciclo</p>

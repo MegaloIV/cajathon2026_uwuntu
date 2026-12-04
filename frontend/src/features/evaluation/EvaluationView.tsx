@@ -10,12 +10,25 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Reveal } from "@/components/ui/Reveal";
 import { SelectField } from "@/components/ui/SelectField";
 import { Step } from "@/components/ui/Step";
+import { isManager } from "@/features/auth/roleLabel";
+import { useAuth } from "@/features/auth/useAuth";
+import { setEvaluationInUrl } from "@/features/history/evaluationUrl";
 import { errorMessage } from "@/lib/errorMessage";
 import { addMonths, formatDateLong, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
+import { AdvisorSummaryCard, type ResultsView } from "./AdvisorSummaryCard";
 import { CommitteeNote } from "./CommitteeNote";
 import { ConversationImport } from "./ConversationImport";
+import {
+  EMPTY_CREDIT_BUREAU,
+  toCreditBureau,
+  toExpectedEvent,
+  type CreditBureauState,
+  type EventDraft,
+} from "./advisorInputs";
+import { CreditBureauFields } from "./CreditBureauFields";
 import { CycleSection } from "./CycleSection";
 import { EarlyWarningCard } from "./EarlyWarningCard";
+import { ExpectedEventsEditor } from "./ExpectedEventsEditor";
 import { SECTOR_LABEL } from "./labels";
 import { PlanBSection } from "./PlanBSection";
 import { RiskCard } from "./RiskCard";
@@ -59,6 +72,13 @@ export function EvaluationView() {
     ratePercent: 35,
     startMonth: startOptions[0],
   });
+  const [creditBureau, setCreditBureau] = useState<CreditBureauState>(EMPTY_CREDIT_BUREAU);
+  const [events, setEvents] = useState<EventDraft[]>([]);
+  const { user } = useAuth();
+  // El asesor no tiene tiempo para el análisis: ve lo simple; el gerente, todo el detalle.
+  const [detail, setDetail] = useState<ResultsView>(() =>
+    isManager(user?.role) ? "full" : "simple",
+  );
   const [result, setResult] = useState<SchedulesResponse | null>(null);
   const [sentRequest, setSentRequest] = useState<ScheduleRequest | null>(null);
   const [chosenKind, setChosenKind] = useState<Schedule["kind"]>("seasonal");
@@ -82,6 +102,11 @@ export function EvaluationView() {
   );
   const netBalance =
     cashFlow.income + cashFlow.householdIncome - cashFlow.expenses - cashFlow.debtPayments;
+  const termMonths = useMemo(
+    () =>
+      Array.from({ length: Math.max(1, loan.termMonths) }, (_, i) => addMonths(loan.startMonth, i)),
+    [loan.startMonth, loan.termMonths],
+  );
   const canSubmit =
     Boolean(selectedBusiness && selectedZone) &&
     cashFlow.income > 0 &&
@@ -127,9 +152,12 @@ export function EvaluationView() {
           other_household_income: cashFlow.householdIncome,
           other_debt_payments: cashFlow.debtPayments,
         },
+        credit_bureau: toCreditBureau(creditBureau),
+        expected_events: events.map(toExpectedEvent),
       };
       const response = await api.schedules(body);
       setResult(response);
+      setEvaluationInUrl(response.evaluation_id ?? null); // al recargar, se abre en el historial
       setSentRequest(body);
       setChosenKind(
         response.schedules.some((s) => s.kind === "seasonal_plan_b" && s.plan_b)
@@ -145,6 +173,8 @@ export function EvaluationView() {
   };
 
   const planB = result?.schedules.find((s) => s.kind === "seasonal_plan_b");
+  // Simple oculta el ciclo y los cronogramas; sin resumen (no debería pasar), se ve todo.
+  const showDetail = detail === "full" || !result?.summary;
   const businessName =
     catalogs.businessTypes.find((b) => b.id === sentRequest?.business_type)?.name ?? "";
   const zoneName = catalogs.zones.find((z) => z.id === sentRequest?.zone)?.name ?? "";
@@ -200,14 +230,27 @@ export function EvaluationView() {
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
           <div className="min-w-0 space-y-5">
-            <Reveal index={1}>
-              <SchedulesSection
-                schedules={result.schedules}
-                kind={chosenKind}
-                onKindChange={setChosenKind}
-              />
-            </Reveal>
-            {result.cycle && (
+            {result.summary && (
+              <Reveal index={1}>
+                <AdvisorSummaryCard
+                  summary={result.summary}
+                  view={detail}
+                  onViewChange={setDetail}
+                />
+              </Reveal>
+            )}
+            {/* Simple: sin gráficos ni tablas de escenarios, pero con el plan B y el sustento. */}
+            {showDetail && (
+              <Reveal index={1}>
+                <SchedulesSection
+                  schedules={result.schedules}
+                  kind={chosenKind}
+                  onKindChange={setChosenKind}
+                  amount={sentRequest.amount}
+                />
+              </Reveal>
+            )}
+            {showDetail && result.cycle && (
               <Reveal index={2}>
                 <CycleSection cycle={result.cycle} />
               </Reveal>
@@ -336,6 +379,7 @@ export function EvaluationView() {
                 <span className="text-faint">=</span>
                 <span className="font-semibold">Saldo neto {formatSoles(netBalance)}</span>
               </div>
+              <CreditBureauFields value={creditBureau} onChange={setCreditBureau} />
             </Step>
           </Reveal>
 
@@ -345,6 +389,7 @@ export function EvaluationView() {
               detail="Lo que contó el cliente: en qué meses vende más, menos o no tiene ingreso del negocio."
             >
               <SeasonPicker season={season} onToggle={(i) => setSeason((s) => cycleMonth(s, i))} />
+              <ExpectedEventsEditor events={events} onChange={setEvents} months={termMonths} />
             </Step>
           </Reveal>
 

@@ -2,24 +2,49 @@ import type { PlanningRow } from "@/api/types";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { formatMonthLong, formatPercent, formatSoles } from "@/lib/format";
-import { RISK_BAR, RISK_LABEL, RISK_TONE, riskLevel } from "./labels";
+import { RISK_BAR, RISK_LABEL, RISK_TONE, riskLevel, suggestedTarget } from "./labels";
 
-type PlanningTableProps = { rows: PlanningRow[]; zoneName: (id: string) => string };
+type PlanningTableProps = {
+  rows: PlanningRow[];
+  zoneName: (id: string) => string;
+  manualBase: number;
+  onSelect: (zone: string, month: string) => void;
+};
 
-export function PlanningTable({ rows, zoneName }: PlanningTableProps) {
+function TargetCell({ row }: { row: PlanningRow }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">{formatPercent(row.lending_target_factor)}</span>
+        {row.campaign && <StatusPill tone="brand">{row.campaign}</StatusPill>}
+      </div>
+      {row.target_reason && <p className="text-[12px] text-muted">{row.target_reason}</p>}
+    </div>
+  );
+}
+
+const solesOrDash = (amount: number | null) => (amount === null ? "—" : formatSoles(amount));
+
+export function PlanningTable({ rows, zoneName, manualBase, onSelect }: PlanningTableProps) {
   return (
     <>
       <div className="hidden overflow-x-auto rounded-[24px] bg-sunken md:block">
-        <table className="tnum w-full min-w-[720px] text-left text-[13.5px]">
+        <table className="tnum w-full min-w-[920px] text-left text-[13.5px]">
           <thead>
             <tr className="text-[12px] text-muted">
-              {["Zona", "Mes", "Riesgo", "Cartera expuesta", "Meta de colocación", "Cobranza"].map(
-                (header) => (
-                  <th key={header} className="px-4 pb-2 pt-4 font-semibold">
-                    {header}
-                  </th>
-                ),
-              )}
+              {[
+                "Zona",
+                "Mes",
+                "Riesgo",
+                "Cartera expuesta",
+                "Meta de colocación",
+                "Meta en soles",
+                "Cobranza",
+              ].map((header) => (
+                <th key={header} className="px-4 pb-2 pt-4 font-semibold">
+                  {header}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -40,8 +65,22 @@ export function PlanningTable({ rows, zoneName }: PlanningTableProps) {
                     </div>
                   </td>
                   <td className="px-4 py-2.5">{formatSoles(row.exposed_portfolio)}</td>
-                  <td className="px-4 py-2.5">{formatPercent(row.lending_target_factor)}</td>
-                  <td className="px-4 py-2.5">{formatPercent(row.collection_weight)}</td>
+                  <td className="max-w-[240px] px-4 py-2.5">
+                    <TargetCell row={row} />
+                  </td>
+                  <td className="px-4 py-2.5 font-semibold">
+                    {solesOrDash(suggestedTarget(row, manualBase))}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="block">{formatPercent(row.collection_weight)}</span>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(row.zone, row.month)}
+                      className="text-[12px] font-semibold text-brand-ink underline"
+                    >
+                      Ver cobranza
+                    </button>
+                  </td>
                 </tr>
               );
             })}
@@ -69,10 +108,16 @@ export function PlanningTable({ rows, zoneName }: PlanningTableProps) {
                 </div>
                 <span className="tnum text-[13px] font-semibold">{formatPercent(row.risk)}</span>
               </div>
+              {row.campaign && (
+                <div className="mt-3">
+                  <StatusPill tone="brand">{row.campaign}</StatusPill>
+                </div>
+              )}
               <dl className="tnum mt-3 space-y-1 text-[12.5px]">
                 {[
                   ["Cartera expuesta", formatSoles(row.exposed_portfolio)],
                   ["Meta", formatPercent(row.lending_target_factor)],
+                  ["Meta en soles", solesOrDash(suggestedTarget(row, manualBase))],
                   ["Cobranza", formatPercent(row.collection_weight)],
                 ].map(([label, value]) => (
                   <div key={label} className="flex justify-between gap-3">
@@ -81,6 +126,16 @@ export function PlanningTable({ rows, zoneName }: PlanningTableProps) {
                   </div>
                 ))}
               </dl>
+              {row.target_reason && (
+                <p className="mt-2 text-[12px] text-muted">{row.target_reason}</p>
+              )}
+              <button
+                type="button"
+                onClick={() => onSelect(row.zone, row.month)}
+                className="pressable mt-3 rounded-full bg-white/70 px-4 py-2 text-[12.5px] font-semibold hover:bg-sep"
+              >
+                Ver cobranza prioritaria
+              </button>
             </li>
           );
         })}

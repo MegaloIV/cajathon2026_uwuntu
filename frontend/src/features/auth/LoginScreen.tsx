@@ -102,7 +102,7 @@ export function LoginScreen({ afterIntro }: { afterIntro: boolean }) {
               Hola de nuevo
             </h2>
             <p className="mt-1 text-[15px] text-muted">
-              Entra con tu cuenta de asesor de negocios.
+              Entra con tu cuenta de asesor o de gerente.
             </p>
 
             <label className="mt-7 block">
@@ -130,7 +130,7 @@ export function LoginScreen({ afterIntro }: { afterIntro: boolean }) {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                  className="pressable grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-white"
+                  className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-white"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>

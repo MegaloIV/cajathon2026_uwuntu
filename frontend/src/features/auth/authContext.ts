@@ -2,7 +2,13 @@ import { createContext } from "react";
 
 export type Role = "asesor" | "gerente";
 
-export type UserProfile = { name: string; role: Role; agency: string | null };
+/** `region`: null ve todas las regiones; con valor (gerente regional), solo esa. */
+export type UserProfile = {
+  name: string;
+  role: Role;
+  agency: string | null;
+  region: string | null;
+};
 
 export type AuthState = {
   status: "loading" | "signedOut" | "signedIn";

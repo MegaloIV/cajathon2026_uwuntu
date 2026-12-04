@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { ROLE_LABEL } from "@/features/auth/roleLabel";
+import { isManager, ROLE_LABEL } from "@/features/auth/roleLabel";
 import { useAuth } from "@/features/auth/useAuth";
 import { initials } from "@/lib/format";
 import { EASE_OUT } from "@/lib/motion";
@@ -28,6 +28,12 @@ export function UserMenu() {
   }, [open]);
 
   if (!user) return null;
+  // Gerente regional: su región; gerente de negocios: todas. Al asesor no se le muestra.
+  const region = user.region
+    ? `Región ${user.region}`
+    : isManager(user.role)
+      ? "Todas las regiones"
+      : null;
   return (
     <div ref={ref} className="relative">
       <button
@@ -55,8 +61,11 @@ export function UserMenu() {
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
           >
-            {user.agency && (
-              <p className="px-4 pb-2 pt-3 text-[12.5px] text-muted">{user.agency}</p>
+            {(user.agency || region) && (
+              <div className="space-y-0.5 px-4 pb-2 pt-3 text-[12.5px] text-muted">
+                {user.agency && <p>{user.agency}</p>}
+                {region && <p>{region}</p>}
+              </div>
             )}
             <button
               type="button"

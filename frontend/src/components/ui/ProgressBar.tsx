@@ -12,10 +12,10 @@ export function ProgressBar({
   return (
     <div className="relative w-full overflow-hidden rounded-full bg-sunken" style={{ height }}>
       <motion.div
-        className="h-full origin-left rounded-full"
+        className="h-full rounded-full"
         style={{ background: color }}
-        initial={{ scaleX: 0 }}
-        animate={{ scaleX: width }}
+        initial={{ width: 0 }}
+        animate={{ width: `${width * 100}%` }}
         transition={{ type: "spring", duration: 0.9, bounce: 0.12, delay }}
       />
     </div>

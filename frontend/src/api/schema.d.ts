@@ -20,7 +20,7 @@ export interface paths {
          * Update Status
          * @description **Demo:** fuerza el estado ENFEN; los cálculos siguientes ya lo usan.
          *
-         *     Solo supervisores y gerentes: cambia los resultados de todos los asesores.
+         *     Solo gerentes: cambia los resultados de todos los asesores.
          */
         put: operations["update_status_api_v1_enfen_status_put"];
         post?: never;
@@ -132,7 +132,9 @@ export interface paths {
          *     guarda en Supabase después de responder (`evaluation_id`); si falla, solo queda en
          *     el log. `cycle` dice en qué parte de su ciclo está el negocio hoy y cómo sigue. Si hay
          *     plan B y la zona tiene lluvia de la temporada (CHIRPS), `plan_b.rain_confirmation` la
-         *     muestra: es solo informativa y no cambia ninguna cifra.
+         *     muestra: es solo informativa y no cambia ninguna cifra. Los `expected_events` bajan el
+         *     ingreso del negocio en sus meses antes de simular; `credit_bureau` sube la alerta temprana.
+         *     `summary` es la vista simple del asesor: semáforo, una frase y la cuota recomendada.
          */
         post: operations["calculate_schedules_api_v1_schedules_post"];
         delete?: never;
@@ -177,11 +179,60 @@ export interface paths {
          * Committee Report For
          * @description Sustento para el comité de créditos del cronograma que propone el asesor.
          *
-         *     Recalcula los cronogramas con la misma solicitud de `POST /schedules` y junta las
-         *     cifras del motor: perfil y fuentes, fase del ciclo, cuota máxima de cada mes y la
-         *     comparación con la cuota fija. El LLM solo redacta; sin LLM sale de una plantilla.
+         *     Usa los cronogramas de la misma solicitud de `POST /schedules` (si ya se calcularon, no
+         *     se recalculan) y junta las cifras del motor: perfil y fuentes, fase del ciclo, cuota
+         *     máxima de cada mes y la comparación con la cuota fija. El LLM solo redacta; sin LLM sale
+         *     de una plantilla. Una misma solicitud con el mismo ENFEN repite el sustento guardado, sin
+         *     volver a llamar al LLM; el texto de plantilla por una falla del LLM no se guarda.
          */
         post: operations["committee_report_for_api_v1_schedules_committee_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Evaluations
+         * @description Historial de evaluaciones, de la más reciente a la más antigua.
+         *
+         *     El asesor ve solo las suyas; el gerente, todas, o solo las de su región si es gerente
+         *     regional. Cada fila trae la probabilidad de atraso del cronograma recomendado y el estado
+         *     del plan B; el detalle está en `GET /evaluations/{id}`.
+         */
+        get: operations["list_evaluations_api_v1_evaluations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evaluation
+         * @description La evaluación guardada: la solicitud y la respuesta de `POST /schedules`.
+         *
+         *     Con la misma regla que el historial: la de otro asesor (o de otra región, para el
+         *     gerente regional) responde 404.
+         */
+        get: operations["get_evaluation_api_v1_evaluations__evaluation_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -243,6 +294,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restructuring/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate
+         * @description Nueva evaluación: la cuota pagable sale del flujo de caja y se comparan las opciones.
+         *
+         *     No guarda nada ni necesita la base: es el paso previo a registrar la solicitud.
+         */
+        post: operations["evaluate_api_v1_restructuring_evaluation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/restructuring/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Requests
+         * @description Solicitudes recientes: el asesor ve las suyas; el gerente, todas.
+         */
+        get: operations["list_requests_api_v1_restructuring_requests_get"];
+        put?: never;
+        /**
+         * Create Request
+         * @description Registra la solicitud del cliente con la nueva evaluación y la opción elegida.
+         *
+         *     Exige `client_requested: true` (nunca de oficio). La cuota pagable sale del flujo de
+         *     caja; si la opción elegida no aplica (p. ej. la cuota no cubre los intereses), 422.
+         */
+        post: operations["create_request_api_v1_restructuring_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/restructuring/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Request
+         * @description Detalle de la solicitud: evaluación, opción elegida, acciones, historial y contrato.
+         */
+        get: operations["get_request_api_v1_restructuring_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/restructuring/requests/{request_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Status
+         * @description Registra una acción: `offer`, `accept`, `reject` o `confirm`.
+         *
+         *     Solo `requested → offered`, `offered → accepted | rejected` y `accepted → confirmed`;
+         *     lo demás responde 409. `confirm` exige `overindebtedness_checked: true` (422 si no) y
+         *     emite el contrato nuevo con las condiciones de la opción elegida.
+         */
+        post: operations["change_status_api_v1_restructuring_requests__request_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolio/simulation": {
         parameters: {
             query?: never;
@@ -256,8 +400,11 @@ export interface paths {
          * Simulate Portfolio
          * @description % en atraso, refinanciaciones evitadas y VP para la Caja de cada tipo de cronograma.
          *
-         *     Backtest del motor sobre la cartera bajo el escenario elegido, con el estado ENFEN
-         *     vigente. El plan B supone que hubo disparador y que el cliente lo aceptó.
+         *     Backtest del motor sobre la cartera bajo el escenario elegido. El plan B supone que
+         *     hubo disparador y que el cliente lo aceptó. El motor se corre una vez por cliente (no
+         *     depende del escenario, de las zonas filtradas ni del estado ENFEN); cambiar de
+         *     escenario o de zonas solo vuelve a agregar. El gerente regional ve solo los clientes de
+         *     su región: las zonas de otra región que pida no se cuentan.
          */
         post: operations["simulate_portfolio_api_v1_portfolio_simulation_post"];
         delete?: never;
@@ -278,11 +425,40 @@ export interface paths {
          * @description Riesgo por zona × mes, cartera expuesta y ajuste sugerido de metas y cobranza.
          *
          *     Usa la cartera vigente y el estado ENFEN actual. Las fórmulas de metas y cobranza
-         *     son supuestos a calibrar con la Caja. `rain_confirmations` agrega, por zona, la lluvia
-         *     de la temporada frente a lo normal (CHIRPS): es informativa y no cambia `risk` ni las
-         *     metas.
+         *     son supuestos a calibrar con la Caja. En un mes de campaña comercial (Navidad, Fiestas
+         *     Patrias, Día de la Madre, campaña escolar) de una zona con giros de campaña, la meta no
+         *     baja de 0.8 salvo riesgo climático muy alto; `target_reason` dice por qué. La meta en
+         *     soles parte de la colocación media mensual de la zona en la cartera.
+         *     `rain_confirmations` agrega, por zona, la lluvia de la temporada frente a lo normal
+         *     (CHIRPS): es informativa y no cambia `risk` ni las metas.
          */
         get: operations["plan_zones_api_v1_planning_zones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collection Priorities
+         * @description Créditos de la zona con cuota en el mes, priorizados para cobranza.
+         *
+         *     Compara la cuota de cada crédito con el excedente esperado del hogar en el mes (escenarios
+         *     climáticos ponderados por el estado ENFEN) y sugiere una acción: llamar antes del
+         *     vencimiento, visitar u ofrecer el plan B (solo en meses de riesgo de la zona; se aplica
+         *     solo si el cliente acepta). Sin nombres, DNI ni RUC: cada crédito va con una referencia
+         *     anónima.
+         */
+        get: operations["collection_priorities_api_v1_planning_collection_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -303,7 +479,8 @@ export interface paths {
          * @description GeoJSON por zona: exposición, empresas activas y % de cartera expuesta.
          *
          *     Cada zona es un punto en el centro del distrito. `pct_portfolio_exposed` es la parte
-         *     del monto de la cartera que está en la zona, por su exposición.
+         *     del monto de la cartera que está en la zona, por su exposición. El gerente regional ve
+         *     solo las zonas de su región, y el % se calcula sobre la cartera de su región.
          */
         get: operations["exposure_map_api_v1_exposure_get"];
         put?: never;
@@ -338,6 +515,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdvisorSummaryModel
+         * @description Vista simple para el asesor: semáforo, una frase y la cuota del cronograma recomendado.
+         */
+        AdvisorSummaryModel: {
+            /**
+             * Light
+             * @description green (verde), amber (ámbar) o red (rojo)
+             * @enum {string}
+             */
+            light: "green" | "amber" | "red";
+            /**
+             * Decision
+             * @description grant (otorgar), grant_with_care (otorgar con cuidado) o refer_to_committee (no otorgar / derivar a comité)
+             * @enum {string}
+             */
+            decision: "grant" | "grant_with_care" | "refer_to_committee";
+            /**
+             * Recommendation
+             * @description Una frase, lista para mostrar
+             */
+            recommendation: string;
+            /**
+             * Recommended Schedule
+             * @description seasonal_plan_b si hay plan B que ofrecer; si no, seasonal
+             * @enum {string}
+             */
+            recommended_schedule: "fixed" | "seasonal" | "seasonal_plan_b";
+            /**
+             * Min Installment
+             * @description Cuota más baja, fuera del período de gracia
+             */
+            min_installment: number;
+            /**
+             * Max Installment
+             * @description Cuota más alta
+             */
+            max_installment: number;
+            /**
+             * Reasons
+             * @description Por qué el color, en frases cortas
+             */
+            reasons: string[];
+        };
         /**
          * BusinessCycleModel
          * @description En qué parte de su ciclo está el negocio (entrevista sobre el ciclo del negocio).
@@ -450,6 +671,93 @@ export interface components {
             other_debt_payments: number;
         };
         /**
+         * CollectionLoanModel
+         * @description Un crédito de la cobranza prioritaria: sin nombres, DNI ni RUC.
+         */
+        CollectionLoanModel: {
+            /**
+             * Loan Ref
+             * @description Referencia anónima y estable del crédito (no es el DNI ni el RUC)
+             */
+            loan_ref: string;
+            /** Business Type */
+            business_type: string;
+            /**
+             * Balance
+             * @description Saldo de capital al inicio del mes
+             */
+            balance: number;
+            /**
+             * Installment
+             * @description Cuota del mes (cronograma fijo)
+             */
+            installment: number;
+            /**
+             * Expected Surplus
+             * @description Excedente esperado del hogar en el mes, ponderado por el estado ENFEN; puede ser negativo
+             */
+            expected_surplus: number;
+            /**
+             * P Shortfall
+             * @description Probabilidad de que la cuota supere el excedente del mes (escenarios climáticos ponderados por el estado ENFEN)
+             */
+            p_shortfall: number;
+            /**
+             * Payment Pressure
+             * @description Cuota / excedente esperado del mes: 1 = se lleva todo el excedente; tope 10
+             */
+            payment_pressure: number;
+            /**
+             * Action
+             * @description offer_plan_b: ofrecer el plan B (solo en meses de riesgo de la zona y si el cliente acepta); visit: visitar; call_before_due: llamar antes del vencimiento
+             * @enum {string}
+             */
+            action: "offer_plan_b" | "visit" | "call_before_due";
+            /**
+             * Reason
+             * @description Por qué esa acción, para mostrar
+             */
+            reason: string;
+        };
+        /** CollectionResponse */
+        CollectionResponse: {
+            /** Zone */
+            zone: string;
+            /**
+             * Month
+             * @description Mes en formato YYYY-MM
+             * @example 2027-01
+             */
+            month: string;
+            /**
+             * Enfen Status
+             * @enum {string}
+             */
+            enfen_status: "inactive" | "watch" | "alert";
+            /**
+             * Zone Risk
+             * @description Probabilidad de impacto climático en el mes
+             */
+            zone_risk: number;
+            /**
+             * N Loans
+             * @description Créditos de la zona con cuota en el mes
+             */
+            n_loans: number;
+            /**
+             * Total Balance
+             * @description Monto en soles
+             */
+            total_balance: number;
+            /**
+             * Loans
+             * @description De más a menos urgente: acción (plan B, visita, llamada), probabilidad de que la cuota no quepa, presión de pago y saldo. Hasta `limit`
+             */
+            loans: components["schemas"]["CollectionLoanModel"][];
+            /** Notices */
+            notices: string[];
+        };
+        /**
          * CommitteeReportRequest
          * @description La misma solicitud de `POST /schedules` y el cronograma que el asesor propone.
          */
@@ -485,6 +793,13 @@ export interface components {
              */
             start_month: string;
             profile: components["schemas"]["ClientProfileModel"];
+            /** @description Récord en las centrales de riesgo. Una calificación CPP o peor, o deudas vencidas, sube la alerta temprana; dudoso o pérdida: no otorgar o derivar a comité. null si el asesor no lo registró */
+            credit_bureau?: components["schemas"]["CreditBureauModel"] | null;
+            /**
+             * Expected Events
+             * @description Eventos que bajarán el ingreso del negocio en meses concretos: se aplican al flujo antes de simular (P(atraso), presión de pago y cronograma estacional). Los meses fuera del plazo no cuentan
+             */
+            expected_events?: components["schemas"]["ExpectedEventModel"][];
             /**
              * Chosen Schedule
              * @description Cronograma que se presenta al comité: fixed, seasonal o seasonal_plan_b
@@ -530,6 +845,26 @@ export interface components {
              */
             sources: string[];
         };
+        /**
+         * CreditBureauModel
+         * @description Récord en las centrales de riesgo (primera variable del experto), que consulta el asesor.
+         *
+         *     Solo la calificación agregada: ningún dato que identifique al cliente.
+         */
+        CreditBureauModel: {
+            /**
+             * Sbs Rating
+             * @description Calificación SBS del cliente: normal, cpp (con problemas potenciales), deficient (deficiente), doubtful (dudoso) o loss (pérdida)
+             * @enum {string}
+             */
+            sbs_rating: "normal" | "cpp" | "deficient" | "doubtful" | "loss";
+            /**
+             * Has Overdue Debts
+             * @description Si hoy tiene deudas vencidas en otras entidades
+             * @default false
+             */
+            has_overdue_debts: boolean;
+        };
         /** CycleMonthModel */
         CycleMonthModel: {
             /**
@@ -556,7 +891,8 @@ export interface components {
         };
         /**
          * EarlyWarningModel
-         * @description Recomendación al asesor; nunca niega el crédito.
+         * @description Recomendación al asesor. La exposición de la zona nunca niega el crédito; el récord en
+         *     las centrales de riesgo sí puede llevar a no otorgarlo o a derivarlo a comité.
          */
         EarlyWarningModel: {
             /**
@@ -564,12 +900,20 @@ export interface components {
              * @enum {string}
              */
             level: "low" | "medium" | "high";
-            /** Risk Months */
+            /**
+             * Risk Months
+             * @description Meses de riesgo climático; vacío si la alerta sale solo del récord en las centrales de riesgo
+             */
             risk_months: string[];
             /** Max Recommended Term */
             max_recommended_term: number;
             /** Recommendation */
             recommendation: string;
+            /**
+             * Reasons
+             * @description Por qué el nivel es ese, en frases cortas (p. ej. la calificación SBS)
+             */
+            reasons?: string[];
         };
         /** EnfenStatusResponse */
         EnfenStatusResponse: {
@@ -613,6 +957,142 @@ export interface components {
              * @description Qué pasó, en español, listo para mostrar
              */
             detail: string;
+        };
+        /**
+         * EvaluationDetailResponse
+         * @description La evaluación guardada: la solicitud y la respuesta de `POST /schedules`.
+         */
+        EvaluationDetailResponse: {
+            summary: components["schemas"]["EvaluationSummaryModel"];
+            /** @description Cuerpo de POST /schedules; null si se guardó con una versión anterior del contrato que ya no se puede leer (ver notices) */
+            request: components["schemas"]["ScheduleRequest"] | null;
+            /** @description Respuesta de POST /schedules; null si se guardó con una versión anterior del contrato que ya no se puede leer (ver notices) */
+            response: components["schemas"]["SchedulesResponse"] | null;
+            /** Notices */
+            notices: string[];
+        };
+        /**
+         * EvaluationListResponse
+         * @description Una página del historial, de la más reciente a la más antigua.
+         */
+        EvaluationListResponse: {
+            /** Items */
+            items: components["schemas"]["EvaluationSummaryModel"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Next Offset
+             * @description offset de la página siguiente; null si es la última
+             */
+            next_offset: number | null;
+            /**
+             * Region
+             * @description Región a la que se limita la lista (gerente regional); null si no se limita
+             */
+            region: string | null;
+        };
+        /**
+         * EvaluationSummaryModel
+         * @description Una evaluación en el historial, sin los cronogramas (para listar).
+         */
+        EvaluationSummaryModel: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Advisor Id
+             * @description Asesor que la hizo; null solo con AUTH_REQUIRED=false
+             */
+            advisor_id: string | null;
+            /**
+             * Business Type
+             * @description Id del giro
+             */
+            business_type: string;
+            /** Business Type Name */
+            business_type_name: string;
+            /**
+             * Zone
+             * @description Id de la zona
+             */
+            zone: string;
+            /** Zone Name */
+            zone_name: string;
+            /** Region */
+            region: string;
+            /**
+             * Amount
+             * @description Monto en soles; null si no se pudo leer
+             */
+            amount: number | null;
+            /**
+             * Term Months
+             * @description Plazo en meses; null si no se pudo leer
+             */
+            term_months: number | null;
+            /**
+             * Recommended Kind
+             * @description Cronograma recomendado: seasonal_plan_b si trae oferta de plan B y, si no, seasonal
+             * @enum {string}
+             */
+            recommended_kind: "seasonal" | "seasonal_plan_b";
+            /**
+             * P Late Weighted
+             * @description Probabilidad de atraso ponderada del cronograma recomendado
+             */
+            p_late_weighted: number | null;
+            /**
+             * Plan B Status
+             * @enum {string}
+             */
+            plan_b_status: "not_offered" | "offered" | "accepted" | "rejected" | "confirmed" | "reverted";
+            /** Has Plan B Offer */
+            has_plan_b_offer: boolean;
+            /**
+             * Demo Data
+             * @description Se calculó con datos de demostración
+             */
+            demo_data: boolean;
+        };
+        /**
+         * ExpectedEventModel
+         * @description Evento que bajará el ingreso del negocio en meses concretos (evaluación cualitativa).
+         *
+         *     Por ejemplo, un embarazo en el hogar o una obra frente al negocio. La descripción es solo
+         *     para el asesor: nunca se envía al LLM.
+         */
+        ExpectedEventModel: {
+            /**
+             * Description
+             * @description Descripción corta (hasta 80 caracteres), sin nombres ni documentos
+             * @example Obra de la pista frente al taller
+             */
+            description: string;
+            /**
+             * Start Month
+             * @description Primer mes afectado (YYYY-MM)
+             * @example 2027-01
+             */
+            start_month: string;
+            /**
+             * Duration Months
+             * @description Meses que dura
+             */
+            duration_months: number;
+            /**
+             * Income Change Percent
+             * @description Cambio del ingreso del negocio en esos meses, en % (-30 = baja 30 %). -100 deja el mes sin ingreso del negocio (va con período de gracia)
+             */
+            income_change_percent: number;
         };
         /**
          * ExplanationRequest
@@ -848,7 +1328,7 @@ export interface components {
             exposed_portfolio: number;
             /**
              * Lending Target Factor
-             * @description 1.0 = meta normal; 0.2 = bajar la meta al 20 %
+             * @description 1.0 = meta normal; 0.2 = bajar la meta al 20 %. En un mes de campaña comercial de la zona no baja de 0.8, salvo riesgo climático muy alto (0.7 o más)
              */
             lending_target_factor: number;
             /**
@@ -856,6 +1336,27 @@ export interface components {
              * @description Parte del esfuerzo del asesor para cobranza
              */
             collection_weight: number;
+            /**
+             * Campaign
+             * @description Campaña comercial del mes que aplica a la zona (Navidad, Fiestas Patrias, Día de la Madre, Campaña escolar), o null. Aplica si los giros de la campaña pesan al menos el 25 % de la cartera de la zona
+             */
+            campaign?: string | null;
+            /**
+             * Target Reason
+             * @description Por qué la meta queda así, para mostrar: "Se mantiene por Navidad", "Baja por lluvias"...
+             * @default
+             */
+            target_reason: string;
+            /**
+             * Base Lending Target
+             * @description Meta base mensual de colocación de la zona: colocación media de los últimos 12 meses de la cartera. null si la zona no tiene colocación registrada
+             */
+            base_lending_target?: number | null;
+            /**
+             * Suggested Lending Target
+             * @description Meta sugerida en soles = `base_lending_target` × `lending_target_factor`; null sin meta base (el frontend la calcula con la meta base que ingrese el gerente)
+             */
+            suggested_lending_target?: number | null;
         };
         /** Point */
         Point: {
@@ -1009,6 +1510,205 @@ export interface components {
             arid_coast: boolean;
         };
         /**
+         * RepaymentCapacityModel
+         * @description De dónde sale la cuota pagable de la nueva evaluación.
+         */
+        RepaymentCapacityModel: {
+            /**
+             * Business Income
+             * @description Ingreso mensual promedio del negocio en el año (con los meses sin ingreso)
+             */
+            business_income: number;
+            /**
+             * Household Balance
+             * @description Otros ingresos del hogar − gastos fijos − cuotas de otros créditos
+             */
+            household_balance: number;
+            /**
+             * Net Surplus
+             * @description Saldo neto mensual; puede ser negativo
+             */
+            net_surplus: number;
+            /**
+             * Surplus Alpha
+             * @description Parte del saldo neto que puede ir a la cuota
+             */
+            surplus_alpha: number;
+            /**
+             * Affordable Installment
+             * @description Cuota pagable: surplus_alpha × saldo neto
+             */
+            affordable_installment: number;
+        };
+        /**
+         * RestructuringActionRequest
+         * @description Lo que hizo el asesor o lo que decidió el cliente.
+         */
+        RestructuringActionRequest: {
+            /**
+             * Action
+             * @description offer: el asesor envía la simulación; accept/reject: respuesta del cliente; confirm: el asesor confirma tras revisar la central de riesgos y se emite el contrato nuevo
+             * @example offer
+             * @enum {string}
+             */
+            action: "offer" | "accept" | "reject" | "confirm";
+            /**
+             * Note
+             * @description Nota opcional (sin nombres, DNI ni RUC)
+             */
+            note?: string | null;
+            /**
+             * Overindebtedness Checked
+             * @description Obligatorio en true para confirm: revisó en la central de riesgos que el cliente no tomó créditos en otras entidades (sobreendeudamiento)
+             * @default false
+             */
+            overindebtedness_checked: boolean;
+        };
+        /** RestructuringChangeModel */
+        RestructuringChangeModel: {
+            /**
+             * From Status
+             * @description null en el alta de la solicitud
+             */
+            from_status: ("requested" | "offered" | "accepted" | "rejected" | "confirmed") | null;
+            /**
+             * To Status
+             * @enum {string}
+             */
+            to_status: "requested" | "offered" | "accepted" | "rejected" | "confirmed";
+            /**
+             * Changed By
+             * @description Usuario que hizo el cambio; null solo con AUTH_REQUIRED=false
+             */
+            changed_by: string | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+        };
+        /**
+         * RestructuringContractModel
+         * @description Resumen del contrato nuevo que se emite al confirmar.
+         */
+        RestructuringContractModel: {
+            /** Contract Number */
+            contract_number: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reschedule" | "refinance";
+            /**
+             * Issued On
+             * Format: date
+             */
+            issued_on: string;
+            /**
+             * Amount
+             * @description Saldo de capital reprogramado o deuda total que se refinancia
+             */
+            amount: number;
+            /**
+             * Annual Rate
+             * @description TEA en decimales
+             */
+            annual_rate: number;
+            /** Term Months */
+            term_months: number;
+            /**
+             * Regular Installment
+             * @description Monto en soles
+             */
+            regular_installment: number;
+            grace_period: components["schemas"]["GracePeriodModel"] | null;
+            /**
+             * First Month
+             * @description Mes en formato YYYY-MM
+             * @example 2027-01
+             */
+            first_month: string;
+            /**
+             * Last Month
+             * @description Mes en formato YYYY-MM
+             * @example 2027-01
+             */
+            last_month: string;
+            /**
+             * Client Total Cost
+             * @description Monto en soles
+             */
+            client_total_cost: number;
+            /** Installments */
+            installments: components["schemas"]["InstallmentModel"][];
+            /**
+             * Text
+             * @description Condiciones en español, listas para leer al cliente
+             */
+            text: string;
+        };
+        /**
+         * RestructuringEvaluationRequest
+         * @description Nueva evaluación del cliente que pide reprogramar: el flujo de caja completo.
+         *
+         *     La cuota pagable no se escribe a mano: sale del perfil (ingresos, gastos, otras
+         *     cuotas y meses fuertes, flojos o sin ingreso), con las mismas validaciones que
+         *     `POST /schedules`.
+         */
+        RestructuringEvaluationRequest: {
+            /**
+             * Outstanding Principal
+             * @description Saldo de capital del crédito actual (para reprogramar)
+             */
+            outstanding_principal: number;
+            /**
+             * Total Debt
+             * @description Toda la deuda que entra al refinanciamiento (saldo, intereses y cuotas vencidas)
+             */
+            total_debt: number;
+            /**
+             * Annual Rate
+             * @description Tasa efectiva anual en decimales (0.35 = 35 %)
+             */
+            annual_rate: number;
+            /**
+             * Refinance Term Months
+             * @description Plazo del refinanciamiento
+             */
+            refinance_term_months: number;
+            /**
+             * Start Month
+             * @description Mes en formato YYYY-MM, del 2000-01 al 2099-12
+             * @example 2027-01
+             */
+            start_month: string;
+            /**
+             * Grace Months
+             * @description Gracia del refinanciamiento
+             * @default 0
+             */
+            grace_months: number;
+            /**
+             * Grace Kind
+             * @description full: no paga; partial: paga solo intereses
+             * @default full
+             * @enum {string}
+             */
+            grace_kind: "full" | "partial";
+            profile: components["schemas"]["ClientProfileModel"];
+        };
+        /** RestructuringEvaluationResponse */
+        RestructuringEvaluationResponse: {
+            capacity: components["schemas"]["RepaymentCapacityModel"];
+            /**
+             * Options
+             * @description Reprogramación (si aplica) y refinanciamiento, con la cuota pagable
+             */
+            options: components["schemas"]["RestructuringOptionModel"][];
+        };
+        /**
          * RestructuringOptionModel
          * @description Alternativa simulada: no cambia el crédito hasta que el cliente la acepte.
          */
@@ -1047,7 +1747,10 @@ export interface components {
             /** Notices */
             notices: string[];
         };
-        /** RestructuringRequest */
+        /**
+         * RestructuringRequest
+         * @description Simulación rápida con la cuota pagable ya calculada por el asesor.
+         */
         RestructuringRequest: {
             /**
              * Outstanding Principal
@@ -1064,11 +1767,6 @@ export interface components {
              * @description Tasa efectiva anual en decimales (0.35 = 35 %)
              */
             annual_rate: number;
-            /**
-             * Affordable Installment
-             * @description Cuota que el cliente puede pagar según la nueva evaluación (0 si no puede)
-             */
-            affordable_installment: number;
             /**
              * Refinance Term Months
              * @description Plazo del refinanciamiento
@@ -1093,6 +1791,143 @@ export interface components {
              * @enum {string}
              */
             grace_kind: "full" | "partial";
+            /**
+             * Affordable Installment
+             * @description Cuota que el cliente puede pagar según la nueva evaluación (0 si no puede)
+             */
+            affordable_installment: number;
+        };
+        /**
+         * RestructuringRequestCreate
+         * @description Registrar la solicitud del cliente con la opción elegida (no cambia el crédito aún).
+         */
+        RestructuringRequestCreate: {
+            /**
+             * Client Requested
+             * @description El cliente pidió la reprogramación: obligatorio y siempre true (nunca de oficio)
+             */
+            client_requested: boolean;
+            /**
+             * Overindebtedness Checked
+             * @description El asesor ya revisó la central de riesgos (también se pide al confirmar)
+             * @default false
+             */
+            overindebtedness_checked: boolean;
+            evaluation: components["schemas"]["RestructuringEvaluationRequest"];
+            /**
+             * Chosen Kind
+             * @description Opción que se ofrecerá: reschedule (reprogramar) o refinance (refinanciar)
+             * @enum {string}
+             */
+            chosen_kind: "reschedule" | "refinance";
+            /**
+             * Note
+             * @description Nota opcional (sin nombres, DNI ni RUC)
+             */
+            note?: string | null;
+        };
+        /** RestructuringRequestDetail */
+        RestructuringRequestDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Advisor Id */
+            advisor_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "offered" | "accepted" | "rejected" | "confirmed";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reschedule" | "refinance";
+            /**
+             * Regular Installment
+             * @description Monto en soles
+             */
+            regular_installment: number;
+            /** Term Months */
+            term_months: number;
+            /** Contract Number */
+            contract_number: string | null;
+            /** Client Requested */
+            client_requested: boolean;
+            /** Overindebtedness Checked */
+            overindebtedness_checked: boolean;
+            evaluation: components["schemas"]["RestructuringEvaluationRequest"];
+            capacity: components["schemas"]["RepaymentCapacityModel"];
+            chosen_option: components["schemas"]["RestructuringOptionModel"];
+            /**
+             * Allowed Actions
+             * @description Acciones válidas desde el estado actual (para habilitar los botones)
+             */
+            allowed_actions: ("offer" | "accept" | "reject" | "confirm")[];
+            /**
+             * Over Indebtedness Reminder
+             * @description Recordatorio de revisar la central de riesgos; con la solicitud aceptada
+             */
+            over_indebtedness_reminder: string | null;
+            /** @description Contrato nuevo; solo cuando está confirmada */
+            contract: components["schemas"]["RestructuringContractModel"] | null;
+            /**
+             * History
+             * @description Cambios, del más antiguo al último (el primero es el alta)
+             */
+            history: components["schemas"]["RestructuringChangeModel"][];
+        };
+        /** RestructuringRequestList */
+        RestructuringRequestList: {
+            /**
+             * Requests
+             * @description Las más recientes primero (asesor: las suyas; gerente: todas)
+             */
+            requests: components["schemas"]["RestructuringRequestSummary"][];
+        };
+        /**
+         * RestructuringRequestSummary
+         * @description Una solicitud en la lista de recientes.
+         */
+        RestructuringRequestSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Advisor Id */
+            advisor_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "offered" | "accepted" | "rejected" | "confirmed";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reschedule" | "refinance";
+            /**
+             * Regular Installment
+             * @description Monto en soles
+             */
+            regular_installment: number;
+            /** Term Months */
+            term_months: number;
+            /** Contract Number */
+            contract_number: string | null;
         };
         /** RestructuringResponse */
         RestructuringResponse: {
@@ -1197,6 +2032,13 @@ export interface components {
              */
             start_month: string;
             profile: components["schemas"]["ClientProfileModel"];
+            /** @description Récord en las centrales de riesgo. Una calificación CPP o peor, o deudas vencidas, sube la alerta temprana; dudoso o pérdida: no otorgar o derivar a comité. null si el asesor no lo registró */
+            credit_bureau?: components["schemas"]["CreditBureauModel"] | null;
+            /**
+             * Expected Events
+             * @description Eventos que bajarán el ingreso del negocio en meses concretos: se aplican al flujo antes de simular (P(atraso), presión de pago y cronograma estacional). Los meses fuera del plazo no cuentan
+             */
+            expected_events?: components["schemas"]["ExpectedEventModel"][];
         };
         /** SchedulesResponse */
         SchedulesResponse: {
@@ -1226,6 +2068,8 @@ export interface components {
             evaluation_id?: string | null;
             /** @description Ciclo del negocio desde hoy: la fase actual y los próximos 12 meses */
             cycle?: components["schemas"]["BusinessCycleModel"] | null;
+            /** @description Vista simple para el asesor: semáforo, recomendación en una frase y cuota del cronograma recomendado */
+            summary?: components["schemas"]["AdvisorSummaryModel"] | null;
         };
         /**
          * UnprocessableResponse
@@ -1418,7 +2262,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El rol del usuario no tiene acceso: es para supervisores y gerentes */
+            /** @description El rol del usuario no tiene acceso: es para gerentes */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1900,6 +2744,181 @@ export interface operations {
             };
         };
     };
+    list_evaluations_api_v1_evaluations_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Filtrar una zona */
+                zone_id?: string | null;
+                /** @description Filtrar un giro */
+                business_type_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationListResponse"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No existe la evaluación o es de otro asesor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La acción no es válida desde el estado actual */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_evaluation_api_v1_evaluations__evaluation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationDetailResponse"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No existe la evaluación o es de otro asesor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La acción no es válida desde el estado actual */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_plan_b_api_v1_evaluations__evaluation_id__plan_b_get: {
         parameters: {
             query?: never;
@@ -2143,6 +3162,377 @@ export interface operations {
             };
         };
     };
+    evaluate_api_v1_restructuring_evaluation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestructuringEvaluationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestructuringEvaluationResponse"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_requests_api_v1_restructuring_requests_get: {
+        parameters: {
+            query?: {
+                /** @description Cuántas, las más recientes */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestructuringRequestList"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_request_api_v1_restructuring_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestructuringRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestructuringRequestDetail"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_request_api_v1_restructuring_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestructuringRequestDetail"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No existe la solicitud o es de otro asesor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_status_api_v1_restructuring_requests__request_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestructuringActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestructuringRequestDetail"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No existe la solicitud o es de otro asesor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La acción no es válida desde el estado actual */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     simulate_portfolio_api_v1_portfolio_simulation_post: {
         parameters: {
             query?: never;
@@ -2183,7 +3573,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El rol del usuario no tiene acceso: es para supervisores y gerentes */
+            /** @description El rol del usuario no tiene acceso: es para gerentes */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2263,7 +3653,97 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El rol del usuario no tiene acceso: es para supervisores y gerentes */
+            /** @description El rol del usuario no tiene acceso: es para gerentes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Zona desconocida */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    collection_priorities_api_v1_planning_collection_get: {
+        parameters: {
+            query: {
+                /** @description Zona de `/catalogs/zones` */
+                zone_id: string;
+                /** @description Mes de cobranza; por defecto, el actual */
+                month?: string | null;
+                /** @description Cuántos créditos devolver */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionResponse"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El rol del usuario no tiene acceso: es para gerentes */
             403: {
                 headers: {
                     [name: string]: unknown;

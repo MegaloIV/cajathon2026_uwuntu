@@ -3,6 +3,8 @@ import { useCallback, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { PlanBAction, Schedule } from "@/api/types";
 import { InstallmentBars } from "@/components/InstallmentBars";
+import { PrintArea } from "@/components/PrintArea";
+import { ShareActions } from "@/components/ShareActions";
 import { useToast } from "@/components/toast/useToast";
 import { Notice } from "@/components/ui/Notice";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -12,66 +14,85 @@ import { cx } from "@/lib/cx";
 import { errorMessage } from "@/lib/errorMessage";
 import { formatMonth, formatSoles } from "@/lib/format";
 import { PLAN_B_ACTION, PLAN_B_STATUS } from "./labels";
+import { planBShareText } from "./shareText";
+
+const PRINT_ID = "print-plan-b";
 
 type PlanBSectionProps = { schedule: Schedule; evaluationId: string | null };
 
 export function PlanBSection({ schedule, evaluationId }: PlanBSectionProps) {
   const planB = schedule.plan_b;
   return (
-    <Step
-      title="Plan B de reserva"
-      detail="Se habilita con el aviso oficial del ENFEN en zonas de alto riesgo. Se ofrece con la simulación y se aplica solo si el cliente acepta."
-    >
-      {!planB ? (
-        <Notice>
-          Para este crédito no hay plan B: la zona no tiene alto riesgo o el plan B no reduce el
-          atraso frente al cronograma estacional.
-        </Notice>
-      ) : (
-        <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-[24px] bg-brand p-5 text-white">
-              <p className="text-[13px] text-white/90">Cuota mínima si se activa</p>
-              <p className="tnum mt-1 font-display text-[28px] font-bold tracking-[-0.02em]">
-                {formatSoles(planB.minimum_installment)}
-              </p>
+    <PrintArea id={PRINT_ID} title="Plan B de reserva para su crédito">
+      <Step
+        title="Plan B de reserva"
+        detail="Se habilita con el aviso oficial del ENFEN en zonas de alto riesgo. Se ofrece con la simulación y se aplica solo si el cliente acepta."
+      >
+        {!planB ? (
+          <Notice>
+            Para este crédito no hay plan B: la zona no tiene alto riesgo o el plan B no reduce el
+            atraso frente al cronograma estacional.
+          </Notice>
+        ) : (
+          <>
+            <div className="print-keep grid gap-3 sm:grid-cols-3">
+              <div className="rounded-[24px] bg-brand p-5 text-white">
+                <p className="text-[13px] text-white/90">Cuota mínima si se activa</p>
+                <p className="tnum mt-1 font-display text-[28px] font-bold tracking-[-0.02em]">
+                  {formatSoles(planB.minimum_installment)}
+                </p>
+              </div>
+              <div className="rounded-[24px] bg-sunken p-5">
+                <p className="text-[13px] text-muted">Meses en que se puede activar</p>
+                <p className="mt-1 text-[15px] font-semibold">
+                  {planB.activatable_months.map(formatMonth).join(", ")}
+                </p>
+              </div>
+              <div className="rounded-[24px] bg-sunken p-5">
+                <p className="text-[13px] text-muted">Meses en que recupera</p>
+                <p className="mt-1 text-[15px] font-semibold">
+                  {planB.recovery_months.map(formatMonth).join(", ")}
+                </p>
+              </div>
             </div>
-            <div className="rounded-[24px] bg-sunken p-5">
-              <p className="text-[13px] text-muted">Meses en que se puede activar</p>
-              <p className="mt-1 text-[15px] font-semibold">
-                {planB.activatable_months.map(formatMonth).join(", ")}
-              </p>
+            <p className="mt-3 px-1 text-[13px] text-muted">Disparador: {planB.trigger}</p>
+            <div className="print-keep">
+              <InstallmentBars
+                installments={planB.installments_if_accepted.map((i) => ({
+                  ...i,
+                  interest_only: false,
+                }))}
+              />
             </div>
-            <div className="rounded-[24px] bg-sunken p-5">
-              <p className="text-[13px] text-muted">Meses en que recupera</p>
-              <p className="mt-1 text-[15px] font-semibold">
-                {planB.recovery_months.map(formatMonth).join(", ")}
-              </p>
-            </div>
-          </div>
-          <p className="mt-3 px-1 text-[13px] text-muted">Disparador: {planB.trigger}</p>
-          <InstallmentBars
-            installments={planB.installments_if_accepted.map((i) => ({
-              ...i,
-              interest_only: false,
-            }))}
-          />
-          <p className="mt-1 px-1 text-[12.5px] text-muted">
-            Cuotas si el cliente acepta. Mientras no acepte, rigen las del cronograma.
-          </p>
-          {evaluationId ? (
-            <PlanBFlow evaluationId={evaluationId} />
-          ) : (
-            <div className="mt-5">
-              <Notice>
-                Esta evaluación no se guardó (modo sin conexión), así que el plan B no se puede
-                ofrecer desde aquí.
-              </Notice>
-            </div>
-          )}
-        </>
-      )}
-    </Step>
+            <p className="mt-1 px-1 text-[12.5px] text-muted">
+              Cuotas si el cliente acepta. Mientras no acepte, rigen las del cronograma.
+            </p>
+            <p className="mt-4 hidden text-[12px] text-muted print:block">
+              El plan B se aplica solo si el cliente lo acepta. Simulación referencial: las cuotas
+              finales se confirman con la Caja.
+            </p>
+            <ShareActions
+              className="mt-5"
+              title="Plan B de reserva"
+              text={planBShareText(planB)}
+              printTarget={PRINT_ID}
+            />
+            {evaluationId ? (
+              <div className="no-print">
+                <PlanBFlow evaluationId={evaluationId} />
+              </div>
+            ) : (
+              <div className="no-print mt-5">
+                <Notice>
+                  Esta evaluación no se guardó (modo sin conexión), así que el plan B no se puede
+                  ofrecer desde aquí.
+                </Notice>
+              </div>
+            )}
+          </>
+        )}
+      </Step>
+    </PrintArea>
   );
 }
 

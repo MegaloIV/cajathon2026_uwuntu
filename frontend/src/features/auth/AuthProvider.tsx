@@ -5,12 +5,18 @@ import { supabase } from "@/lib/supabase";
 import { AuthContext, type AuthState, type UserProfile } from "./authContext";
 import { toRole } from "./roleLabel";
 
-type ProfileRow = { nombre: string | null; rol: string | null; agencia: string | null };
+type ProfileRow = {
+  nombre: string | null;
+  rol: string | null;
+  agencia: string | null;
+  region?: string | null;
+};
 
 async function loadProfile(session: Session): Promise<UserProfile> {
+  // `*` y no la lista de columnas: una base sin la migración de `region` sigue funcionando.
   const { data } = await supabase
     .from("perfiles")
-    .select("nombre, rol, agencia")
+    .select("*")
     .eq("id", session.user.id)
     .maybeSingle<ProfileRow>();
   const fallbackName = session.user.email?.split("@")[0] ?? "Usuario";
@@ -18,6 +24,7 @@ async function loadProfile(session: Session): Promise<UserProfile> {
     name: data?.nombre?.trim() || fallbackName,
     role: toRole(data?.rol),
     agency: data?.agencia ?? null,
+    region: data?.region?.trim() || null,
   };
 }
 

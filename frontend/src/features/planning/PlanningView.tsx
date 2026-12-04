@@ -1,27 +1,49 @@
 import { useCallback, useMemo, useState } from "react";
 import { api } from "@/api/endpoints";
 import { Card } from "@/components/ui/Card";
+import { MoneyField } from "@/components/ui/MoneyField";
 import { Notice } from "@/components/ui/Notice";
 import { Reveal } from "@/components/ui/Reveal";
+import { Segmented } from "@/components/ui/Segmented";
 import { SelectField } from "@/components/ui/SelectField";
 import { Stat } from "@/components/ui/Stat";
 import { useApiResource } from "@/hooks/useApiResource";
-import { formatMonthLong, formatSoles } from "@/lib/format";
-import { riskLevel } from "./labels";
+import { addMonths, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
+import { CollectionPanel } from "./CollectionPanel";
+import { riskLevel, suggestedTarget } from "./labels";
 import { PlanningTable } from "./PlanningTable";
 import { RiskMatrix, type MatrixRow } from "./RiskMatrix";
 
-const loadPlanning = () => api.planningZones();
 const loadZones = () => api.zones();
+const loadBusinessTypes = () => api.businessTypes();
 const PAGE = 12;
+const HORIZONS = ["6", "12", "24"] as const;
+type Horizon = (typeof HORIZONS)[number];
+const CURRENT_MONTH = toMonth(new Date());
+// Mes de inicio: desde 3 meses atrás hasta 12 meses adelante.
+const START_OPTIONS = Array.from({ length: 16 }, (_, i) => addMonths(CURRENT_MONTH, i - 3));
 
 export function PlanningView() {
+  const [start, setStart] = useState(CURRENT_MONTH);
+  const [horizon, setHorizon] = useState<Horizon>("12");
+  const loadPlanning = useCallback(
+    () => api.planningZones({ start, months: Number(horizon) }),
+    [start, horizon],
+  );
   const planning = useApiResource(loadPlanning);
   const zones = useApiResource(loadZones);
+  const businessTypes = useApiResource(loadBusinessTypes);
   const [province, setProvince] = useState("");
   const [zone, setZone] = useState("");
   const [month, setMonth] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const [manualBase, setManualBase] = useState(0);
+
+  const typeNames = useMemo(
+    () => new Map((businessTypes.data ?? []).map((t) => [t.id, t.name])),
+    [businessTypes.data],
+  );
+  const businessTypeName = useCallback((id: string) => typeNames.get(id) ?? id, [typeNames]);
 
   const zoneInfo = useMemo(() => new Map((zones.data ?? []).map((z) => [z.id, z])), [zones.data]);
   const zoneName = useCallback((id: string) => zoneInfo.get(id)?.name ?? id, [zoneInfo]);
@@ -72,8 +94,26 @@ export function PlanningView() {
     let peakMonth = "";
     let peak = 0;
     for (const [m, total] of byMonth) if (total > peak) [peakMonth, peak] = [m, total];
-    return { highZones: highZones.size, highMonths: highMonths.size, peak, peakMonth };
-  }, [rows]);
+    let target = 0;
+    let withTarget = 0;
+    for (const row of rows) {
+      const value = suggestedTarget(row, manualBase);
+      if (value === null) continue;
+      target += value;
+      withTarget += 1;
+    }
+    return {
+      highZones: highZones.size,
+      highMonths: highMonths.size,
+      peak,
+      peakMonth,
+      campaigns: rows.filter((r) => r.campaign).length,
+      target,
+      withTarget,
+    };
+  }, [rows, manualBase]);
+
+  const missingBase = useMemo(() => allRows.some((r) => r.base_lending_target == null), [allRows]);
 
   const matrix = useMemo(() => {
     const byZone = new Map<string, MatrixRow>();
@@ -81,12 +121,16 @@ export function PlanningView() {
       const entry = byZone.get(row.zone) ?? {
         zone: row.zone,
         name: zoneName(row.zone),
-        risks: new Map<string, number>(),
+        cells: new Map(),
       };
-      entry.risks.set(row.month, row.risk);
+      entry.cells.set(row.month, {
+        risk: row.risk,
+        campaign: row.campaign ?? null,
+        reason: row.target_reason,
+      });
       byZone.set(row.zone, entry);
     }
-    const peak = (r: MatrixRow) => Math.max(...r.risks.values());
+    const peak = (r: MatrixRow) => Math.max(...[...r.cells.values()].map((c) => c.risk));
     return [...byZone.values()].sort((a, b) => peak(b) - peak(a) || a.name.localeCompare(b.name));
   }, [rows, zoneName]);
 
@@ -106,8 +150,24 @@ export function PlanningView() {
     set(value);
     setShown(PAGE);
   };
+  const changePeriod = (apply: () => void) => {
+    apply();
+    setMonth("");
+    setShown(PAGE);
+  };
+  const selectCell = (zoneId: string, monthId: string) => {
+    setProvince("");
+    setZone(zoneId);
+    setMonth(monthId);
+    setShown(PAGE);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("planning-collection")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
 
-  const error = planning.error ?? zones.error;
+  const error = planning.error ?? zones.error ?? businessTypes.error;
   return (
     <div className="space-y-5">
       {error && (
@@ -119,6 +179,7 @@ export function PlanningView() {
               onClick={() => {
                 planning.reload();
                 zones.reload();
+                businessTypes.reload();
               }}
               className="font-semibold underline"
             >
@@ -137,9 +198,32 @@ export function PlanningView() {
           </h2>
           <p className="mt-1 max-w-[62ch] text-[14px] text-muted">
             Dónde y cuándo el clima puede pegar a la cartera, y cómo ajustar las metas y la
-            cobranza.
+            cobranza. En campañas comerciales (Navidad, Fiestas Patrias, Día de la Madre, campaña
+            escolar) la meta se sostiene, salvo lluvias muy fuertes.
           </p>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SelectField
+              label="Desde"
+              value={start}
+              onChange={(value) => changePeriod(() => setStart(value))}
+            >
+              {START_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {formatMonthLong(m)}
+                </option>
+              ))}
+            </SelectField>
+            <div>
+              <span className="mb-1.5 block text-[13px] font-semibold">Horizonte</span>
+              <Segmented
+                label="Horizonte"
+                value={horizon}
+                onChange={(value) => changePeriod(() => setHorizon(value))}
+                options={HORIZONS.map((h) => ({ value: h, label: `${h} meses` }))}
+              />
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <SelectField
               label="Provincia"
               value={province}
@@ -180,6 +264,16 @@ export function PlanningView() {
               ))}
             </SelectField>
           </div>
+          {missingBase && (
+            <div className="mt-4 max-w-[420px]">
+              <MoneyField
+                label="Meta base mensual de colocación"
+                value={manualBase}
+                onChange={setManualBase}
+                hint="Para las zonas sin colocación registrada en la cartera: la meta en soles es esta base × la meta sugerida."
+              />
+            </div>
+          )}
         </Card>
       </Reveal>
 
@@ -192,7 +286,7 @@ export function PlanningView() {
       {planning.data && (
         <>
           <Reveal index={1}>
-            <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
               <Stat
                 label="Zonas con riesgo alto"
                 value={String(summary.highZones)}
@@ -220,6 +314,20 @@ export function PlanningView() {
                 detail="Con lluvia sobre el umbral"
                 warning={rainZones.size > 0}
               />
+              <Stat
+                label="Meta sugerida en soles"
+                value={summary.withTarget > 0 ? formatSoles(summary.target) : "—"}
+                detail={
+                  summary.withTarget > 0
+                    ? `Suma de ${summary.withTarget} zona-mes con meta base`
+                    : "Ingresa una meta base mensual"
+                }
+              />
+              <Stat
+                label="Meses de campaña"
+                value={String(summary.campaigns)}
+                detail="Zona-mes donde la meta se sostiene"
+              />
             </div>
           </Reveal>
 
@@ -241,7 +349,12 @@ export function PlanningView() {
                 Las zonas con más riesgo van arriba. Los meses en rojo son los críticos.
               </p>
               {matrix.length > 0 ? (
-                <RiskMatrix months={matrixMonths} rows={matrix} rainZones={rainZones} />
+                <RiskMatrix
+                  months={matrixMonths}
+                  rows={matrix}
+                  rainZones={rainZones}
+                  onSelect={selectCell}
+                />
               ) : (
                 <p className="text-[14px] text-muted">No hay zonas con estos filtros.</p>
               )}
@@ -249,15 +362,43 @@ export function PlanningView() {
           </Reveal>
 
           <Reveal index={3}>
+            <div id="planning-collection" className="scroll-mt-24">
+              {zone && month ? (
+                <CollectionPanel
+                  zone={zone}
+                  month={month}
+                  zoneName={zoneName}
+                  businessTypeName={businessTypeName}
+                />
+              ) : (
+                <Card className="p-5 sm:p-7">
+                  <h3 className="font-display text-[19px] font-bold tracking-[-0.01em]">
+                    Cobranza prioritaria
+                  </h3>
+                  <p className="mt-0.5 text-[13.5px] text-muted">
+                    Elige una zona y un mes (o toca una celda del mapa de calor) para ver qué
+                    créditos atender primero.
+                  </p>
+                </Card>
+              )}
+            </div>
+          </Reveal>
+
+          <Reveal index={4}>
             <Card className="p-5 sm:p-7">
               <h3 className="font-display text-[19px] font-bold tracking-[-0.01em]">Detalle</h3>
               <p className="mb-4 mt-0.5 text-[13.5px] text-muted">
-                Meta de colocación: 100 % es la meta normal. Cobranza: parte del esfuerzo del
-                asesor.
+                Meta de colocación: 100 % es la meta normal; la razón explica el ajuste. Cobranza:
+                parte del esfuerzo del asesor.
               </p>
               {sorted.length > 0 ? (
                 <>
-                  <PlanningTable rows={sorted.slice(0, shown)} zoneName={zoneName} />
+                  <PlanningTable
+                    rows={sorted.slice(0, shown)}
+                    zoneName={zoneName}
+                    manualBase={manualBase}
+                    onSelect={selectCell}
+                  />
                   {shown < sorted.length && (
                     <button
                       type="button"

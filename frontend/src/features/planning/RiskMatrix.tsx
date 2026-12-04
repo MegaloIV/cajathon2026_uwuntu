@@ -2,11 +2,18 @@ import { cx } from "@/lib/cx";
 import { formatMonth, formatMonthLong, formatPercent } from "@/lib/format";
 import { RISK_CELL, riskLevel } from "./labels";
 
-export type MatrixRow = { zone: string; name: string; risks: Map<string, number> };
+export type MatrixCell = { risk: number; campaign: string | null; reason: string };
 
-type RiskMatrixProps = { months: string[]; rows: MatrixRow[]; rainZones: Set<string> };
+export type MatrixRow = { zone: string; name: string; cells: Map<string, MatrixCell> };
 
-export function RiskMatrix({ months, rows, rainZones }: RiskMatrixProps) {
+type RiskMatrixProps = {
+  months: string[];
+  rows: MatrixRow[];
+  rainZones: Set<string>;
+  onSelect: (zone: string, month: string) => void;
+};
+
+export function RiskMatrix({ months, rows, rainZones, onSelect }: RiskMatrixProps) {
   return (
     <div>
       <p className="mb-2 text-[12px] text-muted md:hidden">Desliza para ver todos los meses.</p>
@@ -45,19 +52,37 @@ export function RiskMatrix({ months, rows, rainZones }: RiskMatrixProps) {
                   </span>
                 </th>
                 {months.map((month) => {
-                  const risk = row.risks.get(month);
-                  if (risk === undefined) return <td key={month} />;
-                  const level = riskLevel(risk);
+                  const cell = row.cells.get(month);
+                  if (cell === undefined) return <td key={month} />;
+                  const level = riskLevel(cell.risk);
+                  const title = [
+                    row.name,
+                    formatMonthLong(month),
+                    formatPercent(cell.risk),
+                    cell.campaign,
+                    cell.reason,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
                   return (
                     <td
                       key={month}
-                      title={`${row.name} · ${formatMonthLong(month)} · ${formatPercent(risk)}`}
                       className={cx(
-                        "rounded-[10px] px-1 py-1.5 text-center font-semibold",
+                        "rounded-[10px] p-0 text-center font-semibold",
                         RISK_CELL[level],
+                        cell.campaign && "ring-2 ring-inset ring-brand",
                       )}
                     >
-                      {Math.round(risk * 100)}
+                      <button
+                        type="button"
+                        title={title}
+                        aria-label={`${title}. Ver cobranza prioritaria`}
+                        onClick={() => onSelect(row.zone, month)}
+                        className="w-full px-1 py-1.5"
+                      >
+                        {Math.round(cell.risk * 100)}
+                        {cell.campaign && "*"}
+                      </button>
                     </td>
                   );
                 })}
@@ -73,7 +98,14 @@ export function RiskMatrix({ months, rows, rainZones }: RiskMatrixProps) {
             {level === "high" ? "60 % o más" : level === "medium" ? "30 a 59 %" : "Menos de 30 %"}
           </span>
         ))}
-        <span>Cada celda es la probabilidad de impacto climático (%).</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[4px] ring-2 ring-inset ring-brand" />* Mes de campaña
+          comercial en la zona
+        </span>
+        <span>
+          Cada celda es la probabilidad de impacto climático (%). Tócala para ver la cobranza
+          prioritaria.
+        </span>
       </div>
     </div>
   );

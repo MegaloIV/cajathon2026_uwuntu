@@ -30,7 +30,7 @@ export function Rail({ current, onSelect }: RailProps) {
   const { user, signOut } = useAuth();
   const modules = MODULES.filter((m) => !m.managerOnly || isManager(user?.role));
   return (
-    <aside className="fixed inset-x-0 bottom-0 z-30 flex h-[68px] items-center px-1 text-white md:sticky md:top-0 md:h-dvh md:w-[104px] md:shrink-0 md:flex-col md:px-0 md:py-7">
+    <aside className="no-print fixed inset-x-0 bottom-0 z-30 flex h-[68px] items-center px-1 text-white md:sticky md:top-0 md:h-dvh md:w-[104px] md:shrink-0 md:flex-col md:px-0 md:py-7">
       <CrediflowLogo
         variant="icon"
         tone="onRed"

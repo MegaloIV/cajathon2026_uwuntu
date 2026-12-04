@@ -1,8 +1,12 @@
 import { request } from "./client";
+import type { components } from "./schema";
 import type {
   BusinessType,
+  CollectionResponse,
   CommitteeReport,
   EnfenStatus,
+  EvaluationDetail,
+  EvaluationList,
   ExposureCollection,
   PlanBAction,
   PlanBState,
@@ -18,6 +22,16 @@ import type {
   SchedulesResponse,
   Zone,
 } from "./types";
+
+// Solicitudes de reprogramación (tipos directos del OpenAPI).
+type RestructuringSchemas = components["schemas"];
+
+export type EvaluationFilters = {
+  limit?: number;
+  offset?: number;
+  zone_id?: string;
+  business_type_id?: string;
+};
 
 export const api = {
   businessTypes: () => request<BusinessType[]>("/catalogs/business-types"),
@@ -36,6 +50,15 @@ export const api = {
       method: "POST",
       body: { ...body, chosen_schedule: chosenSchedule },
     }),
+  evaluations: (filters: EvaluationFilters = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters))
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    const query = params.toString();
+    return request<EvaluationList>(`/evaluations${query ? `?${query}` : ""}`);
+  },
+  evaluation: (evaluationId: string) =>
+    request<EvaluationDetail>(`/evaluations/${encodeURIComponent(evaluationId)}`),
   planB: (evaluationId: string) => request<PlanBState>(`/evaluations/${evaluationId}/plan-b`),
   planBAction: (evaluationId: string, action: PlanBAction, note?: string) =>
     request<PlanBState>(`/evaluations/${evaluationId}/plan-b`, {
@@ -44,7 +67,39 @@ export const api = {
     }),
   restructuring: (body: RestructuringRequest) =>
     request<RestructuringResponse>("/restructuring/simulation", { method: "POST", body }),
-  planningZones: () => request<PlanningResponse>("/planning/zones"),
+  restructuringEvaluation: (body: RestructuringSchemas["RestructuringEvaluationRequest"]) =>
+    request<RestructuringSchemas["RestructuringEvaluationResponse"]>("/restructuring/evaluation", {
+      method: "POST",
+      body,
+    }),
+  restructuringRequests: (limit = 20) =>
+    request<RestructuringSchemas["RestructuringRequestList"]>(
+      `/restructuring/requests?limit=${limit}`,
+    ),
+  restructuringRequest: (id: string) =>
+    request<RestructuringSchemas["RestructuringRequestDetail"]>(`/restructuring/requests/${id}`),
+  createRestructuringRequest: (body: RestructuringSchemas["RestructuringRequestCreate"]) =>
+    request<RestructuringSchemas["RestructuringRequestDetail"]>("/restructuring/requests", {
+      method: "POST",
+      body,
+    }),
+  restructuringAction: (id: string, body: RestructuringSchemas["RestructuringActionRequest"]) =>
+    request<RestructuringSchemas["RestructuringRequestDetail"]>(
+      `/restructuring/requests/${id}/status`,
+      { method: "POST", body },
+    ),
+  planningZones: (params: { start?: string; months?: number; zone?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.start) query.set("start", params.start);
+    if (params.months) query.set("months", String(params.months));
+    if (params.zone) query.set("zone", params.zone);
+    const suffix = query.toString();
+    return request<PlanningResponse>(`/planning/zones${suffix ? `?${suffix}` : ""}`);
+  },
+  planningCollection: (zoneId: string, month: string, limit = 50) =>
+    request<CollectionResponse>(
+      `/planning/collection?${new URLSearchParams({ zone_id: zoneId, month, limit: String(limit) })}`,
+    ),
   portfolioSimulation: (body: PortfolioSimulationRequest) =>
     request<PortfolioSimulationResponse>("/portfolio/simulation", { method: "POST", body }),
   exposure: () => request<ExposureCollection>("/exposure"),

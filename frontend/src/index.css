@@ -108,17 +108,18 @@ body {
 .tnum {
   font-variant-numeric: tabular-nums;
 }
-/* En la capa base para que `outline-none` de un campo pueda quitarlo. */
+/* Foco visible de la marca. Va en la capa base para que `outline-none` y los anillos
+   (`focus:ring-2`) de cada componente manden, y no fija `border-radius`: el contorno sigue
+   el radio propio del elemento (antes forzaba 10px y las píldoras `rounded-full` se volvían
+   rectángulos al enfocarlas). */
 @layer base {
   :focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;
-    border-radius: 10px;
   }
 }
-
-/* El autocompletado del navegador pinta el campo de celeste y, dentro de una píldora,
-   se ve como un cuadrado. Se deja el fondo del campo y el color de texto de la app. */
+/* Autocompletado de Chrome/Safari: evita el fondo celeste rectangular dentro de los campos
+   en píldora; el campo conserva su propio fondo y su radio. */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
@@ -156,4 +157,113 @@ input:autofill {
 ::selection {
   background: #ffd2ca;
   color: #5a0d05;
+}
+
+/* Impresión y PDF. `.no-print` oculta el menú, la barra superior, los avisos y los botones.
+   <ShareActions> marca la sección elegida con `data-print-active` y agrega
+   `body.printing-section`: entonces se imprime solo esa sección (envuelta en <PrintArea>), con
+   su encabezado. Con Ctrl+P sin botón se imprime la página sin el menú. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .panel,
+  .glass {
+    box-shadow: none !important;
+  }
+
+  /* El marco de la app (fondo rojo, hoja con bordes redondeados) no se imprime. */
+  #root *:has(main) {
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding-bottom: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+
+  /* Solo la sección activa: se ocultan las ramas que no la contienen y se aplanan sus
+     contenedores (sin márgenes, fondos, transformaciones ni posiciones fijas). */
+  body.printing-section
+    *:not([data-print-active]):not([data-print-active] *):not(:has([data-print-active])) {
+    display: none !important;
+  }
+  body.printing-section *:has([data-print-active]) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+  }
+  body.printing-section [data-print-active] > .panel {
+    padding: 0 !important;
+    border-radius: 0 !important;
+  }
+  /* El encabezado impreso reemplaza al del paso (número, título y detalle para el asesor). */
+  body.printing-section [data-print-active] > .panel > :first-child {
+    display: none !important;
+  }
+  body.printing-section [data-print-active] .print-header {
+    display: flex !important;
+    margin-bottom: 6mm;
+  }
+
+  [data-print-root] {
+    color: #1d1d1f;
+    font-size: 11pt;
+  }
+  [data-print-root] .overflow-x-auto {
+    overflow: visible !important;
+  }
+  [data-print-root] table {
+    width: 100%;
+    min-width: 0 !important;
+    border-collapse: collapse;
+    font-size: 10.5pt;
+  }
+  [data-print-root] thead {
+    display: table-header-group;
+  }
+  [data-print-root] tr {
+    break-inside: avoid;
+  }
+  [data-print-root] tbody tr {
+    border-top: 1px solid #d9d0ce;
+  }
+  [data-print-root] td,
+  [data-print-root] th {
+    padding-top: 1.6mm !important;
+    padding-bottom: 1.6mm !important;
+  }
+  [data-print-root] h2,
+  [data-print-root] .print-header {
+    break-after: avoid;
+  }
+  [data-print-root] .print-keep,
+  [data-print-root] li {
+    break-inside: avoid;
+  }
+  /* Las barras animadas se imprimen ya completas. */
+  [data-print-root] [style*="scaleY"] {
+    transform: none !important;
+  }
 }
