@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     llm_model: str = Field(default="claude-sonnet-5-5", min_length=1)
     llm_provider: Literal["auto", "anthropic", "openai"] = "auto"
     llm_base_url: str | None = None  # solo para "openai"; por defecto la de Devlum
+    # Segundos por llamada. El sustento para el comité tarda ~25 s con Devlum.
+    llm_timeout_seconds: float = Field(default=45.0, gt=0, le=240)
 
     # API
     frontend_origin: str = "http://localhost:5173"

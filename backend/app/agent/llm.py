@@ -23,9 +23,10 @@ from app.config import Settings
 
 logger = logging.getLogger(__name__)
 
-# Tiempo máximo de cada llamada, en segundos. Sin reintentos: con el respaldo, al asesor le
-# sirve más una respuesta rápida que esperar el doble.
-TIMEOUT_SECONDS = 15.0
+# Tiempo máximo por defecto de cada llamada, en segundos (`LLM_TIMEOUT_SECONDS`): el sustento
+# para el comité tarda unos 25 s con Devlum. Sin reintentos: con el respaldo, al asesor le sirve
+# más una respuesta que esperar el doble.
+TIMEOUT_SECONDS = 45.0
 MAX_RETRIES = 0
 
 # Si el modelo declina por sus políticas, el servidor reintenta con el modelo de respaldo
@@ -97,10 +98,12 @@ def create_llm(settings: Settings) -> LLM | None:
         compat = httpx.Client(
             base_url=(settings.llm_base_url or DEFAULT_OPENAI_BASE_URL).rstrip("/"),
             headers={"Authorization": f"Bearer {api_key}"},
-            timeout=TIMEOUT_SECONDS,
+            timeout=settings.llm_timeout_seconds,
         )
         return LLM(client=None, model=settings.llm_model, compat=compat)
-    client = anthropic.Anthropic(api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES)
+    client = anthropic.Anthropic(
+        api_key=api_key, timeout=settings.llm_timeout_seconds, max_retries=MAX_RETRIES
+    )
     return LLM(client=client, model=settings.llm_model)
 
 
