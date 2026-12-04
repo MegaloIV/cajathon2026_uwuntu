@@ -84,6 +84,8 @@ export function EvaluationView() {
     startMonth: startOptions[0],
   });
   const [creditBureau, setCreditBureau] = useState<CreditBureauState>(EMPTY_CREDIT_BUREAU);
+  /** Notas del asistente al llenar el perfil con la conversación (datos que faltan, supuestos). */
+  const [assistantNotes, setAssistantNotes] = useState<string[]>([]);
   const [events, setEvents] = useState<EventDraft[]>([]);
   const { user } = useAuth();
   // El asesor no tiene tiempo para el análisis: ve lo simple; el gerente, todo el detalle.
@@ -150,7 +152,8 @@ export function EvaluationView() {
   };
   const fillLoanDemo = () => setLoan(randomLoan(netBalance, startOptions));
 
-  const applyProfile = ({ profile, origin, notices }: ProfileResponse) => {
+  const applyProfile = (response: ProfileResponse) => {
+    const { profile, origin, notices } = response;
     setCashFlow({
       income: profile.typical_monthly_income,
       expenses: profile.fixed_expenses,
@@ -158,9 +161,43 @@ export function EvaluationView() {
       debtPayments: profile.other_debt_payments ?? 0,
     });
     setSeason(profileToSeason(profile));
+    // El asistente solo copia lo que pidió el cliente: el asesor lo revisa antes de calcular.
+    const requested = response.loan_request;
+    const notes = notices.slice(1);
+    if (requested) {
+      const startMonth = requested.first_payment_month;
+      const validStart = startMonth && startOptions.includes(startMonth) ? startMonth : null;
+      if (startMonth && !validStart) {
+        notes.push(
+          `La primera cuota que pidió (${formatMonthLong(startMonth)}) no está entre las opciones: elige el mes en «Primera cuota».`,
+        );
+      }
+      setLoan((current) => ({
+        amount: requested.amount ?? current.amount,
+        termMonths: requested.term_months ?? current.termMonths,
+        ratePercent:
+          requested.annual_rate != null
+            ? Math.round(requested.annual_rate * 10000) / 100
+            : current.ratePercent,
+        startMonth: validStart ?? current.startMonth,
+      }));
+    }
+    if (response.credit_bureau) {
+      setCreditBureau({
+        rating: response.credit_bureau.sbs_rating,
+        overdue: response.credit_bureau.has_overdue_debts ?? false,
+      });
+    }
+    const newBusiness = catalogs.businessTypes.find((b) => b.id === response.business_type);
+    const businessChanged = Boolean(newBusiness && newBusiness.id !== selectedBusiness);
+    if (newBusiness) setBusinessType(newBusiness.id);
+    setAssistantNotes(notes);
     notify({
       title: origin === "llm" ? "Perfil propuesto por el asistente" : "Perfil de ejemplo",
-      detail: notices[0] ?? "Revísalo con el cliente antes de calcular.",
+      detail:
+        businessChanged && newBusiness
+          ? `Se cambió el giro a «${newBusiness.name}». Revisa todo con el cliente antes de calcular.`
+          : (notices[0] ?? "Revísalo con el cliente antes de calcular."),
       tone: "info",
     });
   };
@@ -396,6 +433,8 @@ export function EvaluationView() {
                 businessType={selectedBusiness}
                 business={businessInfo}
                 onProfile={applyProfile}
+                notes={assistantNotes}
+                onDismissNotes={() => setAssistantNotes([])}
               />
               <div className="grid gap-4 sm:grid-cols-2">
                 <MoneyField

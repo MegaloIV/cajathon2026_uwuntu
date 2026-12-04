@@ -103,9 +103,11 @@ export interface paths {
          * Extract Profile
          * @description Extrae el perfil del negocio y del hogar de la conversación.
          *
-         *     Con el LLM configurado, `origin: "llm"`; si falla o se pasa del tiempo, 503 con un
-         *     mensaje en español para que el frontend muestre el formulario manual. Sin LLM, un
-         *     perfil de ejemplo (`origin: "demo"`) con la temporada del giro si se indica.
+         *     Con el LLM configurado, `origin: "llm"`, y además el préstamo que pidió el cliente, lo
+         *     que declaró de sus deudas y el giro del catálogo, si la conversación los dice (el LLM solo
+         *     los copia; nunca decide el monto, el plazo ni la cuota). Si falla o se pasa del tiempo,
+         *     503 con un mensaje en español para que el frontend muestre el formulario manual. Sin
+         *     LLM, un perfil de ejemplo (`origin: "demo"`) con la temporada del giro si se indica.
          */
         post: operations["extract_profile_api_v1_profile_post"];
         delete?: never;
@@ -1587,8 +1589,20 @@ export interface components {
              * @enum {string}
              */
             origin: "llm" | "demo";
-            /** Notices */
+            /**
+             * Notices
+             * @description El primero es el aviso general; los siguientes, las notas del asistente para el asesor (datos que faltan, supuestos, campos descartados)
+             */
             notices: string[];
+            /** @description Monto, plazo, TEA y primera cuota que pidió el cliente, si los dijo. El asistente solo los copia: nunca los decide ni los sugiere. null si no dijo nada */
+            loan_request?: components["schemas"]["RequestedLoanModel"] | null;
+            /** @description Lo que el cliente declaró sobre sus deudas, como calificación sugerida. No es la central de riesgos: el asesor debe confirmarlo. null si no dijo nada */
+            credit_bureau?: components["schemas"]["CreditBureauModel"] | null;
+            /**
+             * Business Type
+             * @description Giro del catálogo que corresponde a lo que describe la conversación. Si es distinto del enviado, va una nota en notices: el frontend debe avisar al cambiarlo. null si no se pudo identificar
+             */
+            business_type?: string | null;
         };
         /**
          * RainConfirmationModel
@@ -1677,6 +1691,35 @@ export interface components {
              * @description Cuota pagable: surplus_alpha × saldo neto
              */
             affordable_installment: number;
+        };
+        /**
+         * RequestedLoanModel
+         * @description El préstamo que el cliente dijo que quiere pedir (no lo propone el asistente).
+         *
+         *     Mismos límites que `ScheduleRequest`; cada campo es null si el cliente no lo dijo o si
+         *     quedó fuera de rango.
+         */
+        RequestedLoanModel: {
+            /**
+             * Amount
+             * @description Monto que pidió, en soles
+             */
+            amount?: number | null;
+            /**
+             * Term Months
+             * @description Plazo que pidió, en meses
+             */
+            term_months?: number | null;
+            /**
+             * Annual Rate
+             * @description TEA que mencionó, en decimales (0.32 = 32 %)
+             */
+            annual_rate?: number | null;
+            /**
+             * First Payment Month
+             * @description Mes de la primera cuota, si lo dijo (YYYY-MM)
+             */
+            first_payment_month?: string | null;
         };
         /**
          * RestructuringActionRequest

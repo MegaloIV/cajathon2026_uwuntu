@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
-import { MessageSquareText } from "lucide-react";
+import { MessageSquareText, X } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/api/endpoints";
 import type { BusinessType, ProfileResponse } from "@/api/types";
 import { FillDemoButton } from "@/components/ui/FillDemoButton";
 import { Notice } from "@/components/ui/Notice";
+import { Spinner } from "@/components/ui/Spinner";
 import { randomVisitConversation } from "@/lib/demoConversation";
 import { errorMessage } from "@/lib/errorMessage";
 import { EASE_OUT } from "@/lib/motion";
@@ -14,11 +15,20 @@ type ConversationImportProps = {
   /** Giro elegido, para que la conversación de prueba sea coherente con él. */
   business?: BusinessType;
   onProfile: (response: ProfileResponse) => void;
+  /** Notas del asistente sobre el último perfil (lo que falta confirmar, lo que supuso). */
+  notes: string[];
+  onDismissNotes: () => void;
 };
 
 const MIN_LENGTH = 20;
 
-export function ConversationImport({ businessType, business, onProfile }: ConversationImportProps) {
+export function ConversationImport({
+  businessType,
+  business,
+  onProfile,
+  notes,
+  onDismissNotes,
+}: ConversationImportProps) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,8 +86,9 @@ export function ConversationImport({ businessType, business, onProfile }: Conver
                   type="button"
                   onClick={extract}
                   disabled={busy || text.trim().length < MIN_LENGTH}
-                  className="pressable h-11 rounded-full bg-brand px-6 text-[14px] font-semibold text-white hover:bg-brand-hover disabled:opacity-40"
+                  className="pressable inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-[14px] font-semibold text-white hover:bg-brand-hover disabled:opacity-40"
                 >
+                  {busy && <Spinner />}
                   {busy ? "Leyendo la conversación…" : "Llenar el perfil"}
                 </button>
                 <span className="text-[12px] text-muted">
@@ -93,6 +104,29 @@ export function ConversationImport({ businessType, business, onProfile }: Conver
           </motion.div>
         )}
       </AnimatePresence>
+      {notes.length > 0 && (
+        <div className="mt-4">
+          <Notice
+            action={
+              <button
+                type="button"
+                onClick={onDismissNotes}
+                aria-label="Descartar las notas del asistente"
+                className="pressable -my-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-faint hover:bg-white/70 hover:text-ink"
+              >
+                <X size={15} />
+              </button>
+            }
+          >
+            <p className="text-ink">Notas del asistente: revísalas con el cliente</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4 font-normal">
+              {notes.map((note, i) => (
+                <li key={i}>{note}</li>
+              ))}
+            </ul>
+          </Notice>
+        </div>
+      )}
     </div>
   );
 }
