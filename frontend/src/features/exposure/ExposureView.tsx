@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { ZoneExposure } from "@/api/types";
 import { Card } from "@/components/ui/Card";
@@ -97,12 +97,12 @@ export function ExposureView() {
       )}
 
       {zones.length > 0 && (
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
           <Reveal index={1} className="xl:sticky xl:top-6">
             <Card className="p-5 sm:p-6">
               <h3 className="font-display text-[19px] font-bold tracking-[-0.01em]">Mapa</h3>
               <p className="mb-4 mt-0.5 text-[13.5px] text-muted">
-                Toca un punto para ver el distrito.
+                La Libertad por distrito: toca uno para verlo en la lista.
               </p>
               <ExposureMap zones={zones} selected={selected} onSelect={select} />
             </Card>
