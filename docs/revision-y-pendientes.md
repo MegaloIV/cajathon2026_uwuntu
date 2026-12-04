@@ -97,11 +97,13 @@ para la Caja, tiempo de recuperación—, **no en P(atraso) del escenario normal
 
 ## 4. Lo que falta
 
-### 4.1 Motor · [matias.md](backend/matias.md): 2 de 30
+### 4.1 Motor · [matias.md](backend/matias.md): completo
+
+Todos los pendientes de `matias.md` están hechos (04/12/2026). Solo quedan las preguntas abiertas para la Caja (valle y factor por producto), que no son código.
 
 | Pendiente | Tiempo | Qué necesita |
 | --- | --- | --- |
-| **La historia del estacional** | — | **Decisión, no código.** Ver la sección 3 |
+| ~~La historia del estacional~~ | decidido 04/12 | Presión de pago junto a `p_late`; ver la sección 3 |
 | ~~Propuestas de la entrevista del ciclo del negocio~~ | hecho 04/12 | `evaluation_month` es opcional, así que no rompe al frontend; el peso de la zona solo aplica en zonas agro o pesca |
 | ~~Contagio por rubro proveedor~~ | hecho 04/12 | Opción 1 de fuentes-datos-etl.md §2.7: `SUPPLIER_CONTAGION = 0.5` en `cash_flow.py` |
 | ~~Modelo bayesiano por giro × zona~~ | hecho 04/12 | Por sector del BCRP (no hay ingreso por zona): temporada y σ del ingreso, [fuentes-datos-etl.md §2.12](backend/fuentes-datos-etl.md#212-modelo-bayesiano-de-la-temporada-y-la-volatilidad-sector_seasonality_bayes-sector_income_volatility) |
@@ -111,7 +113,9 @@ para la Caja, tiempo de recuperación—, **no en P(atraso) del escenario normal
 - **Despliegue en el VPS**: Docker, Compose, `.env` descifrado, catálogo y Caddy con HTTPS.
 - ~~**`evaluation_month`** en los esquemas y en el prompt del agente~~: hecho el 04/12/2026.
 
-### 4.3 Frontend: 3 de 5 módulos sin pantalla
+### 4.3 Frontend: ~~3 de 5 módulos sin pantalla~~ hecho
+
+**Hecho (`4f651f3`, `ab5b71d`):** `modules.ts` declara los 5 módulos y las tres vistas de gerencia (planificación, cartera y exposición) están en `frontend/src/features/`, marcadas `managerOnly`. Lo que sigue es el estado al 03/12, como registro.
 
 El frontend entró a `main` en `e563894`. Tiene pantallas de **evaluación** (12 archivos) y
 **reprogramación** (3), con login y `AppShell`. Pero `frontend/src/components/shell/modules.ts`
@@ -167,14 +171,14 @@ User** marcado.
    arma un perfil con importes negativos, con los 12 meses sin ingreso o con un mes fuerte que
    además es sin ingreso, ahora recibe `ValueError`. En el repo solo había un caso (sección 2.3),
    pero conviene que cada quien revise lo suyo.
-2. **`estado.md` quedó desactualizado en dos puntos** por el frontend: dice *"Frontend: solo tiene
+2. ~~**`estado.md` quedó desactualizado en dos puntos** por el frontend~~ *(corregido el 04/12/2026)*: dice *"Frontend: solo tiene
    la estructura de carpetas, sin pantallas"*, y eso ya no es cierto para evaluación y
    reprogramación —aunque sí para las tres vistas de gerencia (4.3).
 3. **`SURPLUS_ALPHA`.** `.env.equipo` y `config.py` están en **0.40**, la regla del experto
    financiero. Si alguien generó su `.env` antes de `ed3ba32`, tiene 0.60 y su API corre con un
    límite más flojo que el documentado. **Regenerar el `.env` después de cada cambio en
    `.env.equipo`** ([entorno.md](entorno.md)).
-4. **Los 5 `xfail` estrictos** de `tests/demo/test_demo_cases.py` son los de la sección 3, y son
+4. ~~**Los 5 `xfail` estrictos**~~ *(quitados el 04/12/2026 con la decisión de la sección 3; ya no queda ningún `xfail` en el repo)* de `tests/demo/test_demo_cases.py` son los de la sección 3, y son
    los únicos que quedan en todo el repo. Son deuda visible a propósito, y son **estrictos**: si
    alguien los quita sin resolver la decisión CI se pone roja, y el día que la decisión se resuelva
    CI también avisa, porque pasarán a `XPASS`. Eso es lo que se busca: que nadie se olvide de quitar
