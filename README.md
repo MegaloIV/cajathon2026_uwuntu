@@ -222,6 +222,7 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 | `shock_analogs.py` | BCRP en los años análogos 1998, 2017 y 2023 | caída del ingreso por sector y escenario | Hecho |
 | `cenepred.py` | CENEPRED / SIGRID (escenario de riesgo FEN) + Overture Maps | exposición de cada zona según dónde están sus negocios | Hecho |
 | `zone_rainfall.py` | CHIRPS v3.0 (UCSB, 0.05°) | climatología 1991–2020 y lluvia de 1998, 2017 y 2023 por zona. Reemplaza a PISCO, que ahora pide login | Hecho |
+| `zone_rainfall_current.py` | CHIRPS v3.0 final y preliminar (UCSB) | lluvia de la temporada en curso por zona frente a lo normal y señal de "impacto confirmado por lluvia" (informativa) | Hecho, mensual |
 | `zone_monthly_risk.py` | Exposición × forma de la temporada de lluvias (CHIRPS; NASA POWER si falta) | riesgo por zona × mes | Hecho |
 | `supplier_links.py` | Tabla manual giro → proveedor + SUNAT + exposición | contagio por rubro proveedor | Hecho (el motor lo usa en `drop_by_scenario`) |
 | `synthetic_portfolio.py` | Catálogo real + informalidad de ComexPerú (ENAHO 2024) | cartera sintética de 600 créditos | Hecho |

@@ -4,6 +4,7 @@ from pydantic import Field
 
 from app.domain.contract import EnfenStatus
 from app.schemas.common import Month, OutputModel, Probability, Soles
+from app.schemas.rain import RainConfirmationModel
 
 
 class PlanningRow(OutputModel):
@@ -23,4 +24,11 @@ class PlanningResponse(OutputModel):
     enfen_status: EnfenStatus
     start: Month
     rows: list[PlanningRow]
+    rain_confirmations: dict[str, RainConfirmationModel] = Field(
+        default_factory=dict,
+        description="Lluvia de la temporada frente a lo normal (CHIRPS), por zona; solo las "
+        "zonas con dato. Informativa: no cambia `risk` ni las metas. Una zona con "
+        "`confirmed: true` tiene impacto confirmado por lluvia: contactar primero a sus "
+        "clientes. Vacío si no hay dato de la temporada",
+    )
     notices: list[str]

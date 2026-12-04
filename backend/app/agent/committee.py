@@ -149,6 +149,7 @@ class CommitteeFacts:
     sources: list[str]
     evaluation_month: int | None = None  # mes del año del ingreso evaluado; None: ingreso típico
     plan_b_effect: PlanBEffect | None = None  # solo si el plan B se ofrece
+    rain_signal: str | None = None  # lluvia de la temporada en la zona (CHIRPS), informativa
 
 
 def summarize(schedule: Schedule) -> ScheduleSummary:
@@ -265,6 +266,7 @@ def build_facts(
     is_demo: bool,
     zone_season_weight: float = 0.0,
     has_other_supplier: bool = False,
+    rain_signal: str | None = None,
 ) -> CommitteeFacts:
     """Junta las cifras del motor y de los catálogos; `ValueError` si falta el cronograma."""
     schedule = chosen_schedule(result, chosen)
@@ -296,9 +298,17 @@ def build_facts(
         chosen=summarize(schedule),
         fixed=summarize(chosen_schedule(result, "fixed")),
         early_warning=result.early_warning,
-        sources=data_sources(sector, enfen_source, is_demo, zone_season_weight, has_other_supplier),
+        sources=[
+            *data_sources(sector, enfen_source, is_demo, zone_season_weight, has_other_supplier),
+            *(
+                ["CHIRPS v3.0 (UCSB): lluvia de la temporada en curso frente a la normal 1991-2020"]
+                if rain_signal and not is_demo
+                else []
+            ),
+        ],
         evaluation_month=request.profile.evaluation_month,
         plan_b_effect=_plan_b_effect(result),
+        rain_signal=rain_signal,
     )
 
 
@@ -453,6 +463,8 @@ def _risk_paragraph(f: CommitteeFacts) -> str:
         )
         if f.plan_b_effect is not None:
             parts.append(_plan_b_effect_sentence(f.plan_b_effect))
+    if f.rain_signal:
+        parts.append(f.rain_signal)
     parts.append(f"Estado ENFEN vigente: {_enfen(f.enfen_status)} ({f.enfen_source}).")
     return " ".join(parts)
 
@@ -529,6 +541,8 @@ def build_user_message(f: CommitteeFacts) -> str:
         lines.append(
             f"- Alerta temprana ({f.early_warning.level}): {f.early_warning.recommendation}"
         )
+    if f.rain_signal:
+        lines.append(f"- Lluvia de la temporada: {f.rain_signal}")
     lines.append("- Fuentes: " + "; ".join(f.sources))
     return "\n".join(lines)
 

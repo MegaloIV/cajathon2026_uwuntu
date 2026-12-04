@@ -33,6 +33,7 @@ from app.schemas.common import (
     round_amount,
 )
 from app.schemas.profile import ClientProfileModel
+from app.schemas.rain import RainConfirmationModel
 
 
 class ScheduleRequest(InputModel):
@@ -93,9 +94,17 @@ class PlanBModel(EchoedOutputModel):
         description="Cuotas si el cliente acepta el plan B; mientras no acepte, rigen las del "
         "cronograma",
     )
+    rain_confirmation: RainConfirmationModel | None = Field(
+        default=None,
+        description="Lluvia de la temporada en la zona frente a lo normal (CHIRPS). Informativa: "
+        "no cambia las cuotas ni la oferta. Con `confirmed: true`, el asesor puede contactar "
+        "primero a este cliente. null si no hay dato de la temporada",
+    )
 
     @classmethod
-    def from_domain(cls, p: PlanB) -> "PlanBModel":
+    def from_domain(
+        cls, p: PlanB, rain_confirmation: RainConfirmationModel | None = None
+    ) -> "PlanBModel":
         return cls(
             trigger=p.trigger,
             zone=p.zone,
@@ -106,6 +115,7 @@ class PlanBModel(EchoedOutputModel):
                 PlannedInstallmentModel(month=m, amount=round_amount(x))
                 for m, x in p.installments_if_accepted
             ],
+            rain_confirmation=rain_confirmation,
         )
 
 
@@ -154,7 +164,9 @@ class ScheduleModel(EchoedOutputModel):
     )
 
     @classmethod
-    def from_domain(cls, c: Schedule) -> "ScheduleModel":
+    def from_domain(
+        cls, c: Schedule, rain_confirmation: RainConfirmationModel | None = None
+    ) -> "ScheduleModel":
         return cls(
             kind=c.kind,
             installments=[
@@ -168,7 +180,7 @@ class ScheduleModel(EchoedOutputModel):
             p_late_weighted=c.p_late_weighted,
             p_payment_pressure=c.p_payment_pressure,  # pyright: ignore[reportArgumentType]
             p_payment_pressure_weighted=c.p_payment_pressure_weighted,
-            plan_b=PlanBModel.from_domain(c.plan_b) if c.plan_b else None,
+            plan_b=PlanBModel.from_domain(c.plan_b, rain_confirmation) if c.plan_b else None,
             recovery_time_months=c.recovery_time_months,
         )
 
@@ -231,6 +243,7 @@ class SchedulesResponse(OutputModel):
         extra_notices: list[str],
         evaluation_id: UUID | None = None,
         cycle: BusinessCycleModel | None = None,
+        rain_confirmation: RainConfirmationModel | None = None,
     ) -> "SchedulesResponse":
         return cls(
             scenarios=r.scenarios,  # pyright: ignore[reportArgumentType]
@@ -238,7 +251,7 @@ class SchedulesResponse(OutputModel):
             early_warning=EarlyWarningModel.from_domain(r.early_warning)
             if r.early_warning
             else None,
-            schedules=[ScheduleModel.from_domain(c) for c in r.schedules],
+            schedules=[ScheduleModel.from_domain(c, rain_confirmation) for c in r.schedules],
             notices=[*r.notices, *extra_notices],
             compute_time_ms=elapsed_ms,
             evaluation_id=evaluation_id,

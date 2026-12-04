@@ -14,8 +14,11 @@ from app.api.deps import (
     ParametersDep,
     PortfolioDep,
     PortfolioNoticesDep,
+    RainConfirmationsDep,
 )
+from app.api.rain import rain_model
 from app.api.responses import FORBIDDEN, error
+from app.datasets.zone_rainfall_current import rain_for
 from app.domain.planning import plan_zones as plan
 from app.schemas.common import CatalogId, RequestMonth
 from app.schemas.planning import PlanningResponse, PlanningRow
@@ -39,6 +42,7 @@ def plan_zones(
     p: ParametersDep,
     data_notices: DataNoticesDep,
     portfolio_notices: PortfolioNoticesDep,
+    rain: RainConfirmationsDep,
     start: Annotated[
         RequestMonth | None, Query(description="Primer mes; por defecto, el actual")
     ] = None,
@@ -48,7 +52,9 @@ def plan_zones(
     """Riesgo por zona × mes, cartera expuesta y ajuste sugerido de metas y cobranza.
 
     Usa la cartera vigente y el estado ENFEN actual. Las fórmulas de metas y cobranza
-    son supuestos a calibrar con la Caja.
+    son supuestos a calibrar con la Caja. `rain_confirmations` agrega, por zona, la lluvia
+    de la temporada frente a lo normal (CHIRPS): es informativa y no cambia `risk` ni las
+    metas.
     """
     if start is None:
         today = datetime.now(tz=_LIMA)
@@ -60,6 +66,13 @@ def plan_zones(
     loans = [loan for loan in portfolio if zone is None or loan.zone == zone]
     year, month = (int(x) for x in start.split("-"))
     rows = plan(loans, current_status, ctx, p, date(year, month, 1), months)
+    rain_day = datetime.now(tz=_LIMA).date()
+    signals = {
+        z: model
+        for z in sorted(ctx.zone_exposure)
+        if (zone is None or z == zone)
+        and (model := rain_model(rain_for(rain, z, rain_day))) is not None
+    }
     return PlanningResponse(
         enfen_status=current_status,
         start=start,
@@ -75,6 +88,7 @@ def plan_zones(
             for r in rows
             if zone is None or r.zone == zone
         ],
+        rain_confirmations=signals,
         notices=[
             "Metas y cobranza: fórmulas propuestas, a calibrar con la Caja.",
             *portfolio_notices,
