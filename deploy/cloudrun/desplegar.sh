@@ -27,8 +27,14 @@ trap 'rm -rf "$WORK"' EXIT
 
 gc() { gcloud --project "$GCP_PROJECT" "$@"; }
 
+# La URL con el número del proyecto (<servicio>-<número>.<región>.run.app): es la que va
+# en FRONTEND_ORIGIN, así que es la que se usa y se entrega. Cloud Run da además otra con
+# un hash, que funciona igual pero no pasa el CORS de la API.
 service_url() {
-  gc run services describe "$1" --region "$REGION" --format='value(status.url)'
+  gc run services describe "$1" --region "$REGION" --format=json |
+    python3 -c 'import json, sys
+urls = json.loads(json.load(sys.stdin)["metadata"]["annotations"]["run.googleapis.com/urls"])
+print(urls[0])'
 }
 
 deploy_api() {
