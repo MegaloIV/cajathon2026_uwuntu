@@ -170,13 +170,40 @@ def adjust_early_warning(
     return adjusted, reasons
 
 
+# Margen para preferir la cuota fija: más que el ruido de la simulación (con 4 000 trayectorias,
+# unos ±0.5 puntos), para no saltar de un cronograma a otro por una diferencia que no es real.
+FIXED_PREFERENCE_MARGIN = 0.02
+
+
+def fixed_is_safer(fixed: Schedule, seasonal: Schedule) -> bool:
+    """La cuota fija atrasa claramente menos y no deja al cliente con más presión de pago.
+
+    Pasa sobre todo cuando el crédito supera la capacidad de pago: ningún cronograma lo
+    salva, y repartir por temporada no baja el atraso.
+    """
+    margin = FIXED_PREFERENCE_MARGIN
+    return (
+        fixed.p_late_weighted < seasonal.p_late_weighted - margin
+        and fixed.p_payment_pressure_weighted <= seasonal.p_payment_pressure_weighted + margin
+    )
+
+
 def recommended_schedule(result: ScheduleResult) -> Schedule:
-    """El estacional con plan B si hay plan B que ofrecer; si no, el estacional."""
+    """El estacional con plan B si hay plan B que ofrecer; si no, el estacional.
+
+    Si la cuota fija es claramente más segura (`fixed_is_safer`), la cuota fija: el estacional
+    se recomienda para bajar el riesgo, no por ser estacional.
+    """
     by_kind = {s.kind: s for s in result.schedules}
     reserve = by_kind.get("seasonal_plan_b")
     if reserve is not None and reserve.plan_b is not None:
-        return reserve
-    return by_kind.get("seasonal") or result.schedules[0]
+        candidate = reserve
+    else:
+        candidate = by_kind.get("seasonal") or result.schedules[0]
+    fixed = by_kind.get("fixed")
+    if fixed is not None and fixed_is_safer(fixed, candidate):
+        return fixed
+    return candidate
 
 
 def advisor_summary(
@@ -191,7 +218,7 @@ def advisor_summary(
     """
     schedule = recommended_schedule(result)
     figures = summarize(schedule)
-    name = KIND_NAMES[schedule.kind]
+    name = "de " + KIND_NAMES["fixed"] if schedule.kind == "fixed" else KIND_NAMES[schedule.kind]
     p_late = schedule.p_late_weighted
     reasons: list[str] = []
     light: TrafficLight = "green"
@@ -216,6 +243,11 @@ def advisor_summary(
             "Se consideró 1 evento que baja el ingreso del negocio."
             if n_events == 1
             else f"Se consideraron {n_events} eventos que bajan el ingreso del negocio."
+        )
+    if schedule.kind == "fixed":
+        reasons.append(
+            "Se recomienda la cuota fija: con este monto, el cronograma estacional no baja el "
+            "riesgo de atraso."
         )
     decision = _DECISIONS[light]
     if finding is not None and finding.decline:

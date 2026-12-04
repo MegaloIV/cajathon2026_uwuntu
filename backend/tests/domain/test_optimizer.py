@@ -65,12 +65,24 @@ def test_seasonal_follows_the_season(ctx, parameters, shoemaker_request):
     assert st[[0, 1, 2]].mean() > st[[5, 7, 8]].mean()
 
 
-def test_fixed_preserves_more_savings_in_normal_scenario(ctx, parameters, shoemaker_request):
+def test_seasonal_keeps_as_much_savings_as_fixed(ctx, parameters, shoemaker_request):
     res = generate_schedules(shoemaker_request, "inactive", ctx, parameters)
     fixed, st = res.schedules[0], res.schedules[1]
-    # Cobrar más al inicio de la campaña deja menos ahorro con el estacional.
+    # Con la caja acumulada, el estacional ya no cobra de más al inicio de la campaña (antes
+    # quedaba en 0.030 frente al 0.004 del fijo).
     assert fixed.p_late["normal"] == pytest.approx(0.004)
-    assert st.p_late["normal"] == pytest.approx(0.030)
+    assert st.p_late["normal"] <= fixed.p_late["normal"]
+
+
+def test_over_capacity_does_not_load_the_first_strong_month(ctx, parameters, shoemaker_request):
+    # Crédito que supera la capacidad, empezando en el mes fuerte: la primera cuota no puede
+    # ser la más alta ni pasar de lo que entra en promedio ese mes.
+    profile = replace(shoemaker_request.profile, typical_monthly_income=3_000.0)
+    req = replace(shoemaker_request, profile=profile)
+    fixed, st, _ = generate_schedules(req, "alert", ctx, parameters).schedules
+    first = st.installments[0][1]
+    assert first <= max(c for _, c, _ in st.installments[1:])
+    assert first < 2 * fixed.installments[0][1]
 
 
 def test_changing_enfen_changes_probabilities(ctx, parameters, shoemaker_request):

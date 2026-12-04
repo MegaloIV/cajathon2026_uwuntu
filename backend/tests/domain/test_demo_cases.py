@@ -52,10 +52,10 @@ def test_demo_story(demo_case):
     fixed, seasonal, reserve = result.schedules
     assert not any("supera la capacidad de pago" in notice for notice in result.notices)
     if name == "shoemaker":
-        assert reserve.plan_b is not None
-        assert (
-            reserve.p_payment_pressure["strong_nino"] < seasonal.p_payment_pressure["strong_nino"]
-        )
+        # Con la caja acumulada, el plan B ya no baja la presión de pago en un Niño fuerte: no
+        # se ofrece (los casos de la panadería y las confecciones sí lo traen).
+        assert reserve.plan_b is None
+        assert PLAN_B_NOT_OFFERED_NOTICE in result.notices
         # El fijo acumula más ahorro al cobrar menos al inicio de la campaña.
         assert seasonal.p_late["normal"] > fixed.p_late["normal"]
         assert result.early_warning is not None
@@ -93,7 +93,7 @@ def test_demo_story(demo_case):
 EXPECTED = {
     "shoemaker": (
         [2120, 2260, 2044, 1169, 1341, 635, 1254, 645, 648, 1164, 1345, 2123],
-        [[0.0, 0.01, 0.17, 0.54], [0.01, 0.08, 0.38, 0.71], [0.01, 0.06, 0.3, 0.63]],
+        [[0.0, 0.01, 0.17, 0.54], [0.01, 0.08, 0.38, 0.71], [0.01, 0.08, 0.38, 0.71]],
         [14500, 14500, 14500],
         [6, 5, 5],
     ),
@@ -104,14 +104,14 @@ EXPECTED = {
         [6, 4, 4],
     ),
     "retail": (
-        [1255, 579, 1263, 1132, 1522, 557, 2296, 1272, 962, 942, 1145, 1172],
-        [[0.08, 0.1, 0.12, 0.14], [0.07, 0.09, 0.09, 0.12], [0.07, 0.09, 0.09, 0.12]],
+        [941, 579, 1263, 1132, 1522, 557, 2296, 1272, 1146, 1146, 1145, 1172],
+        [[0.08, 0.1, 0.12, 0.14], [0.05, 0.05, 0.06, 0.07], [0.05, 0.05, 0.06, 0.07]],
         [12000, 12000, 12000],
         [6, 7, 7],
     ),
     "tourism": (
-        [650, 391, 240, 391, 391, 391, 391, 391, 391, 391, 391, 238],
-        [[0.01, 0.01, 0.01, 0.01], [0.02, 0.02, 0.02, 0.02], [0.02, 0.02, 0.02, 0.02]],
+        [391, 391, 240, 391, 391, 685, 391, 391, 391, 391, 391, 238],
+        [[0.01, 0.01, 0.01, 0.01], [0.01, 0.01, 0.01, 0.01], [0.01, 0.01, 0.01, 0.01]],
         [4000, 4000, 4000],
         [6, 6, 6],
     ),

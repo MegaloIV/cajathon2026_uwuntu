@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [El cronograma recomendado puede ser la cuota fija](#2026-12-04-el-cronograma-recomendado-puede-ser-la-cuota-fija) | Informativo (frontend ya adaptado) |
 | 04/12/2026 | [`POST /profile` también llena el crédito, las centrales y el giro](#2026-12-04-post-profile-también-llena-el-crédito-las-centrales-y-el-giro) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [La explicación y el sustento llegan a trozos (streaming)](#2026-12-04-la-explicación-y-el-sustento-llegan-a-trozos-streaming) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Id real del crédito en la cobranza prioritaria](#2026-12-04-id-real-del-crédito-en-la-cobranza-prioritaria) | Nuevo (frontend ya adaptado) |
@@ -51,6 +52,14 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 ---
 
+
+## 2026-12-04: El cronograma recomendado puede ser la cuota fija
+
+**Informativo: el frontend ya está adaptado** (`src/api/schema.d.ts`, `EvaluationView.tsx` abre la evaluación en `summary.recommended_schedule`). La forma de la respuesta no cambia.
+
+- **Motor:** el cronograma estacional ahora cuida también la **caja acumulada**: no carga la cuota alta en el primer mes fuerte, cuando el cliente todavía no tiene nada ahorrado. En los créditos que superan la capacidad de pago, el estacional ya no atrasa más que el fijo (zapatero de la demo: 16 % → 8 %, fijo 8 %). En los casos sanos no cambia nada.
+- **`summary.recommended_schedule`** puede ser **`fixed`** (el tipo ya lo permitía): pasa cuando la cuota fija atrasa claramente menos (2 puntos o más) y no deja más presión de pago. El resumen lo explica en `reasons`.
+- **`recommended_kind`** del historial (`GET /evaluations`) ahora sale del resumen guardado, y también puede ser `fixed`. En evaluaciones sin resumen sigue la regla anterior.
 
 ## 2026-12-04: `POST /profile` también llena el crédito, las centrales y el giro
 

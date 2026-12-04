@@ -134,7 +134,7 @@ class EvaluationSummary:
     region: str
     amount: float | None
     term_months: int | None
-    recommended_kind: Literal["seasonal", "seasonal_plan_b"]
+    recommended_kind: Literal["fixed", "seasonal", "seasonal_plan_b"]
     p_late_weighted: float | None  # del cronograma recomendado
     plan_b_status: PlanBStatus
     has_plan_b_offer: bool
@@ -261,8 +261,10 @@ where e.id = %s
 
 # Historial: el nombre y la agencia del asesor salen de `perfiles` (left join: sin perfil o
 # sin nombre, null). La API se conecta directo a Postgres (sin RLS), así que puede leerlos.
-# El cronograma recomendado es `seasonal_plan_b` si trae oferta de plan B y, si
-# no, `seasonal` (como lo elige el frontend). Monto y plazo salen de la solicitud guardada.
+# El cronograma recomendado es el que guardó la API en el resumen del asesor
+# (`summary.recommended_schedule`, puede ser `fixed`); en evaluaciones sin resumen,
+# `seasonal_plan_b` si trae oferta de plan B y, si no, `seasonal`. Monto y plazo salen de la
+# solicitud guardada.
 # Se pide una fila de más para saber si hay otra página.
 _LIST = """
 select e.id, e.created_at, e.advisor_id, e.business_type_id, b.name, e.zone_id, z.name,
@@ -271,14 +273,14 @@ select e.id, e.created_at, e.advisor_id, e.business_type_id, b.name, e.zone_id, 
             then (e.request ->> 'amount')::float8 end,
        case when jsonb_typeof(e.request -> 'term_months') = 'number'
             then (e.request ->> 'term_months')::float8::integer end,
-       case when offer.has_offer then 'seasonal_plan_b' else 'seasonal' end,
+       rec.kind,
        (select case when jsonb_typeof(s -> 'p_late_weighted') = 'number'
                     then (s ->> 'p_late_weighted')::float8 end
         from jsonb_array_elements(
                case when jsonb_typeof(e.response -> 'schedules') = 'array'
                     then e.response -> 'schedules' else '[]'::jsonb end
              ) s
-        where s ->> 'kind' = case when offer.has_offer then 'seasonal_plan_b' else 'seasonal' end
+        where s ->> 'kind' = rec.kind
         limit 1),
        e.plan_b_status, offer.has_offer, e.demo_data,
        nullif(btrim(p.nombre), ''), nullif(btrim(p.agencia), '')
@@ -290,6 +292,15 @@ cross join lateral (
   select jsonb_path_exists(e.response, '$.schedules[*] ? (@.plan_b.type() == "object")')
          as has_offer
 ) offer
+cross join lateral (
+  select case
+           when e.response -> 'summary' ->> 'recommended_schedule'
+                in ('fixed', 'seasonal', 'seasonal_plan_b')
+             then e.response -> 'summary' ->> 'recommended_schedule'
+           when offer.has_offer then 'seasonal_plan_b'
+           else 'seasonal'
+         end as kind
+) rec
 where (%(advisor_id)s::uuid is null or e.advisor_id = %(advisor_id)s::uuid)
   and (%(region)s::text is null or z.region = %(region)s::text)
   and (%(zone_id)s::text is null or e.zone_id = %(zone_id)s::text)

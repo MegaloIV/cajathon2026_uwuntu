@@ -3,7 +3,8 @@
 Se optimiza en el escenario normal (factores internos). El Niño entra solo en
 el plan B (entrevista con el mentor, STACK.md §6.2).
 
-Variables: c_1..c_T (cuotas) y s (holgura mínima). Objetivo: maximizar s.
+Variables: c_1..c_T (cuotas), s (holgura mínima del mes) y u (holgura mínima de la caja
+acumulada). Objetivo: maximizar s + u.
 
     VP(c) ≥ VP(fijo)                        la Caja no pierde valor
     c_t ≤ cuantil_ε(excedente_t)            cuota pagable
@@ -13,6 +14,12 @@ Variables: c_1..c_T (cuotas) y s (holgura mínima). Objetivo: maximizar s.
     c_t = 0  |  c_t = intereses del mes     gracia total | parcial
     Σ c ≤ (1 + tope) · Σ fijo               costo acotado
     c_t + s ≤ cuantil_ε(excedente_t)        en meses con ingreso
+    Σ_{τ≤t} c_τ + u ≤ cuantil_ε(Σ_{τ≤t} excedente_τ)   caja acumulada, todos los meses
+
+La segunda holgura evita cargar la cuota alta en el primer mes fuerte, cuando todavía no
+hay nada ahorrado: sin ella, el estacional podía atrasar más que el fijo en los créditos
+que superan la capacidad de pago (el optimizador solo miraba cada mes por separado).
+Sin límite de cuota pagable (capacity, free), las dos holguras usan la media.
 
 Si no hay solución, se relaja en este orden y siempre se avisa: ε por pasos;
 solo la regla de capacidad (α); sin límites de pago (con el monto máximo
@@ -136,28 +143,47 @@ def _solve(
     if np.any(ub < lb):
         return None
 
-    # x = [c_1..c_T, s]; minimizar −s
-    obj = np.zeros(t + 1)
-    obj[-1] = -1.0
+    # x = [c_1..c_T, s, u]: s es la holgura del mes y u la de la caja acumulada.
+    # Minimizar −(s + u). Van separadas: si compartieran una sola, cuando el último mes es el
+    # único que limita (excedente negativo en todo el plazo) convendría adelantar el pago para
+    # bajar los intereses, y saldría una primera cuota enorme.
+    n = t + 2
+    obj = np.zeros(n)
+    obj[t:] = -1.0
     rows = [
-        np.append(-d, 0.0),  # −VP(c) ≤ −VP(fijo)
-        np.append(np.ones(t), 0.0),  # Σc ≤ tope
+        np.append(-d, [0.0, 0.0]),  # −VP(c) ≤ −VP(fijo)
+        np.append(np.ones(t), [0.0, 0.0]),  # Σc ≤ tope
     ]
     rhs = [
         -float(d @ fixed_installments),
         (1 + p.total_cost_cap) * float(fixed_installments.sum()) - CENT * t,
     ]
     for i in np.flatnonzero(has_income):
-        row = np.zeros(t + 1)
+        row = np.zeros(n)
         row[i] = 1.0
-        row[-1] = 1.0
+        row[t] = 1.0
         rows.append(row)
         rhs.append(float(q[i]))
+    # Caja acumulada: lo pagado hasta el mes t no supera lo que entró hasta t. Sin esto, la
+    # cuota alta podía caer en el primer mes fuerte, cuando aún no hay nada ahorrado.
+    cumulative = np.cumsum(normal_surplus, axis=1)
+    if limits == "payable" and epsilon is not None:
+        q_cumulative = np.quantile(cumulative, epsilon, axis=0)
+    else:
+        q_cumulative = cumulative.mean(axis=0)
+    if has_income.any():
+        for i in range(t):
+            row = np.zeros(n)
+            row[: i + 1] = 1.0
+            row[t + 1] = 1.0
+            rows.append(row)
+            rhs.append(float(q_cumulative[i]))
 
     a_eq = b_eq = None
     if grace is not None and grace.kind == "partial":
         amount = float(d @ fixed_installments)
         a_eq, b_eq = _interest_only_rows(amount, annual_rate, grace.mask)
+        a_eq = np.hstack([a_eq, np.zeros((a_eq.shape[0], 1))])
 
     s_bounds = (None, None) if has_income.any() else (0.0, 0.0)
     res = linprog(
@@ -169,7 +195,7 @@ def _solve(
         bounds=[
             (float(lo), None if np.isinf(hi) else float(hi)) for lo, hi in zip(lb, ub, strict=True)
         ]
-        + [s_bounds],
+        + [s_bounds, s_bounds],
         method="highs",
     )
     if res.status != 0:

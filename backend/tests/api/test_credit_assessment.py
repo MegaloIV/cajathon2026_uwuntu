@@ -13,8 +13,9 @@ from app.api.credit_assessment import (
     bureau_finding,
     events_for_committee,
     p_late_light,
+    recommended_schedule,
 )
-from app.domain.contract import EarlyWarning
+from app.domain.contract import EarlyWarning, Schedule, ScheduleResult
 from app.main import create_app
 from app.schemas.schedules import (
     MAX_EXPECTED_EVENTS,
@@ -276,3 +277,44 @@ def test_events_for_committee_only_keep_months_inside_the_term(valid_payload):
     event = {**EVENT, "start_month": "2027-12", "duration_months": 3}
     request = ScheduleRequest.model_validate({**valid_payload, "expected_events": [event]})
     assert events_for_committee(request) == ["evento: -50 % de ingresos en diciembre de 2027"]
+
+
+def _schedule(kind, p_late: float, pressure: float) -> Schedule:
+    return Schedule(
+        kind=kind,
+        installments=[("2027-01", 100.0, False)],
+        grace_period=None,
+        lender_pv=100.0,
+        client_total_cost=100.0,
+        p_late={},
+        p_late_weighted=p_late,
+        plan_b=None,
+        p_payment_pressure_weighted=pressure,
+    )
+
+
+@pytest.mark.parametrize(
+    ("fixed", "seasonal", "expected"),
+    [
+        # El estacional atrasa más y no baja la presión: se recomienda la cuota fija.
+        ((0.33, 0.93), (0.47, 0.92), "fixed"),
+        # Diferencia dentro del ruido de la simulación: se queda el estacional.
+        ((0.079, 0.81), (0.089, 0.76), "seasonal"),
+        # El fijo atrasa menos pero aprieta mucho más mes a mes: se queda el estacional.
+        ((0.05, 0.60), (0.10, 0.20), "seasonal"),
+        ((0.0, 0.11), (0.0, 0.02), "seasonal"),
+    ],
+)
+def test_recommends_fixed_only_when_it_is_clearly_safer(fixed, seasonal, expected):
+    result = ScheduleResult(
+        scenarios={},
+        enfen_status="alert",
+        early_warning=None,
+        schedules=[
+            _schedule("fixed", *fixed),
+            _schedule("seasonal", *seasonal),
+            _schedule("seasonal_plan_b", *seasonal),
+        ],
+        notices=[],
+    )
+    assert recommended_schedule(result).kind == expected

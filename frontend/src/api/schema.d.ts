@@ -620,7 +620,7 @@ export interface components {
             recommendation: string;
             /**
              * Recommended Schedule
-             * @description seasonal_plan_b si hay plan B que ofrecer; si no, seasonal
+             * @description seasonal_plan_b si hay plan B que ofrecer; si no, seasonal. fixed si la cuota fija atrasa claramente menos (2 puntos o más) sin más presión de pago
              * @enum {string}
              */
             recommended_schedule: "fixed" | "seasonal" | "seasonal_plan_b";
@@ -1176,10 +1176,10 @@ export interface components {
             term_months: number | null;
             /**
              * Recommended Kind
-             * @description Cronograma recomendado: seasonal_plan_b si trae oferta de plan B y, si no, seasonal
+             * @description Cronograma recomendado, el del resumen del asesor (puede ser fixed si la cuota fija atrasa claramente menos). En evaluaciones sin resumen: seasonal_plan_b si trae oferta de plan B y, si no, seasonal
              * @enum {string}
              */
-            recommended_kind: "seasonal" | "seasonal_plan_b";
+            recommended_kind: "fixed" | "seasonal" | "seasonal_plan_b";
             /**
              * P Late Weighted
              * @description Probabilidad de atraso ponderada del cronograma recomendado

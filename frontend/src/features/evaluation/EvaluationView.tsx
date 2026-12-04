@@ -227,9 +227,12 @@ export function EvaluationView() {
       setResult(response);
       setEvaluationInUrl(response.evaluation_id ?? null); // al recargar, se abre en el historial
       setSentRequest(body);
-      const firstKind = response.schedules.some((s) => s.kind === "seasonal_plan_b" && s.plan_b)
-        ? "seasonal_plan_b"
-        : "seasonal";
+      // El que recomienda la API (puede ser la cuota fija si el estacional no baja el atraso).
+      const firstKind =
+        response.summary?.recommended_schedule ??
+        (response.schedules.some((s) => s.kind === "seasonal_plan_b" && s.plan_b)
+          ? "seasonal_plan_b"
+          : "seasonal");
       setChosenKind(firstKind);
       // La IA tarda segundos: el sustento y la explicación del cronograma que se muestra primero
       // empiezan a escribirse ya, para que al abrirlos estén avanzados o listos.

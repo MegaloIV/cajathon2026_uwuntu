@@ -88,9 +88,10 @@ class EvaluationSummaryModel(OutputModel):
     region: str
     amount: float | None = Field(description="Monto en soles; null si no se pudo leer")
     term_months: int | None = Field(description="Plazo en meses; null si no se pudo leer")
-    recommended_kind: Literal["seasonal", "seasonal_plan_b"] = Field(
-        description="Cronograma recomendado: seasonal_plan_b si trae oferta de plan B y, si "
-        "no, seasonal"
+    recommended_kind: Literal["fixed", "seasonal", "seasonal_plan_b"] = Field(
+        description="Cronograma recomendado, el del resumen del asesor (puede ser fixed si la "
+        "cuota fija atrasa claramente menos). En evaluaciones sin resumen: seasonal_plan_b si "
+        "trae oferta de plan B y, si no, seasonal"
     )
     p_late_weighted: Probability | None = Field(
         description="Probabilidad de atraso ponderada del cronograma recomendado"

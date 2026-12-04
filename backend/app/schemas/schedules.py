@@ -221,7 +221,8 @@ class AdvisorSummaryModel(OutputModel):
     )
     recommendation: str = Field(description="Una frase, lista para mostrar")
     recommended_schedule: ScheduleType = Field(
-        description="seasonal_plan_b si hay plan B que ofrecer; si no, seasonal"
+        description="seasonal_plan_b si hay plan B que ofrecer; si no, seasonal. fixed si la "
+        "cuota fija atrasa claramente menos (2 puntos o más) sin más presión de pago"
     )
     min_installment: Soles = Field(description="Cuota más baja, fuera del período de gracia")
     max_installment: Soles = Field(description="Cuota más alta")
