@@ -10,7 +10,7 @@ import { SCENARIO_LABEL, SCHEDULE_LABEL } from "./labels";
 
 type PortfolioLateProps = { scenario: Scenario };
 
-const percent = (fraction: number) => `${(fraction * 100).toFixed(1).replace(".", ",")} %`;
+const percent = (fraction: number) => `${(fraction * 100).toFixed(1)} %`;
 
 /** Atraso esperado de la cartera con cada cronograma, en el escenario más probable. */
 export function PortfolioLate({ scenario }: PortfolioLateProps) {
@@ -56,7 +56,7 @@ export function PortfolioLate({ scenario }: PortfolioLateProps) {
               <span className="block h-10 w-32 animate-pulse rounded-full bg-sunken" aria-hidden />
             ) : saved > 0.0005 ? (
               <>
-                −{(saved * 100).toFixed(1).replace(".", ",")}
+                −{(saved * 100).toFixed(1)}
                 <span className="ml-1 text-[18px] font-semibold text-muted">puntos de atraso</span>
               </>
             ) : (

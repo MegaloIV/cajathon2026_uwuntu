@@ -65,6 +65,12 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
   const pressure = paymentPressure(selected);
   const fixedPressure = fixed ? paymentPressure(fixed) : null;
   const byScenario = measure === "late" ? selected.p_late : (pressure?.byScenario ?? null);
+  // Si al cliente le alcanza todos los meses, el optimizador deja la misma cuota que la fija.
+  const sameAsFixed =
+    selected.kind !== "fixed" &&
+    fixed !== undefined &&
+    installments.length === fixed.installments.length &&
+    installments.every((i, n) => Math.abs(i.amount - fixed.installments[n].amount) < 0.5);
 
   return (
     <PrintArea id={PRINT_ID} title={`Simulación de cronograma · ${SCHEDULE_LABEL[selected.kind]}`}>
@@ -87,6 +93,12 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
             <p className="mt-3 text-[13px] text-muted">
               Sin plan B para este crédito: la zona no tiene riesgo alto o el plan B no reduce la
               presión de pago en un Niño fuerte frente al cronograma estacional.
+            </p>
+          )}
+          {sameAsFixed && (
+            <p className="mt-3 text-[13px] text-muted">
+              Aquí coincide con la cuota fija: al cliente le alcanza para pagarla todos los meses,
+              también en la temporada floja.
             </p>
           )}
           {planB && (

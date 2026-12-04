@@ -296,9 +296,9 @@ export function PlanningView() {
           <Reveal index={1}>
             <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
               <Stat
-                label="Zonas con riesgo alto"
+                label="Zonas con algún mes de riesgo alto"
                 value={String(summary.highZones)}
-                detail={`de ${matrix.length} en la vista`}
+                detail={`de ${matrix.length} en la vista, por la lluvia de cada mes`}
                 warning={summary.highZones > 0}
               />
               <Stat

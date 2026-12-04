@@ -35,10 +35,7 @@ export function ScheduleResultCard({ result, fixed, best }: ScheduleResultCardPr
       <div className="mt-5 flex justify-center">
         <Gauge value={Math.min(1, result.pct_late * 4)} size={170} thickness={16}>
           <p className="tnum font-display text-[30px] font-bold leading-none tracking-[-0.03em]">
-            <AnimatedNumber
-              value={result.pct_late * 100}
-              format={(n) => `${n.toFixed(1).replace(".", ",")} %`}
-            />
+            <AnimatedNumber value={result.pct_late * 100} format={(n) => `${n.toFixed(1)} %`} />
           </p>
           <p className="mt-1 text-[12.5px] text-muted">de la cartera en atraso</p>
         </Gauge>
@@ -51,7 +48,7 @@ export function ScheduleResultCard({ result, fixed, best }: ScheduleResultCardPr
         <p className="mt-2 text-center text-[12.5px] text-muted">
           {Math.abs(lateGap) < 0.0005
             ? "Igual que la cuota fija"
-            : `${lateGap < 0 ? "−" : "+"}${(Math.abs(lateGap) * 100).toFixed(1).replace(".", ",")} puntos frente a la cuota fija`}
+            : `${lateGap < 0 ? "−" : "+"}${(Math.abs(lateGap) * 100).toFixed(1)} puntos frente a la cuota fija`}
         </p>
       )}
 

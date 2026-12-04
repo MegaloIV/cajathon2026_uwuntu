@@ -20,7 +20,9 @@ export function InstallmentTable({ installments, graceMonths = [] }: Installment
           {installments.map((installment, index) => (
             <tr key={installment.month} className="border-t border-sep">
               <td className="px-4 py-2.5 text-muted">{index + 1}</td>
-              <td className="px-4 py-2.5 capitalize">{formatMonthLong(installment.month)}</td>
+              <td className="px-4 py-2.5 first-letter:uppercase">
+                {formatMonthLong(installment.month)}
+              </td>
               <td className="px-4 py-2.5 font-semibold">{formatSolesCents(installment.amount)}</td>
               <td className="px-4 py-2.5">
                 {graceMonths.includes(installment.month) && !installment.interest_only && (
