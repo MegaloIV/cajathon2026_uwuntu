@@ -20,7 +20,7 @@ export function NumberField({
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold">{label}</span>
-      <span className="tnum flex h-12 items-center gap-1 rounded-full bg-sunken px-5 text-[16px] font-semibold ring-brand transition-shadow focus-within:ring-2">
+      <span className="tnum flex h-12 items-center gap-1 rounded-full bg-sunken px-5 text-[16px] font-semibold field">
         <input
           type="number"
           min={min}

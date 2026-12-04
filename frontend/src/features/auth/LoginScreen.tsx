@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { CrediflowLogo } from "@/components/CrediflowLogo";
 import { Logo } from "@/components/Logo";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { EASE_IN_OUT, EASE_OUT } from "@/lib/motion";
-import { SeasonWave } from "./SeasonWave";
+import { GrowthChart } from "./GrowthChart";
 import { useAuth } from "./useAuth";
 
 const FULL = "M0 0 H100 C100 20 100 40 100 58 C100 76 100 90 100 100 H0 Z";
@@ -73,27 +74,10 @@ export function LoginScreen({ afterIntro }: { afterIntro: boolean }) {
           >
             <Logo className="w-[170px]" />
           </motion.div>
-          <div className="my-10 max-w-[520px]">
-            <motion.h1
-              className="text-balance font-display text-[42px] font-bold leading-[0.98] tracking-[-0.03em] sm:text-[58px]"
-              initial={{ opacity: 0, y: reduced ? 0 : 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={enter(0.06)}
-            >
-              La cuota sube y baja con el negocio
-            </motion.h1>
-            <motion.p
-              className="mt-5 max-w-[42ch] text-[16px] leading-relaxed text-white/90"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={enter(0.14)}
-            >
-              Se evalúa en la visita, se conversa con el cliente y nunca se impone. Si llueve
-              fuerte, el plan B ya está pactado.
-            </motion.p>
-            <div className="mt-10">
-              <SeasonWave delay={base + 0.6} />
-            </div>
+          <div className="my-12 w-full max-w-[460px] lg:pr-10">
+            <h1 className="sr-only">Crediflow</h1>
+            <CrediflowLogo tone="onRed" animated alive delay={base + 0.35} className="w-full" />
+            <GrowthChart delay={base + 1.4} className="mt-12 w-full" />
           </div>
           <motion.p
             className="text-[12.5px] text-white/80"
@@ -129,12 +113,12 @@ export function LoginScreen({ afterIntro }: { afterIntro: boolean }) {
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="username"
                 placeholder="rquispe@cajatrujillo.com.pe"
-                className="h-14 w-full rounded-full bg-sunken px-5 text-[15.5px] outline-none ring-brand transition-shadow placeholder:text-faint focus:ring-2"
+                className="h-14 w-full rounded-full bg-sunken px-5 text-[15.5px] outline-none field placeholder:text-faint"
               />
             </label>
             <label className="mt-4 block">
               <span className="mb-2 block px-5 text-[13px] font-semibold">Contraseña</span>
-              <span className="flex h-14 items-center rounded-full bg-sunken pl-5 pr-2 ring-brand transition-shadow focus-within:ring-2">
+              <span className="flex h-14 items-center rounded-full bg-sunken pl-5 pr-2 field">
                 <input
                   type={showPassword ? "text" : "password"}
                   value={password}

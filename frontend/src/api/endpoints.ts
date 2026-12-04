@@ -12,6 +12,7 @@ import type {
   ProfileResponse,
   RestructuringRequest,
   RestructuringResponse,
+  ScenariosResponse,
   Schedule,
   ScheduleRequest,
   SchedulesResponse,
@@ -22,6 +23,7 @@ export const api = {
   businessTypes: () => request<BusinessType[]>("/catalogs/business-types"),
   zones: () => request<Zone[]>("/catalogs/zones"),
   enfenStatus: () => request<EnfenStatus>("/enfen/status"),
+  scenarios: () => request<ScenariosResponse>("/scenarios"),
   extractProfile: (conversation: string, businessType?: string) =>
     request<ProfileResponse>("/profile", {
       method: "POST",

@@ -18,6 +18,7 @@ export type PlanBState = Schemas["PlanBStateResponse"];
 export type PlanBAction = Schemas["PlanBActionRequest"]["action"];
 export type PlanBStatus = PlanBState["status"];
 export type EnfenStatus = Schemas["EnfenStatusResponse"];
+export type ScenariosResponse = Schemas["ScenariosResponse"];
 export type RestructuringRequest = Schemas["RestructuringRequest"];
 export type RestructuringOption = Schemas["RestructuringOptionModel"];
 export type RestructuringResponse = Schemas["RestructuringResponse"];

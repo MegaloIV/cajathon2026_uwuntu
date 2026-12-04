@@ -49,7 +49,7 @@ export function UserMenu() {
         {open && (
           <motion.div
             role="menu"
-            className="absolute right-0 top-[calc(100%+8px)] z-40 w-[250px] origin-top-right rounded-[24px] bg-white p-2 shadow-[0_18px_40px_-16px_rgba(60,20,10,0.3)]"
+            className="absolute right-0 top-[calc(100%+8px)] z-40 w-full min-w-[200px] origin-top rounded-[24px] bg-white p-2 shadow-[0_18px_40px_-16px_rgba(60,20,10,0.3)]"
             initial={{ opacity: 0, scale: 0.96, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}

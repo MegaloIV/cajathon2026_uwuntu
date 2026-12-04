@@ -9,7 +9,7 @@ export function MoneyField({ label, value, onChange, hint }: MoneyFieldProps) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold">{label}</span>
-      <span className="flex h-12 items-center gap-2 rounded-full bg-sunken px-5 ring-brand transition-shadow focus-within:ring-2">
+      <span className="flex h-12 items-center gap-2 rounded-full bg-sunken px-5 field">
         <span className="text-[14px] font-semibold text-muted">S/</span>
         <input
           inputMode="numeric"

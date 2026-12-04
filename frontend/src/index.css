@@ -108,10 +108,39 @@ body {
 .tnum {
   font-variant-numeric: tabular-nums;
 }
-:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-  border-radius: 10px;
+/* En la capa base para que `outline-none` de un campo pueda quitarlo. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+}
+
+/* El autocompletado del navegador pinta el campo de celeste y, dentro de una píldora,
+   se ve como un cuadrado. Se deja el fondo del campo y el color de texto de la app. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--brand);
+  transition: background-color 9999s ease-out 0s;
+}
+input:autofill {
+  background-color: transparent;
+}
+
+/* Campo con fondo hundido: al escribir se aclara con un borde neutro, sin anillo rojo. */
+.field {
+  transition:
+    background-color 180ms ease,
+    box-shadow 200ms var(--ease-out);
+}
+.field:focus-within {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--sep-strong),
+    0 4px 14px -6px rgba(60, 20, 10, 0.18);
 }
 .striped {
   background: repeating-linear-gradient(135deg, var(--brand) 0 5px, var(--rose) 5px 10px);
