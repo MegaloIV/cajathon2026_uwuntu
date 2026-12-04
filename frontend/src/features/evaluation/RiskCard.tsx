@@ -1,7 +1,32 @@
-import type { SchedulesResponse } from "@/api/types";
+import type { Schedule, SchedulesResponse } from "@/api/types";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Gauge } from "@/components/ui/Gauge";
 import { formatPercent } from "@/lib/format";
+import { paymentPressure } from "./risk";
+
+type Comparison = {
+  title: string;
+  detail: string;
+  value: (s: Schedule) => number | null;
+};
+
+// Las dos medidas del motor: el fijo suele ganar si el cliente ahorra, y el estacional si no
+// ahorra. Se muestran juntas para no esconder ninguna (decisión del equipo del 04/12/2026).
+const COMPARISONS: Comparison[] = [
+  {
+    title: "Si guarda lo que le sobra",
+    detail: "Probabilidad de atraso: lo ahorrado en los meses buenos paga los flojos.",
+    value: (s) => s.p_late_weighted,
+  },
+  {
+    title: "Si no guarda nada",
+    detail:
+      "Presión de pago: alguna cuota no cabe en lo que entra ese mes y tendría que pedir prestado para pagarla.",
+    value: (s) => paymentPressure(s)?.weighted ?? null,
+  },
+];
+
+const percent = (value: number | null) => (value === null ? "—" : formatPercent(value));
 
 export function RiskCard({ result }: { result: SchedulesResponse | null }) {
   const fixed = result?.schedules.find((s) => s.kind === "fixed");
@@ -33,6 +58,35 @@ export function RiskCard({ result }: { result: SchedulesResponse | null }) {
         <span>Ponderada por el escenario del ENFEN</span>
         <span>100 %</span>
       </div>
+
+      {fixed && seasonal && (
+        <div className="mt-6 space-y-3">
+          {COMPARISONS.map((c) => {
+            const seasonalValue = c.value(seasonal);
+            const fixedValue = c.value(fixed);
+            return (
+              <div key={c.title} className="rounded-[24px] bg-white/[0.12] p-4">
+                <p className="text-[13.5px] font-semibold">{c.title}</p>
+                <p className="mt-0.5 text-[12px] leading-snug text-white/85">{c.detail}</p>
+                <dl className="tnum mt-3 grid grid-cols-2 gap-2 text-[12.5px]">
+                  <div>
+                    <dt className="text-white/80">Estacional</dt>
+                    <dd className="font-display text-[22px] font-bold leading-tight">
+                      {percent(seasonalValue)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-white/80">Cuota fija</dt>
+                    <dd className="font-display text-[22px] font-bold leading-tight">
+                      {percent(fixedValue)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

@@ -7,11 +7,25 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Segmented } from "@/components/ui/Segmented";
 import { Stat } from "@/components/ui/Stat";
 import { Step } from "@/components/ui/Step";
+import { useState } from "react";
 import { formatMonth, formatPercent, formatSoles } from "@/lib/format";
 import { SCENARIOS, SCHEDULE_LABEL } from "./labels";
+import { paymentPressure } from "./risk";
 import { scheduleShareText } from "./shareText";
 
 const PRINT_ID = "print-schedule";
+
+// Las dos medidas de riesgo, por escenario: si el cliente ahorra o si no ahorra.
+type RiskMeasure = "late" | "pressure";
+const MEASURE_LABEL: Record<RiskMeasure, string> = {
+  late: "Si guarda lo que le sobra",
+  pressure: "Si no guarda nada",
+};
+const MEASURE_DETAIL: Record<RiskMeasure, string> = {
+  late: "Probabilidad de atraso: lo ahorrado en los meses buenos paga los flojos.",
+  pressure:
+    "Presión de pago: probabilidad de que alguna cuota no quepa en lo que entra ese mes, sin ahorro.",
+};
 
 type SchedulesSectionProps = {
   schedules: Schedule[];
@@ -22,6 +36,7 @@ type SchedulesSectionProps = {
 };
 
 export function SchedulesSection({ schedules, kind, onKindChange, amount }: SchedulesSectionProps) {
+  const [measure, setMeasure] = useState<RiskMeasure>("late");
   // Sin oferta de plan B, "estacional + plan B" repite el estacional: no se muestra.
   const visible = schedules.filter((s) => s.kind !== "seasonal_plan_b" || s.plan_b);
   const selected =
@@ -47,6 +62,9 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
     ? installments.reduce((sum, i) => sum + i.amount, 0)
     : selected.client_total_cost;
   const extraCost = fixed ? totalCost - fixed.client_total_cost : 0;
+  const pressure = paymentPressure(selected);
+  const fixedPressure = fixed ? paymentPressure(fixed) : null;
+  const byScenario = measure === "late" ? selected.p_late : (pressure?.byScenario ?? null);
 
   return (
     <PrintArea id={PRINT_ID} title={`Simulación de cronograma · ${SCHEDULE_LABEL[selected.kind]}`}>
@@ -67,8 +85,8 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
           />
           {noPlanB && (
             <p className="mt-3 text-[13px] text-muted">
-              Sin plan B para este crédito: la zona no tiene riesgo alto o el plan B no reduce el
-              atraso frente al cronograma estacional.
+              Sin plan B para este crédito: la zona no tiene riesgo alto o el plan B no reduce la
+              presión de pago en un Niño fuerte frente al cronograma estacional.
             </p>
           )}
           {planB && (
@@ -96,7 +114,7 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
           />
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Stat
             label="El cliente paga en total"
             value={formatSoles(totalCost)}
@@ -110,8 +128,25 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
             <Stat
               label="Probabilidad de atraso"
               value={formatPercent(selected.p_late_weighted)}
-              detail="Ponderada por los escenarios del ENFEN"
+              detail={
+                fixed && selected.kind !== "fixed"
+                  ? `Si guarda lo que le sobra. Cuota fija: ${formatPercent(fixed.p_late_weighted)}`
+                  : "Si guarda lo que le sobra. Ponderada por los escenarios del ENFEN"
+              }
               warning={selected.light === "red"}
+            />
+          </div>
+          <div className="print:hidden">
+            <Stat
+              label="Presión de pago"
+              value={pressure ? formatPercent(pressure.weighted) : "—"}
+              detail={
+                !pressure
+                  ? "No se calculó en esta evaluación"
+                  : fixedPressure && selected.kind !== "fixed"
+                    ? `Si no guarda nada. Cuota fija: ${formatPercent(fixedPressure.weighted)}`
+                    : "Si no guarda nada: alguna cuota no cabe en lo que entra ese mes"
+              }
             />
           </div>
           <div className="print:hidden">
@@ -150,24 +185,43 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
         )}
 
         <div className="mt-6 print:hidden">
-          <p className="text-[13.5px] font-semibold">Probabilidad de atraso por escenario</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {SCENARIOS.map((scenario, i) => (
-              <div key={scenario.id}>
-                <div className="mb-1.5 flex justify-between text-[13px]">
-                  <span className="text-muted">{scenario.label}</span>
-                  <span className="tnum font-semibold">
-                    {formatPercent(selected.p_late[scenario.id] ?? 0)}
-                  </span>
-                </div>
-                <ProgressBar
-                  value={selected.p_late[scenario.id] ?? 0}
-                  color={scenario.color}
-                  delay={i * 0.05}
-                />
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13.5px] font-semibold">Riesgo por escenario</p>
+            <Segmented
+              label="Medida de riesgo"
+              value={measure}
+              onChange={setMeasure}
+              options={(Object.keys(MEASURE_LABEL) as RiskMeasure[]).map((m) => ({
+                value: m,
+                label: MEASURE_LABEL[m],
+              }))}
+            />
           </div>
+          <p className="mt-2 text-[12.5px] text-muted">{MEASURE_DETAIL[measure]}</p>
+          {byScenario ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {SCENARIOS.map((scenario, i) => (
+                <div key={scenario.id}>
+                  <div className="mb-1.5 flex justify-between text-[13px]">
+                    <span className="text-muted">{scenario.label}</span>
+                    <span className="tnum font-semibold">
+                      {formatPercent(byScenario[scenario.id] ?? 0)}
+                    </span>
+                  </div>
+                  <ProgressBar
+                    key={measure}
+                    value={byScenario[scenario.id] ?? 0}
+                    color={scenario.color}
+                    delay={i * 0.05}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-[13px] text-muted">
+              Esta evaluación se guardó sin la presión de pago: vuelve a calcularla para verla.
+            </p>
+          )}
         </div>
 
         <InstallmentTable installments={installments} graceMonths={graceMonths} />
