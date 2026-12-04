@@ -133,6 +133,7 @@ class CommitteeFacts:
     fixed: ScheduleSummary
     early_warning: EarlyWarning | None
     sources: list[str]
+    evaluation_month: int | None = None  # mes del año del ingreso evaluado; None: ingreso típico
 
 
 def summarize(schedule: Schedule) -> ScheduleSummary:
@@ -195,16 +196,35 @@ def chosen_schedule(result: ScheduleResult, kind: ScheduleType) -> Schedule:
     raise ValueError(f"El motor no devolvió el cronograma {kind}")
 
 
-def data_sources(sector: str, enfen_source: str, is_demo: bool) -> list[str]:
-    """Fuentes de cada parte del sustento, para que el comité sepa de dónde sale."""
+def data_sources(
+    sector: str,
+    enfen_source: str,
+    is_demo: bool,
+    zone_season_weight: float = 0.0,
+    has_other_supplier: bool = False,
+) -> list[str]:
+    """Fuentes de cada parte del sustento, para que el comité sepa de dónde sale.
+
+    `zone_season_weight` (0 a 0.5) es el peso de la actividad principal de la zona en la
+    temporada del cliente; `has_other_supplier`, que el giro tiene un rubro proveedor distinto.
+    """
     if is_demo:
         return ["Datos de demostración: todavía no hay catálogo real cargado"]
+    season = f"BCRP, serie mensual del sector {_sector(sector)}: temporada del giro"
+    if zone_season_weight > 0:
+        season += (
+            ", combinada con la de la actividad principal de la zona "
+            f"(padrón SUNAT), con un peso de {zone_season_weight:.0%}"
+        )
+    shock = "ICEN (IGP) y años análogos 1998, 2017 y 2023: probabilidad y golpe de cada escenario"
+    if has_other_supplier:
+        shock += "; el golpe considera también el del rubro proveedor del giro"
     return [
         "Padrón reducido RUC de SUNAT, agregado por zona y giro (sin datos de empresas)",
-        f"BCRP, serie mensual del sector {_sector(sector)}: temporada del giro",
+        season,
         "CENEPRED/SIGRID: escenario de riesgo por El Niño (exposición de la zona)",
         "CHIRPS v3.0 (UCSB): temporada de lluvias de la zona",
-        "ICEN (IGP) y años análogos 1998, 2017 y 2023: probabilidad y golpe de cada escenario",
+        shock,
         f"ENFEN: {enfen_source}",
     ]
 
@@ -226,6 +246,8 @@ def build_facts(
     main_activity: tuple[str, float] | None,
     enfen_source: str,
     is_demo: bool,
+    zone_season_weight: float = 0.0,
+    has_other_supplier: bool = False,
 ) -> CommitteeFacts:
     """Junta las cifras del motor y de los catálogos; `ValueError` si falta el cronograma."""
     schedule = chosen_schedule(result, chosen)
@@ -257,7 +279,8 @@ def build_facts(
         chosen=summarize(schedule),
         fixed=summarize(chosen_schedule(result, "fixed")),
         early_warning=result.early_warning,
-        sources=data_sources(sector, enfen_source, is_demo),
+        sources=data_sources(sector, enfen_source, is_demo, zone_season_weight, has_other_supplier),
+        evaluation_month=request.profile.evaluation_month,
     )
 
 
@@ -318,7 +341,7 @@ def _capacity_paragraph(f: CommitteeFacts) -> str:
         low = min(paying, key=lambda c: c.max_installment)
         high = max(paying, key=lambda c: c.max_installment)
         capacity = (
-            f"Con un ingreso típico de {template.soles(f.typical_monthly_income)} y gastos "
+            f"Con {_income_phrase(f)} y gastos "
             f"fijos de {template.soles(f.fixed_expenses)}, la cuota máxima "
             f"({f.surplus_alpha:.0%} del excedente esperado) va de "
             f"{template.soles(low.max_installment)} en {_month(low.month)} a "
@@ -409,7 +432,7 @@ def build_user_message(f: CommitteeFacts) -> str:
     lines += [
         f"- Monto: {template.soles(f.amount)}, plazo {f.term_months} meses, TEA "
         f"{f.annual_rate:.0%}",
-        f"- Ingreso típico del negocio: {template.soles(f.typical_monthly_income)}; gastos "
+        f"- {_income_label(f)} del negocio: {template.soles(f.typical_monthly_income)}; gastos "
         f"fijos: {template.soles(f.fixed_expenses)}; otros ingresos del hogar: "
         f"{template.soles(f.other_household_income)}; cuotas de otros créditos: "
         f"{template.soles(f.other_debt_payments)}",
@@ -447,6 +470,20 @@ def build_user_message(f: CommitteeFacts) -> str:
         )
     lines.append("- Fuentes: " + "; ".join(f.sources))
     return "\n".join(lines)
+
+
+def _income_label(f: CommitteeFacts) -> str:
+    """'Ingreso típico', o 'Ingreso evaluado en <mes>' si el asesor evaluó un mes concreto."""
+    if f.evaluation_month is None:
+        return "Ingreso típico"
+    return f"Ingreso evaluado en {template.MONTH_NAMES[f.evaluation_month - 1]}"
+
+
+def _income_phrase(f: CommitteeFacts) -> str:
+    income = template.soles(f.typical_monthly_income)
+    if f.evaluation_month is None:
+        return f"un ingreso típico de {income}"
+    return f"el {_income_label(f).lower()} ({income})"
 
 
 def _change(before: float, after: float) -> str:

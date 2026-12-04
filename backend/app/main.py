@@ -1,5 +1,6 @@
 """Punto de entrada de la API: `uv run uvicorn app.main:app --reload`."""
 
+import dataclasses
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
@@ -16,7 +17,7 @@ from app.datasets.context import load_data
 from app.datasets.demo import INITIAL_ENFEN_STATUS, INITIAL_STATUS_DATE, INITIAL_STATUS_SOURCE
 from app.datasets.enfen_status import load_enfen_store, read_fallback_status
 from app.datasets.portfolio import load_portfolio
-from app.datasets.zone_activity import load_zone_activity
+from app.datasets.zone_activity import load_zone_activity, zone_seasons
 from app.db.enfen import CurrentEnfenStatus
 from app.db.pool import create_pool
 
@@ -36,9 +37,12 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         pool = create_pool(settings)
         data = load_data(settings.data_dir)
         app.state.catalog = data
-        app.state.context = data.context
         # Actividad principal de cada zona (padrón SUNAT); con zonas de demostración no aplica.
         app.state.zone_activity = {} if data.is_demo else load_zone_activity(settings.data_dir)
+        # El motor mezcla la temporada del giro con la de la actividad principal de la zona.
+        app.state.context = dataclasses.replace(
+            data.context, zone_season=zone_seasons(app.state.zone_activity)
+        )
         # Cartera: Supabase, la copia local o la de demostración (datasets/portfolio.py).
         app.state.portfolio, app.state.portfolio_notices = load_portfolio(
             pool, settings.data_dir, data

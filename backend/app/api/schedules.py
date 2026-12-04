@@ -1,14 +1,12 @@
 """Funcionalidad crítica: los 3 cronogramas con su riesgo y su explicación."""
 
-from datetime import datetime
 from time import perf_counter
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 
 from app.agent.committee import CommitteeFacts, build_facts, committee_report
-from app.agent.cycle import BusinessCycle, business_cycle, phases
+from app.agent.cycle import BusinessCycle, business_cycle, evaluation_date, phases, today_in_lima
 from app.agent.deps import LLMDep
 from app.agent.explanation import PlanBOffer, ScheduleToExplain, explain_for_client
 from app.api.auth import CurrentUserDep
@@ -28,7 +26,7 @@ from app.datasets.zone_activity import ZoneActivity
 from app.domain.cash_flow import expected_surplus
 from app.domain.contract import SCENARIOS, DataContext, LoanRequest, Parameters, ScheduleResult
 from app.domain.engine import generate_schedules
-from app.domain.season import monthly_factors
+from app.domain.season import client_seasonality, monthly_factors, zone_season_weight
 from app.schemas.schedules import (
     BusinessCycleModel,
     CapacityMonthModel,
@@ -40,8 +38,6 @@ from app.schemas.schedules import (
     SchedulesResponse,
 )
 
-_LIMA = ZoneInfo("America/Lima")
-
 router = APIRouter(
     prefix="/schedules",
     tags=["schedules"],
@@ -50,9 +46,11 @@ router = APIRouter(
 
 
 def _business_cycle(request: LoanRequest, ctx: DataContext) -> BusinessCycle:
-    """Fase del ciclo desde hoy, con la misma curva de 12 meses que usa el motor."""
-    factors = monthly_factors(request.profile, ctx.seasonality[request.business_type])
-    return business_cycle(factors, datetime.now(tz=_LIMA).date())
+    """Fase del ciclo desde la evaluación, con la misma curva de 12 meses que usa el motor."""
+    season = client_seasonality(request.business_type, request.zone, ctx)
+    factors = monthly_factors(request.profile, season)
+    when = evaluation_date(request.profile.evaluation_month, today_in_lima())
+    return business_cycle(factors, when)
 
 
 def _cycle(request: LoanRequest, ctx: DataContext) -> BusinessCycleModel:
@@ -152,12 +150,15 @@ def _committee_facts(
     zone = next((z for z in catalog.zones if z.id == request.zone), None)
     if business is None or zone is None:
         raise ValueError("Giro o zona fuera del catálogo: ver /catalogs")
-    factors = monthly_factors(request.profile, ctx.seasonality[request.business_type])
+    season = client_seasonality(request.business_type, request.zone, ctx)
+    factors = monthly_factors(request.profile, season)
     return build_facts(
         request=request,
         result=result,
         chosen=payload.chosen_schedule,
-        cycle=business_cycle(factors, datetime.now(tz=_LIMA).date()),
+        cycle=business_cycle(
+            factors, evaluation_date(request.profile.evaluation_month, today_in_lima())
+        ),
         cycle_phases={m + 1: phase for m, phase in enumerate(phases(factors))},
         normal_surplus=expected_surplus(request, ctx)[SCENARIOS.index("normal")],
         surplus_alpha=p.surplus_alpha,
@@ -169,6 +170,11 @@ def _committee_facts(
         main_activity=_zone_main_activity(request.zone, zone_activity, catalog),
         enfen_source=enfen_source,
         is_demo=catalog.is_demo,
+        zone_season_weight=zone_season_weight(ctx.zone_season.get(request.zone)),
+        has_other_supplier=ctx.supplier_business_type.get(
+            request.business_type, request.business_type
+        )
+        != request.business_type,
     )
 
 

@@ -3,6 +3,7 @@
 import numpy as np
 from fastapi import APIRouter, HTTPException, status
 
+from app.agent.cycle import today_in_lima
 from app.agent.deps import LLMDep
 from app.agent.llm import LLMError
 from app.agent.profile import extract_profile as extract_profile_with_llm
@@ -46,7 +47,10 @@ def extract_profile(
     business_type = payload.business_type
     try:
         extraction = extract_profile_with_llm(
-            llm, payload.conversation, names.get(business_type or "", business_type)
+            llm,
+            payload.conversation,
+            names.get(business_type or "", business_type),
+            today_in_lima(),
         )
     except LLMError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)) from e

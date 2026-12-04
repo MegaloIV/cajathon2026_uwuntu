@@ -4,6 +4,7 @@ Todos los datos personales son inventados (regla 7): ningún DNI, RUC ni nombre 
 """
 
 import json
+from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
@@ -358,3 +359,13 @@ def test_capacity_rejects_impossible_inputs(surplus, alpha, phases, message):
 def test_capacity_with_negative_surplus_caps_at_zero():
     months = capacity_by_month(_SCHEDULE, np.array([-500.0, -1.0]), 0.6, _ALL_PHASES)
     assert [m.max_installment for m in months] == [0.0, 0.0]
+
+
+def test_message_says_which_month_it_is_now():
+    message = build_user_message(CONVERSATION, None, date(2026, 12, 4))
+    assert message.startswith("Mes de la conversación: 12 (diciembre)")
+    assert message.count("</conversacion>") == 1
+
+
+def test_message_without_date_has_no_month_line():
+    assert "Mes de la conversación" not in build_user_message(CONVERSATION, None)

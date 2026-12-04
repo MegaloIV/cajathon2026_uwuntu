@@ -31,6 +31,8 @@ _MONTH_NAMES = (
     "diciembre",
 )
 
+MONTH_NAMES = _MONTH_NAMES  # nombres de los meses, enero primero
+
 
 _MONTH = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
 

@@ -19,6 +19,8 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [`evaluation_month` en el perfil](#2026-12-04-evaluation_month-en-el-perfil) | Nuevo |
+| 04/12/2026 | [La temporada considera la zona y el rubro proveedor](#2026-12-04-la-temporada-considera-la-zona-y-el-rubro-proveedor) | Informativo |
 | 03/12/2026 | [Validaciones más estrictas en las entradas](#2026-12-03-validaciones-más-estrictas-en-las-entradas) | **Acción requerida** |
 | 03/12/2026 | [P(atraso) con ahorro acumulado](#2026-12-03-patraso-con-ahorro-acumulado) | Informativo |
 | 03/12/2026 | [Sustento para el comité de créditos](#2026-12-03-sustento-para-el-comité-de-créditos) | Nuevo |
@@ -31,9 +33,28 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | 03/12/2026 | [`other_debt_payments` en el perfil](#2026-12-03-other_debt_payments-en-el-perfil) | **Acción requerida** |
 | 03/12/2026 | [Simulador de reprogramación y refinanciamiento](#2026-12-03-simulador-de-reprogramación-y-refinanciamiento) | Nuevo |
 | 03/12/2026 | [Cartera, planificación y exposición con datos reales](#2026-12-03-cartera-planificación-y-exposición-con-datos-reales) | Informativo |
-| — | [Cambios propuestos tras la entrevista del ciclo del negocio](#propuestos-no-implementar-todavía) | Propuesto |
 
 ---
+
+## 2026-12-04: `evaluation_month` en el perfil
+
+**Nuevo.** Decisión 1 de la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md#3-decisiones-y-cambios): lo que el cliente dice vender hoy es el ingreso de **un mes concreto** del ciclo, no el promedio. El perfil tiene un campo opcional nuevo.
+
+- **Campo:** `evaluation_month` (entero de 1 a 12, o `null`; por defecto, `null`) dentro del perfil. Está en el cuerpo de `POST /schedules` y de `POST /schedules/committee-report`, y en la salida de `POST /profile` (el asistente lo llena cuando el cliente solo dice lo que vende ahora o en un mes concreto).
+- **Qué significa:** el mes del año al que corresponde `typical_monthly_income` (el que evaluó el asesor). El motor ubica el ingreso en ese punto de la temporada del cliente en lugar de tomarlo como promedio.
+- **Sin el campo todo sigue igual:** con `null` u omitido, `typical_monthly_income` es el ingreso promedio de los meses con ingreso, como hasta ahora. No rompe nada.
+- **Recomendado:** cuando el formulario pida el ingreso **del mes evaluado** (no un mes típico), mandar el mes actual en `evaluation_month`. Un campo "mes del ingreso", con el mes actual por defecto, basta.
+- **Validación:** no puede ser un mes de `no_income_months` (**422**: el ingreso evaluado tiene que ser de un mes con ingreso).
+- **`cycle`:** si hay `evaluation_month`, el ciclo de la respuesta arranca en la ocurrencia más reciente de ese mes que no pase de hoy (hoy diciembre de 2026: el mes 11 es noviembre de 2026 y el 12, diciembre de 2026). Sin él, arranca hoy.
+- **Sustento para el comité:** el texto dice "ingreso evaluado en <mes>" en lugar de "ingreso típico".
+
+## 2026-12-04: La temporada considera la zona y el rubro proveedor
+
+**Informativo.** Cambian los números de las respuestas, no la forma. **No requiere cambios en el frontend.**
+
+- **Zona:** en las zonas confiables cuya actividad principal es agrícola, agroexportadora, pesquera o pecuaria, la temporada del cliente mezcla la del giro con la de esa actividad (con un peso de hasta 50 %). Cambian `schedules`, `cycle` y la capacidad del sustento. El sustento lo menciona en `sources` cuando aplica.
+- **Rubro proveedor:** el golpe climático de cada escenario considera también el del rubro proveedor del giro (p. ej. la panadería depende del trigo y del transporte), con un peso de 50 %. Sube la P(atraso) en Niño de los giros cuyo proveedor es más vulnerable. El sustento lo menciona en `sources`.
+- Evitar textos fijos que describan la temporada solo como la del giro.
 
 ## 2026-12-03: Validaciones más estrictas en las entradas
 
@@ -215,13 +236,3 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 - `POST /portfolio/simulation` tarda unos **2–3 s**: mostrar un indicador de carga.
 - `GET /exposure` devuelve **un punto por distrito** (`geometry.type: "Point"`), no polígonos. Si después se cambia a polígonos, saldrá un aviso aquí.
 - Los datos de riesgo cambiaron (exposición de CENEPRED y lluvia de CHIRPS), así que los números de la planificación y de la alerta temprana no son los de las capturas anteriores.
-
----
-
-## Propuestos: no implementar todavía
-
-Salen de la [entrevista sobre el ciclo del negocio](entrevista-ciclo-negocio.md#3-decisiones-y-cambios). Se están discutiendo con el backend. Cuando se decidan, cada uno tendrá su aviso arriba con la forma exacta.
-
-| Propuesta | Qué cambiaría en el frontend |
-| --- | --- |
-| `evaluation_month` en el perfil | Un campo más en el formulario: el mes en que se evalúa al cliente (por defecto, el actual) |

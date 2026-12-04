@@ -6,7 +6,7 @@ from typing import get_args
 import numpy as np
 import pytest
 
-from app.agent.cycle import FLAT_AMPLITUDE, CyclePhase, business_cycle, phases
+from app.agent.cycle import FLAT_AMPLITUDE, CyclePhase, business_cycle, evaluation_date, phases
 from app.schemas import schedules as schemas
 
 # Pico en marzo y valle en septiembre (índice 0 = enero).
@@ -72,3 +72,24 @@ def test_without_income_today_there_is_no_relative_capacity():
     cycle = business_cycle(f, date(2026, 12, 1))
     assert cycle.current_phase == "valley"
     assert all(m.relative_to_evaluation is None for m in cycle.months)
+
+
+@pytest.mark.parametrize(
+    ("month", "today", "expected"),
+    [
+        (None, date(2026, 12, 4), date(2026, 12, 4)),
+        (12, date(2026, 12, 4), date(2026, 12, 4)),
+        (11, date(2026, 12, 4), date(2026, 11, 1)),
+        (1, date(2026, 12, 4), date(2026, 1, 1)),
+        (12, date(2027, 1, 15), date(2026, 12, 1)),
+        (2, date(2027, 1, 15), date(2026, 2, 1)),
+    ],
+)
+def test_evaluation_date_is_the_latest_occurrence_not_after_today(month, today, expected):
+    assert evaluation_date(month, today) == expected
+
+
+@pytest.mark.parametrize("month", [0, 13])
+def test_evaluation_date_rejects_invalid_month(month):
+    with pytest.raises(ValueError, match=r"fuera de 1..12"):
+        evaluation_date(month, date(2026, 12, 4))

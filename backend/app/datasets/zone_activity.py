@@ -33,6 +33,7 @@ from app.datasets.validation import (
     text,
     valid_rows,
 )
+from app.domain.contract import ZoneSeason
 
 logger = logging.getLogger(__name__)
 
@@ -195,3 +196,16 @@ def load_zone_activity(data_dir: Path) -> dict[str, ZoneActivity]:
         sum(a.reliable for a in out.values()),
     )
     return out
+
+
+def zone_seasons(activity: dict[str, ZoneActivity]) -> dict[str, ZoneSeason]:
+    """Zona → temporada de su actividad principal, en el formato que lee el motor."""
+    return {
+        zone: ZoneSeason(
+            seasonality=np.array(a.seasonality, dtype=float),
+            main_sector=a.main_sector,
+            hhi=a.hhi,
+            reliable=a.reliable,
+        )
+        for zone, a in activity.items()
+    }

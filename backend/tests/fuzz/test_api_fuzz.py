@@ -106,11 +106,13 @@ def _pick(value: object, ids: list[str]) -> str:
 
 
 def _repair_profile(profile: dict[str, Any]) -> None:
-    """Saca de los meses fuertes los que también son flojos o sin ingreso."""
+    """Saca de los meses fuertes los flojos o sin ingreso; el mes evaluado, con ingreso."""
     strong = profile.get("strong_months")
     if isinstance(strong, list):
         others = [*profile.get("weak_months", []), *profile.get("no_income_months", [])]
         profile["strong_months"] = [m for m in strong if m not in others]
+    if profile.get("evaluation_month") in profile.get("no_income_months", []):
+        profile["evaluation_month"] = None
 
 
 def _repair(body: dict[str, Any]) -> None:

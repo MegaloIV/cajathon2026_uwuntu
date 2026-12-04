@@ -1,7 +1,7 @@
 """Valida todos los giros × zonas con los JSON de respaldo y genera el reporte."""
 
 from collections import Counter
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
 from shutil import copyfile
@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from app.config import Settings
 from app.datasets.context import LoadedData, load_data
+from app.datasets.zone_activity import load_zone_activity, zone_seasons
 from app.domain.contract import ClientProfile, DataContext, LoanRequest, Parameters, ScheduleResult
 from app.domain.engine import generate_schedules
 from app.domain.metrics import lender_pv
@@ -29,6 +30,8 @@ TABLES = (
     "zone_exposure",
     "zone_monthly_risk",
 )
+# Actividad principal de cada zona: opcionales, sin ellas la temporada es solo la del giro.
+ZONE_TABLES = ("zone_main_activity", "zone_activity_seasonality")
 PROFILES = {"holgado": 8000.0, "medio": 6000.0, "ajustado": 5000.0}
 NOTICE_TYPES = ("relajó ε", "solo capacidad", "supera capacidad", "fijo")
 GUARANTEES = (
@@ -54,7 +57,13 @@ def load_fallback() -> LoadedData:
         (data_dir / "fallback").mkdir()
         for name in TABLES:
             copyfile(FALLBACK / f"{name}.json", data_dir / "fallback" / f"{name}.json")
+        for name in ZONE_TABLES:
+            if (FALLBACK / f"{name}.json").is_file():
+                copyfile(FALLBACK / f"{name}.json", data_dir / "fallback" / f"{name}.json")
         loaded = load_data(data_dir)
+        # Igual que el lifespan de la API: el contexto lleva la temporada de cada zona.
+        zone_season = zone_seasons(load_zone_activity(data_dir))
+        loaded = replace(loaded, context=replace(loaded.context, zone_season=zone_season))
     if loaded.is_demo:
         raise ValueError("Los JSON no permiten cargar el catálogo real; se rechaza la demo.")
     return loaded

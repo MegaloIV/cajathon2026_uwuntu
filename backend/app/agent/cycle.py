@@ -11,10 +11,13 @@ clasifica cada mes, sin decidir nada de la cuota.
 
 import math
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import numpy as np
+
+LIMA = ZoneInfo("America/Lima")
 
 CyclePhase = Literal["rising", "peak", "falling", "valley", "flat"]
 
@@ -125,3 +128,26 @@ def business_cycle(factors: np.ndarray, evaluation: date) -> BusinessCycle:
         amplitude=round(float(np.ptp(f)), 3),
         months=months,
     )
+
+
+def today_in_lima() -> date:
+    """La fecha de hoy en la zona horaria de Lima."""
+    return datetime.now(tz=LIMA).date()
+
+
+def evaluation_date(evaluation_month: int | None, today: date) -> date:
+    """Fecha de la evaluación: hoy, o la ocurrencia más reciente del mes que no pase de hoy.
+
+    Con `evaluation_month` None, es `today`. Con un mes (1..12), es el día 1 de ese mes en
+    el año actual, o en el anterior si ese mes todavía no llega (hoy diciembre de 2026: el
+    mes 11 es noviembre de 2026 y el mes 12, diciembre de 2026; hoy enero de 2027, el 12 es
+    diciembre de 2026). Para el mes de hoy se devuelve hoy.
+    """
+    if evaluation_month is None:
+        return today
+    if not 1 <= evaluation_month <= 12:
+        raise ValueError(f"evaluation_month fuera de 1..12: {evaluation_month}")
+    if evaluation_month == today.month:
+        return today
+    year = today.year if evaluation_month < today.month else today.year - 1
+    return date(year, evaluation_month, 1)

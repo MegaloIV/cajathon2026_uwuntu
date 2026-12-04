@@ -61,7 +61,7 @@ def test_profile_with_llm_is_validated():
         status, data = _post_profile(c)
     assert status == 200
     assert data["origin"] == "llm"
-    assert data["profile"] == VALID_PROFILE["profile"]
+    assert data["profile"] == {**VALID_PROFILE["profile"], "evaluation_month": None}
     assert "Confirmar con el cuaderno las ventas de agosto." in data["notices"]
     assert len(messages.calls) == 1
 

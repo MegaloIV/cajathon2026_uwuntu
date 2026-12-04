@@ -48,6 +48,12 @@ class ClientProfileModel(InputModel):
     typical_monthly_income: MonthlySoles = Field(
         gt=0, description="Ventas o ingresos del negocio en un mes típico"
     )
+    evaluation_month: MonthOfYear | None = Field(
+        default=None,
+        description="Mes del año al que corresponde typical_monthly_income (el que evaluó el "
+        "asesor). Sin él, el ingreso se toma como el promedio de los meses con ingreso. "
+        "No puede ser un mes de no_income_months",
+    )
     fixed_expenses: MonthlySoles = Field(
         description="Gastos mensuales del negocio y del hogar, sin las cuotas de créditos"
     )
@@ -69,6 +75,11 @@ class ClientProfileModel(InputModel):
             both = sorted(set(lists[a]) & set(lists[b]))
             if both:
                 raise ValueError(f"{_STRONG_ONLY} Meses en {a} y en {b}: {both}")
+        if self.evaluation_month is not None and self.evaluation_month in lists["no_income_months"]:
+            raise ValueError(
+                f"evaluation_month ({self.evaluation_month}) es un mes sin ingreso: el ingreso "
+                "evaluado tiene que ser de un mes con ingreso"
+            )
         return self
 
     def to_domain(self) -> ClientProfile:
@@ -77,6 +88,7 @@ class ClientProfileModel(InputModel):
             weak_months=sorted(self.weak_months),
             no_income_months=sorted(self.no_income_months),
             typical_monthly_income=self.typical_monthly_income,
+            evaluation_month=self.evaluation_month,
             fixed_expenses=self.fixed_expenses,
             other_household_income=self.other_household_income,
             other_debt_payments=self.other_debt_payments,

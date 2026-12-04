@@ -2,10 +2,11 @@ import json
 import logging
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from app.datasets.zone_activity import FLAT, load_zone_activity
+from app.datasets.zone_activity import FLAT, load_zone_activity, zone_seasons
 
 REAL_DATA = Path(__file__).resolve().parents[2] / "data"
 SEASON = [0.8, 0.8, 0.9, 1.2, 1.4, 1.2, 1.0, 0.9, 0.9, 1.0, 1.0, 0.9]
@@ -125,3 +126,20 @@ def test_versioned_fallback_covers_every_zone():
     assert set(activity) == set(zones)
     assert any(a.reliable for a in activity.values())
     assert all(len(a.seasonality) == 12 for a in activity.values())
+
+
+def test_zone_seasons_converts_to_the_engine_format(tmp_path):
+    _write(tmp_path, "processed", _summary(), _monthly())
+    seasons = zone_seasons(load_zone_activity(tmp_path))
+    viru = seasons["viru"]
+    assert isinstance(viru.seasonality, np.ndarray)
+    assert viru.seasonality.shape == (12,)
+    assert viru.main_sector == "agriculture"
+    assert viru.hhi == pytest.approx(0.46)
+    assert viru.reliable is True
+    assert seasons["huaso"].main_sector is None
+    assert seasons["huaso"].reliable is False
+
+
+def test_zone_seasons_of_nothing_is_empty():
+    assert zone_seasons({}) == {}

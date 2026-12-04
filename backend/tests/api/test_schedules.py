@@ -135,3 +135,43 @@ def test_committee_report_rejects_unknown_zone(client, valid_payload):
         "/api/v1/schedules/committee-report", json={**valid_payload, "zone": "atlantida"}
     )
     assert response.status_code == 422
+
+
+def _installments(client, payload):
+    response = client.post("/api/v1/schedules", json=payload)
+    assert response.status_code == 200, response.text
+    return [[i["amount"] for i in c["installments"]] for c in response.json()["schedules"]]
+
+
+def test_evaluation_month_changes_the_installments(client, valid_payload):
+    base = _installments(client, valid_payload)
+    # Enero es un mes fuerte: el mismo ingreso, evaluado en un mes fuerte, vale más.
+    valid_payload["profile"] = {**valid_payload["profile"], "evaluation_month": 1}
+    strong = _installments(client, valid_payload)
+    valid_payload["profile"] = {**valid_payload["profile"], "evaluation_month": 6}
+    weak = _installments(client, valid_payload)
+    assert strong != base
+    assert weak != strong
+
+
+def test_evaluation_month_in_a_no_income_month_returns_422(client, valid_payload):
+    valid_payload["profile"] = {
+        **valid_payload["profile"],
+        "no_income_months": [4, 5],
+        "evaluation_month": 4,
+    }
+    assert client.post("/api/v1/schedules", json=valid_payload).status_code == 422
+    assert client.post("/api/v1/schedules/committee-report", json=valid_payload).status_code == 422
+
+
+def test_committee_report_says_the_evaluated_month(client, valid_payload):
+    valid_payload["profile"] = {**valid_payload["profile"], "evaluation_month": 11}
+    report = client.post("/api/v1/schedules/committee-report", json=valid_payload).json()
+    assert "evaluado en noviembre" in report["text"]
+
+
+def test_cycle_starts_at_the_evaluation_month(client, valid_payload):
+    valid_payload["profile"] = {**valid_payload["profile"], "evaluation_month": 3}
+    cycle = client.post("/api/v1/schedules", json=valid_payload).json()["cycle"]
+    assert cycle["evaluation_month"].endswith("-03")
+    assert cycle["months"][0]["relative_to_evaluation"] == 1.0

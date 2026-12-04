@@ -9,7 +9,9 @@ import pytest
 from app.agent.committee import (
     CommitteeFacts,
     build_facts,
+    build_user_message,
     committee_report,
+    data_sources,
     template_report,
 )
 from app.agent.cycle import business_cycle, phases
@@ -157,3 +159,29 @@ def test_no_capacity_warning_when_every_month_fits(facts):
     assert "supera la cuota máxima" not in template_report(
         dataclasses.replace(facts, capacity=fits)
     )
+
+
+def test_template_says_income_was_evaluated_in_a_month(facts):
+    typical = template_report(facts)
+    assert "ingreso típico" in typical
+    assert "evaluado en" not in typical
+    evaluated = dataclasses.replace(facts, evaluation_month=11)
+    text = template_report(evaluated)
+    assert "ingreso evaluado en noviembre" in text
+    assert "ingreso típico" not in text
+    assert "Ingreso evaluado en noviembre" in build_user_message(evaluated)
+
+
+def test_sources_mention_zone_season_and_supplier_only_when_they_apply():
+    plain = data_sources("footwear", "ENFEN", False)
+    assert not any("actividad principal de la zona" in s for s in plain)
+    assert not any("proveedor" in s for s in plain)
+    full = data_sources("footwear", "ENFEN", False, 0.35, True)
+    assert any("actividad principal de la zona" in s and "35%" in s for s in full)
+    assert any("rubro proveedor" in s for s in full)
+
+
+def test_demo_sources_ignore_zone_season_and_supplier():
+    assert data_sources("footwear", "ENFEN", True, 0.4, True) == [
+        "Datos de demostración: todavía no hay catálogo real cargado"
+    ]

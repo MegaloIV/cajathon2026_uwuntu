@@ -7,12 +7,15 @@ mismo esquema que el formulario manual (`ClientProfileModel`).
 
 import logging
 import re
+from datetime import date
 
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.agent.anonymize import anonymize
+from app.agent.cycle import today_in_lima
 from app.agent.llm import FALLBACK_BETA, LLM, LLMError
+from app.agent.template import MONTH_NAMES
 from app.schemas.profile import ClientProfileModel
 
 logger = logging.getLogger(__name__)
@@ -58,6 +61,11 @@ puede ser fuerte y flojo a la vez.
 ejemplo, de la siembra a la cosecha, o la veda en la pesca). Lista vacía si vende todo el año.
 - typical_monthly_income: ventas o ingresos del negocio en un mes típico (ni fuerte ni \
 flojo), en soles.
+- evaluation_month: mes del año (1 = enero, 12 = diciembre) al que corresponde \
+typical_monthly_income. Déjalo en null, salvo que el cliente solo diga lo que vende ahora o \
+en un mes concreto y no diga cuánto vende en un mes típico: en ese caso pon ese mes (si dice \
+"ahora", es el mes de la conversación que se te indica) y en typical_monthly_income lo que \
+vende en ese mes. Si el cliente da lo que vende en un mes típico, va null.
 - fixed_expenses: gastos de cada mes del negocio (mercadería, insumos, alquiler, sueldos, \
 transporte) más los del hogar (alimentación, educación, luz, agua, internet, salud), en \
 soles. No incluye las cuotas de créditos.
@@ -103,14 +111,27 @@ def _only_income_unknown(error: ValidationError) -> bool:
     )
 
 
-def extract_profile(llm: LLM, conversation: str, business_type: str | None) -> ProfileExtraction:
-    """Perfil validado a partir de la conversación; `LLMError` si el LLM falla."""
+def extract_profile(
+    llm: LLM, conversation: str, business_type: str | None, today: date | None = None
+) -> ProfileExtraction:
+    """Perfil validado a partir de la conversación; `LLMError` si el LLM falla.
+
+    `today` es la fecha de la conversación (hoy en Lima si no se indica): el LLM la usa
+    para saber qué mes es "ahora".
+    """
     try:
         response = llm.client.beta.messages.parse(
             model=llm.model,
             max_tokens=MAX_TOKENS,
             system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": build_user_message(conversation, business_type)}],
+            messages=[
+                {
+                    "role": "user",
+                    "content": build_user_message(
+                        conversation, business_type, today or today_in_lima()
+                    ),
+                }
+            ],
             output_format=ProfileExtraction,
             output_config={"effort": "low"},
             betas=[FALLBACK_BETA],
@@ -147,9 +168,17 @@ def _short(note: str) -> str:
     return note if len(note) <= MAX_NOTE_LENGTH else note[: MAX_NOTE_LENGTH - 1] + "…"
 
 
-def build_user_message(conversation: str, business_type: str | None) -> str:
-    """Mensaje para el LLM, ya sin nombres ni documentos."""
+def build_user_message(
+    conversation: str, business_type: str | None, today: date | None = None
+) -> str:
+    """Mensaje para el LLM, ya sin nombres ni documentos.
+
+    Con `today`, antepone el mes de la conversación (p. ej. "Mes de la conversación: 12
+    (diciembre)") para que el LLM sepa qué mes es "ahora".
+    """
     parts = []
+    if today is not None:
+        parts.append(f"Mes de la conversación: {today.month} ({MONTH_NAMES[today.month - 1]})")
     if business_type and business_type.strip():
         giro = _as_data(" ".join(business_type.split()))[:MAX_BUSINESS_TYPE_LENGTH]
         parts.append(f"Giro del negocio, según el asesor: {giro}")
