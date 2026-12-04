@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [Presión de pago junto a P(atraso)](#2026-12-04-presión-de-pago-junto-a-patraso) | Nuevo |
 | 04/12/2026 | [`evaluation_month` en el perfil](#2026-12-04-evaluation_month-en-el-perfil) | Nuevo |
 | 04/12/2026 | [La temporada considera la zona y el rubro proveedor](#2026-12-04-la-temporada-considera-la-zona-y-el-rubro-proveedor) | Informativo |
 | 03/12/2026 | [Validaciones más estrictas en las entradas](#2026-12-03-validaciones-más-estrictas-en-las-entradas) | **Acción requerida** |
@@ -33,6 +34,27 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | 03/12/2026 | [`other_debt_payments` en el perfil](#2026-12-03-other_debt_payments-en-el-perfil) | **Acción requerida** |
 | 03/12/2026 | [Simulador de reprogramación y refinanciamiento](#2026-12-03-simulador-de-reprogramación-y-refinanciamiento) | Nuevo |
 | 03/12/2026 | [Cartera, planificación y exposición con datos reales](#2026-12-03-cartera-planificación-y-exposición-con-datos-reales) | Informativo |
+
+---
+
+## 2026-12-04: Presión de pago junto a P(atraso)
+
+**Tipo:** Nuevo. Lo que ya existe sigue igual.
+
+`P(atraso)` (`p_late`) cuenta la caja acumulada: supone que el hogar ahorra todo el excedente de los meses buenos. Es la métrica conservadora, pero el cliente real no guarda, así que se agrega la **presión de pago**: la probabilidad de que en alguna cuota del plazo la cuota supere el excedente **de ese mes**, sin ahorro previo. Es el riesgo de tener que "ruletear" (pedir prestado en otra entidad para pagar un mes flojo).
+
+**Qué hay de nuevo**
+
+- `POST /schedules`, en cada elemento de `schedules[]`: `p_payment_pressure` (objeto escenario → probabilidad, igual que `p_late`) y `p_payment_pressure_weighted` (número entre 0 y 1). Si el frontend reenvía un cronograma (`/schedules/explanation`, `/schedules/committee-report`), los campos son opcionales.
+- `POST /portfolio/simulate`, en cada elemento de `results[]`: `pct_payment_pressure` (0 a 1), la presión de pago media de los clientes en el escenario pedido.
+
+**Qué hacer**
+
+- Mostrar la presión de pago **junto a P(atraso)**, en la misma tarjeta o fila, con una etiqueta como "Presión de pago: probabilidad de que alguna cuota supere lo que el negocio deja ese mes". No reemplaza a P(atraso): la demo enseña los dos.
+- Con los datos reales, el estacional tiene menos presión de pago que el fijo, aunque con P(atraso) por caja acumulada el fijo a veces salga mejor. No hay que ocultar esa diferencia: se explica con el ahorro.
+- El sustento para el comité (`/schedules/committee-report`) ya compara también la presión de pago.
+
+**Cambio de comportamiento del plan B:** `plan_b` (y el cronograma `seasonal_plan_b`) se ofrece ahora si baja la presión de pago en Niño fuerte (`p_payment_pressure.strong_nino` estrictamente menor que la del estacional), no si baja P(atraso). **La P(atraso) del plan B puede subir** frente al estacional: mostrar ambos indicadores del cronograma `seasonal_plan_b` junto a los del `seasonal`, para que el asesor vea que el plan B baja la presión de pago pero puede subir P(atraso). Con los casos reales, la panadería y las confecciones reciben plan B; si no se ofrece, viene `plan_b: null` y un aviso en `notices`.
 
 ---
 

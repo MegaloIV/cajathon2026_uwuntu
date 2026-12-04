@@ -86,6 +86,11 @@ class DataContext:
     enfen_adjustment: dict[str, dict[str, float]]
     # zona -> temporada de su actividad principal; vacío: solo cuenta la temporada del giro
     zone_season: dict[str, ZoneSeason] = field(default_factory=dict)
+    # giro -> (sigma_month, sigma_year): desvíos del log del ingreso de un negocio del giro, con
+    # el nivel de simulation.py escalado por la volatilidad relativa del sector (la calcula
+    # datasets/context.py desde scripts/bayes_seasonality.py); vacío o giro ausente: las
+    # constantes SIGMA_MONTH y SIGMA_YEAR de simulation.py
+    income_volatility: dict[str, tuple[float, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -156,6 +161,11 @@ class Schedule:
     p_late_weighted: float
     plan_b: PlanB | None
     recovery_time_months: int | None = None
+    # Presión de pago: probabilidad de que alguna cuota supere el excedente de ese mes (sin
+    # ahorro previo); es el riesgo de "ruletear". Complementa a p_late, que cuenta la caja
+    # acumulada.
+    p_payment_pressure: dict[str, float] = field(default_factory=dict)  # escenario -> prob.
+    p_payment_pressure_weighted: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -175,6 +185,7 @@ class PortfolioScheduleResult:
     pct_late: float
     refinancings_avoided: int
     total_lender_pv: float
+    pct_payment_pressure: float = 0.0
 
 
 @dataclass(frozen=True)

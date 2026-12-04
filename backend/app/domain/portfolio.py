@@ -44,15 +44,17 @@ def simulate_portfolio(
 
     Se usan 200 trayectorias por defecto para acelerar la cartera, reemplazando
     n_paths sin modificar los parámetros originales. El atraso es una proporción
-    de clientes, sin ponderar por monto. Se supone que todo atraso termina en
-    refinanciamiento si no se ajusta el cronograma; se redondea la suma de las
-    reducciones positivas por cliente. En escenarios adversos, el plan B supone
-    disparador y aceptación del cliente: esta simulación no aplica cambios.
+    de clientes, sin ponderar por monto; la presión de pago se agrega igual. Se
+    supone que todo atraso termina en refinanciamiento si no se ajusta el cronograma;
+    se redondea la suma de las reducciones positivas por cliente. En escenarios
+    adversos, el plan B supone disparador y aceptación del cliente: esta simulación no
+    aplica cambios.
     """
     if n_paths <= 0:
         raise ValueError("El número de trayectorias debe ser positivo")
     kinds: tuple[ScheduleType, ...] = ("fixed", "seasonal", "seasonal_plan_b")
     late = dict.fromkeys(kinds, 0.0)
+    pressure = dict.fromkeys(kinds, 0.0)
     avoided = dict.fromkeys(kinds, 0.0)
     pv = dict.fromkeys(kinds, 0.0)
     parameters = replace(p, n_paths=n_paths)
@@ -72,6 +74,7 @@ def simulate_portfolio(
         for schedule in result.schedules:
             kind = schedule.kind
             late[kind] += schedule.p_late[scenario]
+            pressure[kind] += schedule.p_payment_pressure[scenario]
             avoided[kind] += max(0.0, fixed.p_late[scenario] - schedule.p_late[scenario])
             if kind == "seasonal_plan_b" and scenario != "normal" and schedule.plan_b is not None:
                 pv[kind] += lender_pv(
@@ -108,6 +111,7 @@ def simulate_portfolio(
                 pct_late=late[kind] / n_clients if n_clients else 0.0,
                 refinancings_avoided=round(avoided[kind]),
                 total_lender_pv=pv[kind],
+                pct_payment_pressure=pressure[kind] / n_clients if n_clients else 0.0,
             )
             for kind in kinds
         ],

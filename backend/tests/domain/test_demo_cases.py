@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from app.domain.contract import SCENARIOS, ClientProfile, LoanRequest
-from app.domain.engine import generate_schedules
+from app.domain.engine import PLAN_B_NOT_OFFERED_NOTICE, generate_schedules
 from app.domain.metrics import balances, monthly_rate
 
 
@@ -53,7 +53,9 @@ def test_demo_story(demo_case):
     assert not any("supera la capacidad de pago" in notice for notice in result.notices)
     if name == "shoemaker":
         assert reserve.plan_b is not None
-        assert reserve.p_late["strong_nino"] < seasonal.p_late["strong_nino"]
+        assert (
+            reserve.p_payment_pressure["strong_nino"] < seasonal.p_payment_pressure["strong_nino"]
+        )
         # El fijo acumula más ahorro al cobrar menos al inicio de la campaña.
         assert seasonal.p_late["normal"] > fixed.p_late["normal"]
         assert result.early_warning is not None
@@ -78,10 +80,7 @@ def test_demo_story(demo_case):
     else:
         assert reserve.plan_b is None
         assert reserve == replace(seasonal, kind="seasonal_plan_b")
-        assert (
-            "El plan B no se ofrece: en esta zona no reduce el riesgo de atraso "
-            "frente al cronograma estacional."
-        ) in result.notices
+        assert PLAN_B_NOT_OFFERED_NOTICE in result.notices
         warning = result.early_warning
         assert warning is not None
         assert warning.max_recommended_term == 6 < req.term_months

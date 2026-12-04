@@ -8,7 +8,7 @@ import pytest
 
 from app.domain.cash_flow import expected_business_income
 from app.domain.contract import SCENARIOS, PlanB
-from app.domain.engine import generate_schedules
+from app.domain.engine import PLAN_B_NOT_OFFERED_NOTICE, generate_schedules
 from app.domain.metrics import discount_factors, lender_pv, p_late, recovery_month
 from app.domain.optimizer import minimum_installment, optimize_seasonal
 from app.domain.plan_b import plan_b
@@ -52,10 +52,12 @@ def test_risk_uses_accepted_only_in_stressed_scenarios(ctx, parameters, shoemake
     )
 
 
-def test_plan_b_lowers_strong_nino_risk_for_shoemaker(ctx, parameters, shoemaker_request):
+def test_plan_b_lowers_strong_nino_payment_pressure_for_shoemaker(
+    ctx, parameters, shoemaker_request
+):
     result = generate_schedules(shoemaker_request, "alert", ctx, parameters)
     _, seasonal, reserve = result.schedules
-    assert reserve.p_late["strong_nino"] < seasonal.p_late["strong_nino"]
+    assert reserve.p_payment_pressure["strong_nino"] < seasonal.p_payment_pressure["strong_nino"]
 
 
 @pytest.mark.parametrize(
@@ -183,7 +185,9 @@ def test_offer_guarantees_for_all_businesses_and_zones(
     fixed, seasonal, reserve = generate_schedules(req, "alert", ctx, parameters).schedules
     offer = reserve.plan_b
     if offer is not None:
-        assert reserve.p_late["strong_nino"] < seasonal.p_late["strong_nino"]
+        assert (
+            reserve.p_payment_pressure["strong_nino"] < seasonal.p_payment_pressure["strong_nino"]
+        )
         accepted = np.array([value for _, value in offer.installments_if_accepted])
         assert lender_pv(accepted, req.annual_rate) >= fixed.lender_pv - 1e-9
         assert lender_pv(accepted, req.annual_rate) >= req.amount
@@ -198,10 +202,7 @@ def test_no_offer_when_strong_nino_risk_is_equal(ctx, parameters, shoemaker_requ
     )
     result = generate_schedules(req, "alert", ctx, parameters)
     _, seasonal, reserve = result.schedules
-    assert seasonal.p_late["strong_nino"] == 0.0
+    assert seasonal.p_payment_pressure["strong_nino"] == 0.0
     assert reserve.plan_b is None
     assert reserve == replace(seasonal, kind="seasonal_plan_b")
-    assert (
-        "El plan B no se ofrece: en esta zona no reduce el riesgo de atraso "
-        "frente al cronograma estacional."
-    ) in result.notices
+    assert PLAN_B_NOT_OFFERED_NOTICE in result.notices

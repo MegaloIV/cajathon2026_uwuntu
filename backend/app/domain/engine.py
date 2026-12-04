@@ -24,6 +24,7 @@ from app.domain.metrics import (
     fixed_installment,
     lender_pv,
     p_late,
+    payment_pressure,
     recovery_month,
 )
 from app.domain.optimizer import optimize_seasonal, round_installments
@@ -31,6 +32,11 @@ from app.domain.plan_b import plan_b
 from app.domain.scenarios import scenario_probabilities
 from app.domain.season import months_in_term
 from app.domain.simulation import simulate_surplus
+
+PLAN_B_NOT_OFFERED_NOTICE = (
+    "El plan B no se ofrece: en esta zona no reduce la presión de pago en un Niño fuerte "
+    "frente al cronograma estacional."
+)
 
 
 def _validate(req: LoanRequest, ctx: DataContext) -> None:
@@ -76,13 +82,17 @@ def _build(
     reserve: PlanB | None = None,
 ) -> Schedule:
     p_sc = p_late(installments, surplus)
+    pressure_sc = payment_pressure(installments, surplus)
     if reserve is not None:
         accepted = np.array([value for _, value in reserve.installments_if_accepted])
         stressed = p_late(accepted, surplus)
+        stressed_pressure = payment_pressure(accepted, surplus)
         for i, scenario in enumerate(SCENARIOS):
             if scenario != "normal":
                 p_sc[i] = stressed[i]
+                pressure_sc[i] = stressed_pressure[i]
     p_late_by_scenario = {sc: float(p_sc[i]) for i, sc in enumerate(SCENARIOS)}
+    pressure_by_scenario = {sc: float(pressure_sc[i]) for i, sc in enumerate(SCENARIOS)}
     interest_only = (
         grace.mask if grace is not None and grace.kind == "partial" else np.zeros(len(months), bool)
     )
@@ -99,6 +109,10 @@ def _build(
         p_late_weighted=min(1.0, sum(probs[sc] * p_late_by_scenario[sc] for sc in SCENARIOS)),
         plan_b=reserve,
         recovery_time_months=recovery_month(installments, req.annual_rate, req.amount),
+        p_payment_pressure=pressure_by_scenario,
+        p_payment_pressure_weighted=min(
+            1.0, sum(probs[sc] * pressure_by_scenario[sc] for sc in SCENARIOS)
+        ),
     )
 
 
@@ -143,13 +157,11 @@ def generate_schedules(
     )
     notices = list(seasonal.notices)
     if reserve is not None and not (
-        reserve_schedule.p_late["strong_nino"] < seasonal_schedule.p_late["strong_nino"]
+        reserve_schedule.p_payment_pressure["strong_nino"]
+        < seasonal_schedule.p_payment_pressure["strong_nino"]
     ):
         reserve_schedule = replace(seasonal_schedule, kind="seasonal_plan_b")
-        notices.append(
-            "El plan B no se ofrece: en esta zona no reduce el riesgo de atraso "
-            "frente al cronograma estacional."
-        )
+        notices.append(PLAN_B_NOT_OFFERED_NOTICE)
 
     return ScheduleResult(
         scenarios=probs,

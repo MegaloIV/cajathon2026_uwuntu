@@ -9,6 +9,7 @@ from app.domain.metrics import (
     monthly_interest,
     monthly_rate,
     p_late,
+    payment_pressure,
 )
 
 # Caso calculado a mano: S/ 15 000, TEA 35 %, 12 meses.
@@ -40,6 +41,31 @@ def test_p_late_returns_one_probability_per_scenario():
     result = p_late([100, 100], surplus)
     assert result.shape == (2,)
     np.testing.assert_allclose(result, [1 / 3, 2 / 3])
+
+
+@pytest.mark.parametrize(
+    ("installments", "surplus", "expected"),
+    [
+        ([100, 100], [[200, 0]], 1.0),  # El ahorro del primer mes no cubre el segundo.
+        ([100, 100], [[200, 100]], 0.0),  # Cada cuota cabe en el excedente de su mes.
+        ([0, 100], [[-50, 100]], 0.0),  # Sin cuota exigible no hay presión.
+        ([0, 0], [[-50, -50]], 0.0),
+        ([1e-9], [[0]], 0.0),  # El umbral es estricto.
+        ([5e-10], [[0]], 0.0),  # Se tolera el redondeo.
+        ([2e-9], [[0]], 1.0),
+    ],
+)
+def test_payment_pressure_compares_each_installment_with_its_own_month(
+    installments, surplus, expected
+):
+    assert payment_pressure(installments, np.array(surplus)) == expected
+
+
+def test_payment_pressure_returns_one_probability_per_scenario():
+    surplus = np.array([[[200, 0], [0, 200], [100, 100]], [[0, 200], [100, 0], [200, 0]]])
+    result = payment_pressure([100, 100], surplus)
+    assert result.shape == (2,)
+    np.testing.assert_allclose(result, [2 / 3, 1.0])
 
 
 def test_monthly_rate_matches_annual_rate():

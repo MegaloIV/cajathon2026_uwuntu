@@ -70,8 +70,9 @@ No cambies, recalcules ni propongas cuotas, montos o plazos: ya están decididos
 - Sigue este orden: 1) el negocio y su zona, con las fuentes de los datos; 2) en qué parte de \
 su ciclo está hoy y cuándo están su cima y su valle; 3) cuánto puede pagar cada mes (el tope \
 es una parte del excedente) y cómo las cuotas siguen ese ciclo; 4) la comparación con la \
-cuota fija: probabilidad de atraso, valor presente para la Caja y tiempo de recuperación; \
-5) los riesgos: la alerta temprana si la hay, el período de gracia si lo hay y el plan B.
+cuota fija: probabilidad de atraso, presión de pago, valor presente para la Caja y tiempo de \
+recuperación; 5) los riesgos: la alerta temprana si la hay, el período de gracia si lo hay y \
+el plan B.
 - El plan B es una oferta de reserva: si el ENFEN declara alerta o la zona entra en \
 emergencia, se le ofrece al cliente y se aplica solo si lo acepta. Nunca digas que se activa \
 solo o automáticamente.
@@ -94,6 +95,19 @@ class ScheduleSummary:
     recovery_time_months: int | None
     grace_months: list[str]
     plan_b_offered: bool
+    # Presión de pago: probabilidad de que alguna cuota supere el excedente de ese mes.
+    payment_pressure_weighted: float = 0.0
+    payment_pressure_strong_nino: float = 0.0
+
+
+@dataclass(frozen=True)
+class PlanBEffect:
+    """Qué cambia en un Niño fuerte si el cliente acepta el plan B (frente al estacional)."""
+
+    pressure_before: float  # presión de pago del estacional
+    pressure_after: float  # con las cuotas del plan B
+    p_late_before: float
+    p_late_after: float
 
 
 @dataclass(frozen=True)
@@ -134,6 +148,7 @@ class CommitteeFacts:
     early_warning: EarlyWarning | None
     sources: list[str]
     evaluation_month: int | None = None  # mes del año del ingreso evaluado; None: ingreso típico
+    plan_b_effect: PlanBEffect | None = None  # solo si el plan B se ofrece
 
 
 def summarize(schedule: Schedule) -> ScheduleSummary:
@@ -152,6 +167,8 @@ def summarize(schedule: Schedule) -> ScheduleSummary:
         recovery_time_months=schedule.recovery_time_months,
         grace_months=list(schedule.grace_period.months) if schedule.grace_period else [],
         plan_b_offered=schedule.plan_b is not None,
+        payment_pressure_weighted=round(schedule.p_payment_pressure_weighted, 3),
+        payment_pressure_strong_nino=round(schedule.p_payment_pressure.get("strong_nino", 0.0), 3),
     )
 
 
@@ -281,6 +298,29 @@ def build_facts(
         early_warning=result.early_warning,
         sources=data_sources(sector, enfen_source, is_demo, zone_season_weight, has_other_supplier),
         evaluation_month=request.profile.evaluation_month,
+        plan_b_effect=_plan_b_effect(result),
+    )
+
+
+def _plan_b_effect(result: ScheduleResult) -> PlanBEffect | None:
+    """Presión de pago y P(atraso) en Niño fuerte con y sin plan B; None si no se ofrece."""
+    reserve = next((s for s in result.schedules if s.kind == "seasonal_plan_b"), None)
+    seasonal = next((s for s in result.schedules if s.kind == "seasonal"), None)
+    if reserve is None or seasonal is None or reserve.plan_b is None:
+        return None
+    return PlanBEffect(
+        pressure_before=round(seasonal.p_payment_pressure.get("strong_nino", 0.0), 3),
+        pressure_after=round(reserve.p_payment_pressure.get("strong_nino", 0.0), 3),
+        p_late_before=round(seasonal.p_late.get("strong_nino", 0.0), 3),
+        p_late_after=round(reserve.p_late.get("strong_nino", 0.0), 3),
+    )
+
+
+def _plan_b_effect_sentence(e: PlanBEffect) -> str:
+    return (
+        "Si el cliente acepta el plan B, en un Niño fuerte la presión de pago "
+        f"{_change(e.pressure_before, e.pressure_after)} y la probabilidad de atraso "
+        f"{_change(e.p_late_before, e.p_late_after)}."
     )
 
 
@@ -386,7 +426,12 @@ def _risk_paragraph(f: CommitteeFacts) -> str:
         f"{_change(fixed.p_late_strong_nino, c.p_late_strong_nino)}), y el valor presente para "
         "la Caja es "
         f"{template.soles(c.lender_pv)}, frente a {template.soles(fixed.lender_pv)} con la "
-        "cuota fija."
+        "cuota fija.",
+        "La probabilidad de que alguna cuota supere lo que el negocio deja ese mes (la presión "
+        "de pago, sin contar ahorro previo) "
+        f"{_change(fixed.payment_pressure_weighted, c.payment_pressure_weighted)} "
+        "(en un Niño fuerte, "
+        f"{_change(fixed.payment_pressure_strong_nino, c.payment_pressure_strong_nino)}).",
     ]
     if c.recovery_time_months is not None and c.recovery_time_months == fixed.recovery_time_months:
         parts.append(
@@ -406,6 +451,8 @@ def _risk_paragraph(f: CommitteeFacts) -> str:
             "entra en emergencia, el cliente puede aceptar pagar menos en los meses de lluvia; "
             "se aplica solo si lo acepta."
         )
+        if f.plan_b_effect is not None:
+            parts.append(_plan_b_effect_sentence(f.plan_b_effect))
     parts.append(f"Estado ENFEN vigente: {_enfen(f.enfen_status)} ({f.enfen_source}).")
     return " ".join(parts)
 
@@ -454,6 +501,10 @@ def build_user_message(f: CommitteeFacts) -> str:
         f"- Probabilidad de atraso: cuota fija {fixed.p_late_weighted:.0%}, propuesto "
         f"{c.p_late_weighted:.0%}; en Niño fuerte: {fixed.p_late_strong_nino:.0%} y "
         f"{c.p_late_strong_nino:.0%}",
+        f"- Presión de pago (alguna cuota supera el excedente de ese mes): cuota fija "
+        f"{fixed.payment_pressure_weighted:.0%}, propuesto {c.payment_pressure_weighted:.0%}; "
+        f"en Niño fuerte: {fixed.payment_pressure_strong_nino:.0%} y "
+        f"{c.payment_pressure_strong_nino:.0%}",
         f"- Valor presente para la Caja: cuota fija {template.soles(fixed.lender_pv)}, "
         f"propuesto {template.soles(c.lender_pv)}",
         f"- Costo total para el cliente: cuota fija {template.soles(fixed.client_total_cost)}, "
@@ -462,6 +513,16 @@ def build_user_message(f: CommitteeFacts) -> str:
         f"{fixed.recovery_time_months or 'no lo alcanza'}, propuesto "
         f"{c.recovery_time_months or 'no lo alcanza'}",
         f"- Plan B de reserva ofrecido: {'sí' if c.plan_b_offered else 'no'}",
+        *(
+            [
+                f"- Efecto del plan B en un Niño fuerte (estacional → con plan B): presión de "
+                f"pago {f.plan_b_effect.pressure_before:.0%} → "
+                f"{f.plan_b_effect.pressure_after:.0%}; probabilidad de atraso "
+                f"{f.plan_b_effect.p_late_before:.0%} → {f.plan_b_effect.p_late_after:.0%}"
+            ]
+            if f.plan_b_effect is not None
+            else []
+        ),
         f"- Estado ENFEN: {_enfen(f.enfen_status)} ({f.enfen_source})",
     ]
     if f.early_warning is not None:

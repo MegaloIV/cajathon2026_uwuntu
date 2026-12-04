@@ -6,7 +6,7 @@ Los montos son múltiplos de S/ 500 y caben en la capacidad del 40 % del saldo n
 
 P(atraso): proporción de trayectorias con caja acumulada Σ(excedente − cuota) < −1e-9 en algún mes con cuota positiva, sin ahorro inicial; el ahorro de los meses buenos paga los flojos y el déficit en gracia se arrastra. Se redondea a tres decimales. VP en soles enteros, descontado a la TEA. Recuperación: primer mes en que los cobros descontados alcanzan el 50 % del monto.
 
-El plan B solo se ofrece si las cuotas si acepta reducen estrictamente la P(atraso) en `strong_nino` frente al estacional. Su aplicación requiere disparador y aceptación del cliente. Su P(atraso) normal usa el estacional vigente; en `strong_nino`, las cuotas si acepta. En estas tablas, VP y recuperación del plan B corresponden a las cuotas aceptadas; el objeto `Schedule` conserva las métricas del estacional vigente. Sin oferta, la tercera salida repite el estacional.
+El plan B solo se ofrece si las cuotas si acepta reducen estrictamente la presión de pago en `strong_nino` frente al estacional (regla del 04/12/2026; la P(atraso) puede subir y se muestra al lado; las tablas sintéticas de abajo son anteriores a esa regla). Su aplicación requiere disparador y aceptación del cliente. Su P(atraso) normal usa el estacional vigente; en `strong_nino`, las cuotas si acepta. En estas tablas, VP y recuperación del plan B corresponden a las cuotas aceptadas; el objeto `Schedule` conserva las métricas del estacional vigente. Sin oferta, la tercera salida repite el estacional.
 
 ## 1. Zapatero en El Porvenir
 
@@ -64,7 +64,7 @@ Entrada: `beach_tourism`, `florencia_de_mora`, S/ 4,000 desde 2026-07; ingreso S
 | Estacional | 0.023 | 0.023 | 4,000 | 6 |
 | Plan B (sin oferta; repite estacional) | 0.023 | 0.023 | 4,000 | 6 |
 
-Alerta baja: recomienda **6 meses**, antes de **enero de 2027**, cuando el riesgo sintético cruza el umbral 0.30 en esta zona. Se relaja ε a 0.30. El plan B se descarta porque las cuotas si acepta no reducen estrictamente la P(atraso) bajo Niño fuerte frente al estacional (0.023). La tercera salida repite el estacional y se agrega el aviso: «El plan B no se ofrece: en esta zona no reduce el riesgo de atraso frente al cronograma estacional.» La historia es anticipar el plazo y ofrecer un plan B solo cuando reduce ese riesgo. El estacional queda por encima del fijo en P(atraso), 0.023 frente a 0.008, tanto en normal como en Niño fuerte; las cuotas iniciales mayores dejan menos ahorro.
+Alerta baja: recomienda **6 meses**, antes de **enero de 2027**, cuando el riesgo sintético cruza el umbral 0.30 en esta zona. Se relaja ε a 0.30. El plan B se descarta porque las cuotas si acepta no bajan la presión de pago bajo Niño fuerte frente al estacional. La tercera salida repite el estacional y se agrega el aviso: «El plan B no se ofrece: en esta zona no reduce la presión de pago en un Niño fuerte frente al cronograma estacional.» La historia es anticipar el plazo y ofrecer un plan B solo cuando reduce ese riesgo. El estacional queda por encima del fijo en P(atraso), 0.023 frente a 0.008, tanto en normal como en Niño fuerte; las cuotas iniciales mayores dejan menos ahorro.
 
 ---
 
@@ -84,9 +84,33 @@ Todos con ENFEN en `alert`, plazo de 12 meses y crédito que empieza en **diciem
 
 En los cinco el VP del estacional es igual al del fijo.
 
-El test de API `tests/demo/test_demo_cases.py` exige en todos los casos lo que sigue siendo cierto (VP del estacional ≥ fijo, gracia y alerta esperadas). Las dos historias que esta definición rompió quedan como **`xfail` estricto**, a la vista en cada corrida: `test_seasonal_is_less_risky_than_fixed` (panadería, confecciones, zapatero y bodega tienen menos riesgo con el fijo) y `test_some_real_case_gets_a_meaningful_plan_b` (ningún caso real tiene un plan B que baje el atraso en Niño fuerte al menos 0.01; panadería y confecciones ya no reciben oferta y el agricultor solo baja 0.007). **Hay que decidir con Matías** si se ajusta el optimizador para que reserve ahorro (acotar la caja acumulada y no cada mes por separado) o se cambia la historia de la demo. Cuando se arregle, CI avisa para quitar la marca.
+### P(atraso) y presión de pago (decisión del 04/12/2026)
 
-- **Zapatero:** era el caso estrella, pero hoy no recibe plan B. Con las series nacionales, la caída del sector calzado sale 0 en lluvias fuertes y en Niño fuerte. Hay que decidirlo con Matías: un golpe local o que cada escenario caiga al menos como el anterior.
+La **presión de pago** es la probabilidad de que alguna cuota supere el excedente **de ese mes**, sin ahorro previo (el riesgo de "ruletear"). P(atraso) cuenta la caja acumulada y supone que el hogar ahorra; con ella el fijo atrasa menos que el estacional en 4 de los 5 casos. La demo muestra los dos. Medido con 1,000 trayectorias, semilla 2026, datos de respaldo. Plan B, con la regla «se ofrece si baja la presión de pago en Niño fuerte»: se ofrece en la panadería (presión 0.289 → 0.239, P(atraso) 0.006 → 0.022) y en las confecciones (0.272 → 0.236, P(atraso) 0.009 → 0.027), y **en ambas la P(atraso) sube**: el comité la ve junto a la presión, y el sustento lo dice. No se ofrece en el agricultor ni en el zapatero (no baja la presión) ni en la bodega (el motor no lo genera).
+
+| Caso | Cronograma | P(atraso) normal | P(atraso) strong_nino | P(atraso) ponderada | Presión normal | Presión strong_nino | Presión ponderada |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Agricultor | Fijo | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| | Estacional | 0.079 | 0.103 | 0.097 | 0.013 | 0.013 | 0.013 |
+| | Plan B (no ofrecido) | 0.079 | 0.096 | 0.091 | 0.013 | 0.013 | 0.013 |
+| Panadería | Fijo | 0.000 | 0.001 | 0.000 | 0.252 | 0.454 | 0.360 |
+| | Estacional | 0.004 | 0.006 | 0.005 | 0.138 | 0.289 | 0.207 |
+| | Plan B (ofrecido) | 0.004 | 0.022 | 0.017 | 0.138 | 0.239 | 0.189 |
+| Confecciones | Fijo | 0.002 | 0.007 | 0.005 | 0.284 | 0.399 | 0.353 |
+| | Estacional | 0.005 | 0.009 | 0.007 | 0.168 | 0.272 | 0.228 |
+| | Plan B (ofrecido) | 0.005 | 0.027 | 0.024 | 0.168 | 0.236 | 0.203 |
+| Zapatero | Fijo | 0.007 | 0.007 | 0.008 | 0.587 | 0.587 | 0.593 |
+| | Estacional | 0.030 | 0.030 | 0.032 | 0.464 | 0.464 | 0.482 |
+| | Plan B (no ofrecido) | 0.030 | 0.030 | 0.032 | 0.464 | 0.464 | 0.482 |
+| Bodega | Fijo | 0.000 | 0.000 | 0.000 | 0.099 | 0.099 | 0.103 |
+| | Estacional | 0.004 | 0.004 | 0.004 | 0.076 | 0.076 | 0.078 |
+| | Plan B (sin plan B) | 0.004 | 0.004 | 0.004 | 0.076 | 0.076 | 0.078 |
+
+**Ojo:** la tabla se midió con la simulación vigente en `HEAD`; si cambia la volatilidad (en curso), hay que volver a medir.
+
+El test de API `tests/demo/test_demo_cases.py` exige en todos los casos lo que sigue siendo cierto (VP del estacional ≥ fijo, gracia y alerta esperadas) y, con la decisión del equipo, que el estacional tenga **menos presión de pago ponderada que el fijo**: se cumple en los 5. `test_accumulated_cash_p_late_can_favor_the_fixed_schedule` deja documentado, sin `xfail`, que con P(atraso) por caja acumulada el fijo gana en la mayoría. `test_some_real_case_gets_a_meaningful_plan_b` ya no lleva `xfail`: la panadería (0.050) y las confecciones (0.036) bajan la presión de pago en Niño fuerte más de 0.01 con el plan B.
+
+- **Zapatero:** era el caso estrella, pero hoy no recibe plan B (no baja la presión de pago). Con las series nacionales, la caída del sector calzado sale 0 en lluvias fuertes y en Niño fuerte. Hay que decidirlo con Matías: un golpe local o que cada escenario caiga al menos como el anterior.
 - **Bodega en la sierra:** sin alerta ni plan B aunque el ENFEN esté en alerta. Muestra que el Niño no baja las cuotas por adelantado y que la exposición no niega el crédito.
 - **Los casos dependen de los datos.** Con la forma de la temporada de NASA POWER, la panadería recibía plan B empezando en enero de 2027; con la de CHIRPS, no. Al cambiar un ETL, este test dice qué historia de la demo cambió.
 

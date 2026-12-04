@@ -85,6 +85,22 @@ def p_late(installments: Sequence[float] | np.ndarray, surplus: np.ndarray) -> n
     return np.mean(np.any(late, axis=-1), axis=-1)
 
 
+def payment_pressure(installments: Sequence[float] | np.ndarray, surplus: np.ndarray) -> np.ndarray:
+    """Proporción de trayectorias en que alguna cuota supera el excedente de ese mes.
+
+    A diferencia de `p_late`, no supone que el hogar ahorre: compara cada cuota
+    con el excedente del mismo mes, sin caja acumulada. Mide el riesgo de tener
+    que "ruletear" (pedir prestado en otra entidad para pagar la cuota de un
+    mes flojo), algo que `p_late` no ve si el hogar se gastó la liquidez de los
+    meses buenos. Un mes con cuota cero (gracia total) no cuenta; la tolerancia
+    de 1e-9 evita contar errores de redondeo. surplus tiene forma (..., N, T) y
+    devuelve una probabilidad por cada índice anterior, igual que `p_late`.
+    """
+    c = np.asarray(installments, dtype=float)
+    pressed = (c > surplus + 1e-9) & (c > 0)
+    return np.mean(np.any(pressed, axis=-1), axis=-1)
+
+
 def recovery_month(
     installments: Sequence[float] | np.ndarray,
     annual_rate: float,

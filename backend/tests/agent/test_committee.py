@@ -8,6 +8,7 @@ import pytest
 
 from app.agent.committee import (
     CommitteeFacts,
+    PlanBEffect,
     build_facts,
     build_user_message,
     committee_report,
@@ -142,6 +143,16 @@ def test_risk_sentence_says_the_real_direction(facts, before, after, phrase):
     fixed = dataclasses.replace(facts.fixed, p_late_weighted=before)
     text = template_report(dataclasses.replace(facts, chosen=chosen, fixed=fixed))
     assert f"la probabilidad de atraso {phrase}" in text
+
+
+def test_report_states_plan_b_effect_when_offered(facts):
+    chosen = dataclasses.replace(facts.chosen, plan_b_offered=True)
+    effect = PlanBEffect(
+        pressure_before=0.29, pressure_after=0.24, p_late_before=0.01, p_late_after=0.02
+    )
+    text = template_report(dataclasses.replace(facts, chosen=chosen, plan_b_effect=effect))
+    assert "la presión de pago baja de 29% a 24%" in text
+    assert "la probabilidad de atraso sube de 1% a 2%" in text
 
 
 def test_months_over_capacity_are_flagged(facts):

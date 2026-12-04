@@ -61,6 +61,7 @@ def simulate_portfolio(
                 pct_late=round(r.pct_late, 4),
                 refinancings_avoided=r.refinancings_avoided,
                 total_lender_pv=round(r.total_lender_pv, 2),
+                pct_payment_pressure=round(r.pct_payment_pressure, 4),
             )
             for r in result.results
         ],

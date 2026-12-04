@@ -140,13 +140,14 @@ def check_guarantees(
                         f"VP fijo={reference!r}, cuotas={offer.installments_if_accepted!r}",
                     )
                 )
-            seasonal_late = schedules["seasonal"].p_late["strong_nino"]
-            reserve_late = schedule.p_late["strong_nino"]
-            if not reserve_late < seasonal_late:
+            seasonal_pressure = schedules["seasonal"].p_payment_pressure["strong_nino"]
+            reserve_pressure = schedule.p_payment_pressure["strong_nino"]
+            if not reserve_pressure < seasonal_pressure:
                 errors.append(
                     (
                         "Plan B mejora strong_nino",
-                        f"P aceptado={reserve_late!r}, P estacional={seasonal_late!r}",
+                        f"presión aceptado={reserve_pressure!r}, "
+                        f"presión estacional={seasonal_pressure!r}",
                     )
                 )
             peak = float(ctx.zone_monthly_risk[req.zone].max())

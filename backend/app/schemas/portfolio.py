@@ -37,6 +37,10 @@ class PortfolioResultByType(OutputModel):
     pct_late: Probability
     refinancings_avoided: int = Field(ge=0, description="Frente al cronograma fijo")
     total_lender_pv: Soles
+    pct_payment_pressure: Probability = Field(
+        description="Presión de pago media de los clientes: probabilidad de que alguna cuota "
+        "supere el excedente de ese mes, sin ahorro previo (riesgo de tener que ruletear)"
+    )
 
 
 class PortfolioSimulationResponse(OutputModel):

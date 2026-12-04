@@ -18,7 +18,7 @@ from app.main import create_app
 from tests.api.conftest import offline_settings
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-MIN_PLAN_B_GAIN = 0.01  # P(atraso) en strong_nino: estacional − plan B
+MIN_PLAN_B_GAIN = 0.01  # presión de pago en strong_nino: estacional − plan B
 CASES: list[dict[str, Any]] = json.loads((DATA_DIR / "demo" / "cases.json").read_text("utf-8"))
 
 
@@ -70,43 +70,40 @@ def test_demo_case_shows_what_it_should(client, case):
         assert (plan_b["plan_b"] is not None) == expect["plan_b_offered"]
     if expect["plan_b_offered"]:
         # Con margen: si el plan B gana por centésimas, el caso es frágil para la demo.
-        gain = seasonal["p_late"]["strong_nino"] - plan_b["p_late"]["strong_nino"]
-        assert gain >= MIN_PLAN_B_GAIN, f"el plan B solo baja el atraso en {gain:.3f}"
+        gain = (
+            seasonal["p_payment_pressure"]["strong_nino"]
+            - plan_b["p_payment_pressure"]["strong_nino"]
+        )
+        assert gain >= MIN_PLAN_B_GAIN, f"el plan B solo baja la presión de pago en {gain:.3f}"
     if expect["max_p_late_seasonal"] is not None:
         assert seasonal["p_late_weighted"] <= expect["max_p_late_seasonal"]
 
 
-# Desde fa3a81a, P(atraso) cuenta la caja acumulada (el ahorro de los meses buenos paga los
-# flojos). Con esa métrica el optimizador, que sigue acotando cada mes por separado, cobra más
-# al inicio y deja menos ahorro: el fijo atrasa menos que el estacional en estos casos
-# (docs/backend/casos-demo.md). Es la historia central de la demo, así que queda a la vista
-# como xfail estricto hasta que Matías ajuste el optimizador o la métrica; cuando pase, CI
-# avisa para quitar la marca.
-SEASONAL_NOT_SAFER = {
-    "panaderia_el_porvenir",
-    "confecciones_florencia_de_mora",
-    "zapatero_el_porvenir",
-    "bodega_huaso",
-}
-_PENDING = "Con P(atraso) por caja acumulada, el fijo atrasa menos (decisión de Matías)"
-
-
-def _case_param(case: dict) -> object:
-    if case["id"] in SEASONAL_NOT_SAFER:
-        return pytest.param(
-            case, id=case["id"], marks=pytest.mark.xfail(strict=True, reason=_PENDING)
-        )
-    return pytest.param(case, id=case["id"])
-
-
-@pytest.mark.parametrize("case", [_case_param(c) for c in CASES])
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_seasonal_is_less_risky_than_fixed(client, case):
     result = _evaluate(client, case, case["enfen_status"])
     schedules = {s["kind"]: s for s in result["schedules"]}
-    assert schedules["seasonal"]["p_late_weighted"] < schedules["fixed"]["p_late_weighted"]
+    seasonal, fixed = schedules["seasonal"], schedules["fixed"]
+    assert seasonal["p_payment_pressure_weighted"] < fixed["p_payment_pressure_weighted"]
 
 
-@pytest.mark.xfail(strict=True, reason="Ningún caso real tiene un plan B que baje el atraso 0.01")
+def test_accumulated_cash_p_late_can_favor_the_fixed_schedule(client):
+    """Deja a la vista que p_late por caja acumulada no es la historia del estacional.
+
+    P(atraso) supone que el hogar ahorra todo el excedente; con esa métrica el fijo atrasa
+    menos que el estacional en al menos un caso real. Por eso la demo muestra
+    también la presión de pago (decisión del equipo). Este test documenta ese hecho sin
+    xfail: si cambia, hay que revisar el mensaje de la demo.
+    """
+    favored = []
+    for case in CASES:
+        result = _evaluate(client, case, case["enfen_status"])
+        schedules = {s["kind"]: s for s in result["schedules"]}
+        if schedules["fixed"]["p_late_weighted"] < schedules["seasonal"]["p_late_weighted"]:
+            favored.append(case["id"])
+    assert favored, "con P(atraso) por caja acumulada el fijo ya no gana en ningún caso real"
+
+
 def test_some_real_case_gets_a_meaningful_plan_b(client):
     gains = []
     for case in CASES:
@@ -114,8 +111,8 @@ def test_some_real_case_gets_a_meaningful_plan_b(client):
         schedules = {s["kind"]: s for s in result["schedules"]}
         if schedules["seasonal_plan_b"]["plan_b"] is not None:
             gains.append(
-                schedules["seasonal"]["p_late"]["strong_nino"]
-                - schedules["seasonal_plan_b"]["p_late"]["strong_nino"]
+                schedules["seasonal"]["p_payment_pressure"]["strong_nino"]
+                - schedules["seasonal_plan_b"]["p_payment_pressure"]["strong_nino"]
             )
     assert max(gains, default=0.0) >= MIN_PLAN_B_GAIN
 

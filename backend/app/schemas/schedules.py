@@ -135,6 +135,15 @@ class ScheduleModel(EchoedOutputModel):
     client_total_cost: Soles
     p_late: dict[Scenario, Probability] = Field(description="Probabilidad de atraso por escenario")
     p_late_weighted: Probability
+    p_payment_pressure: dict[Scenario, Probability] = Field(
+        default_factory=dict,
+        description="Presión de pago por escenario: probabilidad de que alguna cuota supere el "
+        "excedente de ese mes, sin ahorro previo (riesgo de tener que pedir prestado en otra "
+        "entidad para pagarla). Se muestra junto a p_late, que cuenta la caja acumulada",
+    )
+    p_payment_pressure_weighted: Probability = Field(
+        default=0.0, description="Presión de pago ponderada por la probabilidad de cada escenario"
+    )
     plan_b: PlanBModel | None = Field(
         description="Oferta de plan B; null si la zona no tiene riesgo o el plan B no reduce el "
         "atraso"
@@ -157,6 +166,8 @@ class ScheduleModel(EchoedOutputModel):
             client_total_cost=round_amount(c.client_total_cost),
             p_late=c.p_late,  # pyright: ignore[reportArgumentType]  # Pydantic valida las claves
             p_late_weighted=c.p_late_weighted,
+            p_payment_pressure=c.p_payment_pressure,  # pyright: ignore[reportArgumentType]
+            p_payment_pressure_weighted=c.p_payment_pressure_weighted,
             plan_b=PlanBModel.from_domain(c.plan_b) if c.plan_b else None,
             recovery_time_months=c.recovery_time_months,
         )
