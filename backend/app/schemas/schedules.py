@@ -320,6 +320,19 @@ class BusinessCycleModel(OutputModel):
     months: list[CycleMonthModel] = Field(description="12 meses desde el mes de la evaluación")
 
 
+_RELAXED_EPSILON = "Se relajó ε de "
+
+
+def _plain_notice(notice: str) -> str:
+    """Traduce los avisos técnicos del motor a un texto que entienda el asesor."""
+    if notice.startswith(_RELAXED_EPSILON):
+        return (
+            "Con la tolerancia de atraso habitual no había un cronograma que el cliente pudiera "
+            "pagar: se muestra el más seguro posible, con más riesgo del usual."
+        )
+    return notice
+
+
 class SchedulesResponse(OutputModel):
     scenarios: dict[Scenario, Probability]
     enfen_status: EnfenStatus
@@ -364,7 +377,7 @@ class SchedulesResponse(OutputModel):
             if r.early_warning
             else None,
             schedules=[ScheduleModel.from_domain(c, rain_confirmation) for c in r.schedules],
-            notices=[*r.notices, *extra_notices],
+            notices=[*map(_plain_notice, r.notices), *extra_notices],
             compute_time_ms=elapsed_ms,
             evaluation_id=evaluation_id,
             cycle=cycle,
