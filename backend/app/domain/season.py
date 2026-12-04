@@ -8,13 +8,26 @@ from datetime import date
 
 import numpy as np
 
-from app.domain.contract import ClientProfile
+from app.domain.contract import ClientProfile, DataContext, ZoneSeason
 
 # Peso que el cliente da a sus meses fuertes y flojos frente a un mes normal.
 STRONG_MONTH_WEIGHT = 1.3
 WEAK_MONTH_WEIGHT = 0.7
 # Cuántos meses declarados hacen falta para que el cliente pese lo mismo que el giro.
 K_CONFIDENCE = 4.0
+
+# Supuestos sin fuente (a validar con la Caja): cuánto pesa la temporada de la zona.
+# Tope del peso de la zona: la temporada del giro sigue mandando al menos la mitad.
+ZONE_MAX_WEIGHT = 0.5
+# HHI desde el cual la zona se considera dominada por una sola actividad (mezcla de
+# 4 giros parejos); por debajo, el peso baja en proporción.
+ZONE_HHI_REF = 0.25
+# Amplitud (máx − mín de la temporada con promedio 1) desde la cual la estacionalidad
+# de la zona es marcada; por debajo, el peso baja en proporción.
+ZONE_AMPLITUDE_REF = 0.5
+# Solo los sectores productivos con ciclo de siembra, cosecha o veda arrastran a la
+# zona entera; en comercio o construcción la temporada de la zona no ordena el ingreso.
+SEASONAL_SECTORS = frozenset({"agriculture", "agroexport", "fishing", "livestock"})
 
 
 def months_in_term(start_month: date, term_months: int) -> tuple[np.ndarray, list[str]]:
@@ -69,3 +82,64 @@ def monthly_factors(profile: ClientProfile, business_seasonality: np.ndarray) ->
     if not has_income.any():
         return f
     return f / f[has_income].mean()
+
+
+def _valid_season(season: np.ndarray) -> bool:
+    return (
+        season.shape == (12,)
+        and bool(np.all(np.isfinite(season)))
+        and not bool(np.any(season < 0))
+        and float(season.mean()) > 0
+    )
+
+
+def zone_season_weight(zone: ZoneSeason | None) -> float:
+    """Peso (0..ZONE_MAX_WEIGHT) de la temporada de la actividad principal de la zona.
+
+    Solo pesa si la zona es confiable y su sector principal es productivo y estacional;
+    crece con la concentración (HHI) y la amplitud de su temporada. Con datos de la
+    zona ausentes o inválidos devuelve 0; nunca lanza error.
+    """
+    if zone is None or not zone.reliable or zone.main_sector not in SEASONAL_SECTORS:
+        return 0.0
+    try:
+        season = np.asarray(zone.seasonality, dtype=float)
+        hhi = float(zone.hhi)
+    except (TypeError, ValueError):
+        return 0.0
+    if not _valid_season(season) or not np.isfinite(hhi) or hhi <= 0:
+        return 0.0
+    normalized = season / season.mean()
+    amplitude = float(normalized.max() - normalized.min())
+    return ZONE_MAX_WEIGHT * min(1.0, hhi / ZONE_HHI_REF) * min(1.0, amplitude / ZONE_AMPLITUDE_REF)
+
+
+def client_seasonality(business_type: str, zone: str, ctx: DataContext) -> np.ndarray:
+    """Temporada del giro mezclada con la de la actividad principal de la zona.
+
+    (1 − w)·giro + w·zona, ambas con promedio 1; con w = 0 es la del giro.
+    """
+    business = np.asarray(ctx.seasonality[business_type], dtype=float)
+    zone_season = ctx.zone_season.get(zone)
+    w = zone_season_weight(zone_season)
+    if w == 0.0 or zone_season is None or not _valid_season(business):
+        return business
+    zone_factors = np.asarray(zone_season.seasonality, dtype=float)
+    return (1 - w) * business / business.mean() + w * zone_factors / zone_factors.mean()
+
+
+def income_scale(profile: ClientProfile, factors: np.ndarray) -> float:
+    """Ingreso de un mes de factor 1, a partir del ingreso típico declarado.
+
+    Sin evaluation_month, el ingreso típico es el promedio de los meses con ingreso.
+    Con él, es el ingreso de ese mes: se divide por el factor del mes evaluado.
+    """
+    if profile.evaluation_month is None:
+        return profile.typical_monthly_income
+    factor = float(factors[_indices([profile.evaluation_month])[0]])
+    if factor < 1e-9:
+        raise ValueError(
+            f"El mes evaluado ({profile.evaluation_month}) no tiene ingreso del negocio: "
+            "no se puede anclar el ingreso típico a ese mes"
+        )
+    return profile.typical_monthly_income / factor

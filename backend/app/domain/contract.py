@@ -40,6 +40,10 @@ class ClientProfile:
     other_household_income: float = 0.0
     # cuotas mensuales de créditos en otras entidades (entrevista con el experto)
     other_debt_payments: float = 0.0
+    # Mes del año (1..12) al que corresponde typical_monthly_income: el asesor evalúa un
+    # punto del ciclo, no el promedio (entrevista del ciclo del negocio, decisión 1).
+    # None: el ingreso es el promedio de los meses con ingreso.
+    evaluation_month: int | None = None
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,16 @@ class LoanRequest:
     annual_rate: float
     start_month: date
     profile: ClientProfile
+
+
+@dataclass(frozen=True)
+class ZoneSeason:
+    """Temporada de la actividad principal de una zona (padrón SUNAT)."""
+
+    seasonality: np.ndarray  # 12 factores (enero..diciembre), promedio 1
+    main_sector: str | None  # sector BCRP de la actividad principal; None sin empresas
+    hhi: float  # concentración de la mezcla de giros, 0..1
+    reliable: bool  # False con pocas empresas: la mezcla no es representativa
 
 
 @dataclass(frozen=True)
@@ -70,6 +84,8 @@ class DataContext:
     base_probabilities: dict[str, float]  # escenario -> probabilidad base (ICEN)
     # estado ENFEN -> escenario -> multiplicador
     enfen_adjustment: dict[str, dict[str, float]]
+    # zona -> temporada de su actividad principal; vacío: solo cuenta la temporada del giro
+    zone_season: dict[str, ZoneSeason] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

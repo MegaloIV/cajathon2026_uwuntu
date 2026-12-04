@@ -54,6 +54,12 @@ def _validate(req: LoanRequest, ctx: DataContext) -> None:
             raise ValueError(f"Valor inválido en {label}: debe ser finito y no negativo")
     if len(set(profile.no_income_months)) >= 12:
         raise ValueError("El perfil no deja ningún mes con ingreso del negocio")
+    month = profile.evaluation_month
+    if month is not None:
+        if not 1 <= month <= 12:
+            raise ValueError(f"El mes de evaluación debe estar entre 1 y 12: {month}")
+        if month in profile.no_income_months:
+            raise ValueError(f"El mes de evaluación ({month}) es un mes sin ingreso del negocio")
     contradictory = sorted(set(profile.no_income_months) & set(profile.strong_months))
     if contradictory:
         raise ValueError(f"Meses declarados fuertes y sin ingreso a la vez: {contradictory}")
