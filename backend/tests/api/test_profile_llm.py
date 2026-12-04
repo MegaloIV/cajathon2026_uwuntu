@@ -113,7 +113,7 @@ def test_lifespan_creates_llm_client_only_with_key_and_online():
     with TestClient(app):
         llm = app.state.llm
         assert isinstance(llm, LLM)
-        assert llm.model == "claude-sonnet-5-5"
+        assert llm.model == "claude-haiku-5-5"
     app = create_app(_settings_with_key(offline_mode=True))
     with TestClient(app):
         assert app.state.llm is None

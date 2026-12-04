@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     # Chat Completions (p. ej. Devlum, https://devlum.ai/apidocs). Con "auto" decide la clave:
     # `sk-ant-…` es Claude; `sk-dl-…` o un `LLM_BASE_URL` definido es la compatible con OpenAI.
     llm_api_key: SecretStr | None = None
-    llm_model: str = Field(default="claude-sonnet-5-5", min_length=1)
+    llm_model: str = Field(default="claude-haiku-5-5", min_length=1)
     llm_provider: Literal["auto", "anthropic", "openai"] = "auto"
     llm_base_url: str | None = None  # solo para "openai"; por defecto la de Devlum
     # Segundos por llamada. El sustento para el comité tarda ~25 s con Devlum.
