@@ -28,9 +28,10 @@ class PortfolioLoanRow:
 
 
 _SELECT_PORTFOLIO = """
-select business_type_id, zone_id, amount, term_months, annual_rate, start_month,
+select id::text, business_type_id, zone_id, amount, term_months, annual_rate, start_month,
        strong_months, weak_months, no_income_months, typical_monthly_income,
-       fixed_expenses, other_household_income, other_debt_payments
+       fixed_expenses, other_household_income, other_debt_payments, has_ruc, is_synthetic,
+       source
 from public.portfolio_loans
 order by id
 """
@@ -73,27 +74,34 @@ def _money(value: Decimal | float) -> float:
     return float(value)
 
 
-def fetch_portfolio(conn: Connection) -> list[LoanRequest]:
-    """Todos los créditos de la cartera, ordenados por id."""
+def fetch_portfolio_rows(conn: Connection) -> list[PortfolioLoanRow]:
+    """Todas las filas de la cartera, con su id (uuid en texto), ordenadas por id."""
     return [
-        LoanRequest(
-            business_type=business_type,
-            zone=zone,
-            amount=_money(amount),
-            term_months=int(term),
-            annual_rate=float(rate),
-            start_month=start,
-            profile=ClientProfile(
-                strong_months=[int(m) for m in strong],
-                weak_months=[int(m) for m in weak],
-                no_income_months=[int(m) for m in no_income],
-                typical_monthly_income=_money(income),
-                fixed_expenses=_money(expenses),
-                other_household_income=_money(household),
-                other_debt_payments=_money(other_debt),
+        PortfolioLoanRow(
+            id=loan_id,
+            loan=LoanRequest(
+                business_type=business_type,
+                zone=zone,
+                amount=_money(amount),
+                term_months=int(term),
+                annual_rate=float(rate),
+                start_month=start,
+                profile=ClientProfile(
+                    strong_months=[int(m) for m in strong],
+                    weak_months=[int(m) for m in weak],
+                    no_income_months=[int(m) for m in no_income],
+                    typical_monthly_income=_money(income),
+                    fixed_expenses=_money(expenses),
+                    other_household_income=_money(household),
+                    other_debt_payments=_money(other_debt),
+                ),
             ),
+            has_ruc=bool(has_ruc),
+            is_synthetic=bool(is_synthetic),
+            source=source,
         )
         for (
+            loan_id,
             business_type,
             zone,
             amount,
@@ -107,8 +115,16 @@ def fetch_portfolio(conn: Connection) -> list[LoanRequest]:
             expenses,
             household,
             other_debt,
+            has_ruc,
+            is_synthetic,
+            source,
         ) in conn.execute(_SELECT_PORTFOLIO).fetchall()
     ]
+
+
+def fetch_portfolio(conn: Connection) -> list[LoanRequest]:
+    """Todos los créditos de la cartera, ordenados por id (sin el id)."""
+    return [row.loan for row in fetch_portfolio_rows(conn)]
 
 
 def upsert_portfolio(conn: Connection, rows: Sequence[PortfolioLoanRow]) -> None:

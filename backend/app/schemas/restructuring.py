@@ -307,6 +307,13 @@ class RestructuringRequestSummary(OutputModel):
 
     id: UUID
     advisor_id: UUID | None
+    advisor_name: str | None = Field(
+        description="Nombre del asesor (perfiles.nombre), para el gerente; null si su perfil "
+        "no tiene nombre (mostrar el id corto). Es dato del personal de la Caja: nunca va al LLM"
+    )
+    advisor_agency: str | None = Field(
+        description="Agencia del asesor (perfiles.agencia); null si no la tiene"
+    )
     created_at: datetime
     zone_id: str | None = Field(
         description="Zona del negocio; null solo en las solicitudes anteriores al 04/12/2026"

@@ -13,6 +13,7 @@ from app.datasets.zone_activity import ZoneActivity
 from app.datasets.zone_rainfall_current import RainConfirmation
 from app.db.evaluations import EvaluationStore, PoolEvaluationStore
 from app.db.restructuring import PoolRestructuringStore, RestructuringStore
+from app.domain.collection import stable_loan_ids
 from app.domain.contract import DataContext, LoanRequest, Parameters, ScheduleResult
 from app.schemas.schedules import CommitteeReportResponse
 
@@ -40,6 +41,18 @@ def get_rain_confirmations(request: Request) -> dict[str, RainConfirmation]:
 def get_portfolio(request: Request) -> list[LoanRequest]:
     """Cartera de créditos vigentes (por ahora, sintética sobre el catálogo cargado)."""
     return request.app.state.portfolio
+
+
+def get_portfolio_ids(request: Request) -> list[str]:
+    """Id de cada crédito de la cartera, en el mismo orden que `get_portfolio`.
+
+    Si la cartera se reemplazó sin sus ids (p. ej. en un test), ids estables derivados.
+    """
+    portfolio = request.app.state.portfolio
+    ids = getattr(request.app.state, "portfolio_ids", None)
+    if ids is None or len(ids) != len(portfolio):
+        return stable_loan_ids(portfolio)
+    return ids
 
 
 def get_portfolio_notices(request: Request) -> list[str]:
@@ -110,6 +123,7 @@ CatalogDep = Annotated[LoadedData, Depends(get_catalog)]
 ZoneActivityDep = Annotated[dict[str, ZoneActivity], Depends(get_zone_activity)]
 RainConfirmationsDep = Annotated[dict[str, RainConfirmation], Depends(get_rain_confirmations)]
 PortfolioDep = Annotated[list[LoanRequest], Depends(get_portfolio)]
+PortfolioIdsDep = Annotated[list[str], Depends(get_portfolio_ids)]
 PortfolioNoticesDep = Annotated[list[str], Depends(get_portfolio_notices)]
 EngineCacheDep = Annotated[ResultCache[ScheduleResult], Depends(get_engine_cache)]
 ReportCacheDep = Annotated[ResultCache[CommitteeReportResponse], Depends(get_report_cache)]

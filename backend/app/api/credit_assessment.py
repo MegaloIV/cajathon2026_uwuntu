@@ -18,7 +18,13 @@ from dataclasses import dataclass, replace
 from app.agent.committee import KIND_NAMES, summarize
 from app.agent.template import month_name
 from app.config import BusinessPolicy, Settings
-from app.domain.contract import AlertLevel, EarlyWarning, Schedule, ScheduleResult
+from app.domain.contract import (
+    AlertLevel,
+    EarlyWarning,
+    Schedule,
+    ScheduleResult,
+    ScheduleType,
+)
 from app.schemas.schedules import (
     AdvisorDecision,
     AdvisorSummaryModel,
@@ -70,6 +76,23 @@ def p_late_light(
     return "amber" if p_late >= amber else "green"
 
 
+def _policy_light(p_late: float, policy: BusinessPolicy | None) -> TrafficLight:
+    """`p_late_light` con los umbrales de la política; sin ella, los de por defecto."""
+    if policy is None:
+        return p_late_light(p_late)
+    return p_late_light(p_late, policy.amber_p_late, policy.red_p_late)
+
+
+def schedule_lights(
+    result: ScheduleResult, policy: BusinessPolicy | None = None
+) -> dict[ScheduleType, TrafficLight]:
+    """El semáforo de cada cronograma solo por su probabilidad de atraso ponderada.
+
+    Así el frontend no repite los umbrales: rojo es lo que la tabla marca como atraso alto.
+    """
+    return {s.kind: _policy_light(s.p_late_weighted, policy) for s in result.schedules}
+
+
 @dataclass(frozen=True)
 class BureauFinding:
     """Qué cambia el récord en las centrales de riesgo."""
@@ -89,6 +112,7 @@ class Assessment:
     warning_reasons: list[str]
     summary: AdvisorSummaryModel
     notices: list[str]
+    lights: dict[ScheduleType, TrafficLight]  # semáforo de cada cronograma, por P(atraso)
 
 
 def bureau_finding(bureau: CreditBureauModel | None) -> BureauFinding | None:
@@ -181,11 +205,7 @@ def advisor_summary(
     if finding is not None:
         reasons += finding.reasons
         light = "red" if finding.decline else "amber"
-    by_p_late = (
-        p_late_light(p_late)
-        if policy is None
-        else p_late_light(p_late, policy.amber_p_late, policy.red_p_late)
-    )
+    by_p_late = _policy_light(p_late, policy)
     if by_p_late == "red":
         reasons.append(f"Probabilidad de atraso alta: {p_late:.0%} aun con el cronograma {name}.")
         light = "red"
@@ -317,4 +337,5 @@ def assess(
         # Con la alerta del motor: el récord ya cuenta por su lado en el semáforo.
         summary=advisor_summary(result, finding, n_events, policy),
         notices=_event_notices(payload),
+        lights=schedule_lights(result, policy),
     )

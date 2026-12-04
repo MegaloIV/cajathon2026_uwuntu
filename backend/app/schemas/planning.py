@@ -67,8 +67,14 @@ CollectionAction = Literal["offer_plan_b", "visit", "call_before_due"]
 class CollectionLoanModel(OutputModel):
     """Un crédito de la cobranza prioritaria: sin nombres, DNI ni RUC."""
 
+    loan_id: str = Field(
+        description="Id del crédito en la cartera: el uuid de `portfolio_loans` (o de la copia "
+        "local); si la cartera no trae ids, uno estable derivado de sus datos. No es el DNI ni "
+        "el RUC"
+    )
     loan_ref: str = Field(
-        description="Referencia anónima y estable del crédito (no es el DNI ni el RUC)"
+        description="Referencia corta y legible del crédito, sacada de `loan_id` "
+        "(`CR-` y sus 8 primeros caracteres; `-2`, `-3`… si se repite en la lista)"
     )
     business_type: str
     balance: Soles = Field(description="Saldo de capital al inicio del mes")

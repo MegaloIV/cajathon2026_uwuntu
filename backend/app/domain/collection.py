@@ -4,9 +4,12 @@ Para cada crédito vigente en el mes se compara la cuota fija (método francés)
 excedente esperado del hogar en ese mes en cada escenario climático, ponderado por el estado
 ENFEN. Solo usa el giro, la zona y los montos: nunca nombres, DNI ni RUC. Los cortes de las
 acciones son supuestos a calibrar con la Caja.
+
+Cada crédito sale con su id (el uuid de `portfolio_loans` o de la copia local; si la cartera
+no trae ids, uno estable derivado de sus datos) y una referencia corta legible sacada del id.
 """
 
-import hashlib
+import uuid
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -36,7 +39,8 @@ ACTION_RANK: dict[CollectionAction, int] = {"offer_plan_b": 0, "visit": 1, "call
 class CollectionItem:
     """Un crédito de la cobranza prioritaria, sin datos personales."""
 
-    loan_ref: str  # referencia anónima y estable del crédito
+    loan_id: str  # id del crédito en la cartera (uuid)
+    loan_ref: str  # referencia corta y legible, sacada del id
     business_type: str
     balance: float  # saldo de capital al inicio del mes
     installment: float  # cuota fija del mes
@@ -47,19 +51,45 @@ class CollectionItem:
     reason: str
 
 
-def loan_ref(req: LoanRequest) -> str:
-    """Referencia anónima y estable de un crédito: sale solo de sus montos, giro y fechas."""
-    key = (
-        req.business_type,
-        req.zone,
-        req.amount,
-        req.term_months,
-        req.annual_rate,
-        req.start_month.isoformat(),
-        repr(req.profile),
+# Para los ids derivados: los mismos datos del crédito dan siempre el mismo uuid.
+_DERIVED_ID_NAMESPACE = uuid.UUID("3b7d0c2e-8f4a-5e61-b9d2-c0ffee202612")
+
+
+def _loan_key(req: LoanRequest) -> str:
+    return repr(
+        (
+            req.business_type,
+            req.zone,
+            req.amount,
+            req.term_months,
+            req.annual_rate,
+            req.start_month.isoformat(),
+            repr(req.profile),
+        )
     )
-    digest = hashlib.sha256(repr(key).encode("utf-8")).hexdigest()
-    return f"CR-{digest[:8].upper()}"
+
+
+def stable_loan_ids(portfolio: Sequence[LoanRequest]) -> list[str]:
+    """Ids estables para una cartera sin ids (demostración o archivo sin columna `id`).
+
+    Cada id es un uuid5 de los datos del crédito; si dos créditos son idénticos, el segundo
+    suma su número de aparición, así que los ids no se repiten y no cambian
+    entre arranques mientras la cartera sea la misma.
+    """
+    seen: Counter[str] = Counter()
+    ids: list[str] = []
+    for req in portfolio:
+        key = _loan_key(req)
+        seen[key] += 1
+        name = key if seen[key] == 1 else f"{key}#{seen[key]}"
+        ids.append(str(uuid.uuid5(_DERIVED_ID_NAMESPACE, name)))
+    return ids
+
+
+def loan_ref(loan_id: str) -> str:
+    """Referencia corta y legible de un crédito: los 8 primeros caracteres de su id."""
+    compact = "".join(c for c in loan_id if c.isalnum()).upper()
+    return f"CR-{compact[:8]}"
 
 
 def zone_month_risk(zone: str, month: date, status: EnfenStatus, ctx: DataContext) -> float:
@@ -104,13 +134,19 @@ def prioritize_collection(
     p: Parameters,
     visit_pressure: float = VISIT_PRESSURE,
     visit_shortfall: float = VISIT_SHORTFALL,
+    loan_ids: Sequence[str] | None = None,
 ) -> list[CollectionItem]:
     """Créditos de la zona con cuota en el mes, del más urgente al menos urgente.
 
     Orden: acción (plan B, visita, llamada), luego probabilidad de que la cuota no quepa,
     luego presión de pago y luego saldo. Se ignora el día de `month`. Los cortes de la visita
-    son los supuestos de arriba; la API los toma de la configuración.
+    son los supuestos de arriba; la API los toma de la configuración. `loan_ids` va en el
+    mismo orden que `portfolio`; sin él se usan los ids estables de `stable_loan_ids`.
     """
+    if loan_ids is None:
+        loan_ids = stable_loan_ids(portfolio)
+    elif len(loan_ids) != len(portfolio):
+        raise ValueError("loan_ids debe tener un id por crédito de la cartera")
     zone_risk = zone_month_risk(zone, month, status, ctx)
     label = f"{month.year:04d}-{month.month:02d}"
     probs = scenario_probabilities(status, ctx)
@@ -118,7 +154,7 @@ def prioritize_collection(
     hit = SCENARIOS.index("strong_nino")
     seen: Counter[str] = Counter()
     items: list[CollectionItem] = []
-    for req in portfolio:
+    for loan_id, req in zip(loan_ids, portfolio, strict=True):
         if req.zone != zone:
             continue
         _, labels = months_in_term(req.start_month, req.term_months)
@@ -140,12 +176,13 @@ def prioritize_collection(
             visit_pressure,
             visit_shortfall,
         )
-        ref = loan_ref(req)
+        ref = loan_ref(loan_id)
         seen[ref] += 1
         if seen[ref] > 1:
             ref = f"{ref}-{seen[ref]}"
         items.append(
             CollectionItem(
+                loan_id=loan_id,
                 loan_ref=ref,
                 business_type=req.business_type,
                 balance=balance,

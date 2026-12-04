@@ -1,3 +1,5 @@
+import json
+import uuid
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -11,6 +13,7 @@ from app.datasets.portfolio import (
     JSON_NAME,
     PARQUET_NAME,
     load_portfolio,
+    load_portfolio_entries,
     to_record,
 )
 from app.db.pool import Pool
@@ -143,3 +146,40 @@ def test_record_round_trip_keeps_has_ruc():
     record = to_record(_row(2))
     assert record["has_ruc"] is True
     assert record["start_month"] == "2026-06-01"
+
+
+def test_file_ids_are_kept(real):
+    data_dir, data = real
+    rows = [_row(1), _row(2, zone="huanchaco"), _row(3, zone="atlantida")]
+    _write_json(data_dir, rows)
+    entries, _ = load_portfolio_entries(None, data_dir, data)
+    assert [(e.id, e.loan) for e in entries] == [(r.id, r.loan) for r in rows[:2]]
+
+
+def _write_json_without_ids(data_dir: Path, rows: list[PortfolioLoanRow]) -> None:
+    (data_dir / "fallback").mkdir(parents=True, exist_ok=True)
+    records = [{k: v for k, v in to_record(r).items() if k != "id"} for r in rows]
+    (data_dir / "fallback" / JSON_NAME).write_text(json.dumps(records), encoding="utf-8")
+
+
+def test_file_without_ids_gets_stable_unique_ids(real):
+    data_dir, data = real
+    _write_json_without_ids(data_dir, [_row(1), _row(1), _row(2, zone="huanchaco")])
+    first, _ = load_portfolio_entries(None, data_dir, data)
+    again, _ = load_portfolio_entries(None, data_dir, data)
+    ids = [e.id for e in first]
+    assert len(ids) == 3
+    assert len(set(ids)) == 3  # dos créditos idénticos no comparten id
+    assert [e.id for e in again] == ids  # el mismo archivo da los mismos ids
+    assert all(uuid.UUID(i) for i in ids)
+
+
+def test_in_memory_portfolios_have_stable_unique_ids(real):
+    data_dir, data = real
+    for d, cat in ((data_dir, data), (NO_DATA_DIR, load_data(NO_DATA_DIR))):
+        first, _ = load_portfolio_entries(None, d, cat)
+        again, _ = load_portfolio_entries(None, d, cat)
+        ids = [e.id for e in first]
+        assert len(set(ids)) == len(ids) > 0
+        assert [e.id for e in again] == ids
+        assert [e.loan for e in first] == load_portfolio(None, d, cat)[0]

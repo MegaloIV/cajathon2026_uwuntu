@@ -1,5 +1,6 @@
 """Esquemas de POST /schedules (funcionalidad crítica) y de su explicación."""
 
+from collections.abc import Mapping
 from datetime import date
 from typing import Literal
 from uuid import UUID
@@ -267,10 +268,19 @@ class ScheduleModel(EchoedOutputModel):
         description="Mes en que la Caja recupera la mitad de lo prestado en valor presente "
         "(indicador del punto medio del experto); null si no lo alcanza en el plazo"
     )
+    light: TrafficLight | None = Field(
+        default=None,
+        description="Semáforo de este cronograma solo por p_late_weighted, con los umbrales de "
+        "la API (POLICY_AMBER_P_LATE y POLICY_RED_P_LATE): green, amber o red (rojo = "
+        "probabilidad de atraso alta). null en evaluaciones guardadas antes de este campo",
+    )
 
     @classmethod
     def from_domain(
-        cls, c: Schedule, rain_confirmation: RainConfirmationModel | None = None
+        cls,
+        c: Schedule,
+        rain_confirmation: RainConfirmationModel | None = None,
+        light: TrafficLight | None = None,
     ) -> "ScheduleModel":
         return cls(
             kind=c.kind,
@@ -287,6 +297,7 @@ class ScheduleModel(EchoedOutputModel):
             p_payment_pressure_weighted=c.p_payment_pressure_weighted,
             plan_b=PlanBModel.from_domain(c.plan_b, rain_confirmation) if c.plan_b else None,
             recovery_time_months=c.recovery_time_months,
+            light=light,
         )
 
 
@@ -369,14 +380,20 @@ class SchedulesResponse(OutputModel):
         rain_confirmation: RainConfirmationModel | None = None,
         warning_reasons: list[str] | None = None,
         summary: AdvisorSummaryModel | None = None,
+        lights: Mapping[ScheduleType, TrafficLight] | None = None,
     ) -> "SchedulesResponse":
+        """`lights`: el semáforo de cada cronograma (la capa api/ lo calcula con la política)."""
+        lights = lights or {}
         return cls(
             scenarios=r.scenarios,  # pyright: ignore[reportArgumentType]
             enfen_status=r.enfen_status,
             early_warning=EarlyWarningModel.from_domain(r.early_warning, warning_reasons)
             if r.early_warning
             else None,
-            schedules=[ScheduleModel.from_domain(c, rain_confirmation) for c in r.schedules],
+            schedules=[
+                ScheduleModel.from_domain(c, rain_confirmation, lights.get(c.kind))
+                for c in r.schedules
+            ],
             notices=[*map(_plain_notice, r.notices), *extra_notices],
             compute_time_ms=elapsed_ms,
             evaluation_id=evaluation_id,

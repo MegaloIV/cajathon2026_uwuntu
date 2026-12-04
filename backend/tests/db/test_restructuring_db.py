@@ -229,3 +229,42 @@ def test_pool_store_creates_lists_and_moves(db, db_url):
         state = store.change(r.id, "offer", "Enviada por WhatsApp")
     assert state.status == "offered"
     assert state.history[-1].note == "Enviada por WhatsApp"
+
+
+# ---------------------------------------------------------------------------------
+# Nombre y agencia del asesor (left join con perfiles)
+# ---------------------------------------------------------------------------------
+
+
+def test_list_and_detail_bring_the_advisor_name_from_perfiles(db):
+    named, unnamed, without_profile = uuid4(), uuid4(), uuid4()
+    db.execute(
+        "insert into auth.users (id, raw_user_meta_data) values (%s, '{}'), (%s, '{}'), (%s, '{}')",
+        (named, unnamed, without_profile),
+    )
+    try:
+        db.execute(
+            "update public.perfiles set nombre = ' Ana Torres ', agencia = 'Agencia Centro' "
+            "where id = %s",
+            (named,),
+        )
+        db.execute("update public.perfiles set nombre = '  ' where id = %s", (unnamed,))
+        db.execute("delete from public.perfiles where id = %s", (without_profile,))
+        named_id = _saved(db, advisor_id=named)
+        unnamed_id = _saved(db, advisor_id=unnamed)
+        orphan_id = _saved(db, advisor_id=without_profile)
+        no_advisor_id = _saved(db)
+        listed = {r.id: (r.advisor_name, r.advisor_agency) for r in list_requests(db, None, 10)}
+        assert listed == {
+            named_id: ("Ana Torres", "Agencia Centro"),
+            unnamed_id: (None, None),  # nombre en blanco: el frontend cae al id corto
+            orphan_id: (None, None),  # sin fila en perfiles
+            no_advisor_id: (None, None),
+        }
+        detail = fetch_request(db, named_id)
+        assert (detail.advisor_name, detail.advisor_agency) == ("Ana Torres", "Agencia Centro")
+        assert [c.to_status for c in detail.history] == ["requested"]
+    finally:
+        db.execute(
+            "delete from auth.users where id in (%s, %s, %s)", (named, unnamed, without_profile)
+        )

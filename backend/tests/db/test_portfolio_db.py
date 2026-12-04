@@ -6,13 +6,14 @@ import psycopg
 import pytest
 
 from app.datasets.context import CatalogBusinessType, CatalogZone, LoadedData, demo_data
-from app.datasets.portfolio import DB_DOWN_NOTICE, load_portfolio
+from app.datasets.portfolio import DB_DOWN_NOTICE, load_portfolio, load_portfolio_entries
 from app.db.catalogs import BusinessTypeRow, ZoneRow, upsert_business_types, upsert_zones
 from app.db.pool import Pool
 from app.db.portfolio import (
     PortfolioLoanRow,
     delete_stale_portfolio,
     fetch_portfolio,
+    fetch_portfolio_rows,
     upsert_portfolio,
 )
 from app.domain.contract import ClientProfile, LoanRequest
@@ -165,6 +166,19 @@ def test_load_portfolio_reads_supabase_first(portfolio_conn, db_url, tmp_path):
     assert "leídos de Supabase" in notices[0]
     assert any("Se descartaron 1 créditos" in n for n in notices)
     assert DB_DOWN_NOTICE not in notices
+
+
+def test_rows_keep_the_uuid_of_each_loan(portfolio_conn):
+    rows = [_row(2), _row(1, has_ruc=True, business_type="bakery")]
+    upsert_portfolio(portfolio_conn, rows)
+    assert fetch_portfolio_rows(portfolio_conn) == sorted(rows, key=lambda r: r.id)
+
+
+def test_entries_from_supabase_keep_the_real_ids(portfolio_conn, db_url, tmp_path):
+    upsert_portfolio(portfolio_conn, [_row(1), _row(2, business_type="bakery"), _row(3)])
+    with Pool(db_url, min_size=1, max_size=2, kwargs={"autocommit": True}) as pool:
+        entries, _ = load_portfolio_entries(pool, tmp_path, _catalog())
+    assert [e.id for e in entries] == [_row(1).id, _row(3).id]  # sin la panadería
 
 
 def test_empty_table_falls_back_to_memory(portfolio_conn, db_url, tmp_path):

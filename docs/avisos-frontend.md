@@ -19,6 +19,9 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [Id real del crédito en la cobranza prioritaria](#2026-12-04-id-real-del-crédito-en-la-cobranza-prioritaria) | Nuevo (frontend ya adaptado) |
+| 04/12/2026 | [Nombre del asesor en el historial y en la reprogramación](#2026-12-04-nombre-del-asesor-en-el-historial-y-en-la-reprogramación) | Nuevo (frontend ya adaptado) |
+| 04/12/2026 | [Semáforo de cada cronograma en `POST /schedules`](#2026-12-04-semáforo-de-cada-cronograma-en-post-schedules) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Semáforo en el historial de evaluaciones](#2026-12-04-semáforo-en-el-historial-de-evaluaciones) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Reprogramación: zona del negocio, gerente regional y enlace directo](#2026-12-04-reprogramación-zona-del-negocio-gerente-regional-y-enlace-directo) | **Acción requerida** (frontend ya adaptado) |
 | 04/12/2026 | [Solicitudes de reprogramación: del pedido del cliente al contrato nuevo](#2026-12-04-solicitudes-de-reprogramación-del-pedido-del-cliente-al-contrato-nuevo) | Nuevo (frontend ya adaptado) |
@@ -46,6 +49,32 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 ---
 
+
+## 2026-12-04: Id real del crédito en la cobranza prioritaria
+
+**Nuevo: el frontend ya está adaptado** (`src/features/planning/CollectionPanel.tsx`). Cada crédito de `GET /planning/collection` trae ahora su id en la cartera:
+
+- `loan_id` (nuevo): el uuid de `public.portfolio_loans` cuando la cartera viene de Supabase, o el `id` de la copia local (`data/processed/portfolio.parquet` o `data/fallback/portfolio.json`). Si la cartera no trae ids (la de demostración o un archivo sin columna `id`), es un uuid estable derivado de los datos del crédito: no cambia entre arranques.
+- `loan_ref` sigue, pero ya no es un hash de los montos: es una referencia corta sacada del id (`CR-` y sus 8 primeros caracteres; `-2`, `-3`… si dos se repiten en la lista). Sirve para leerla en voz alta; para buscar el crédito, usar `loan_id`.
+- En la tabla se muestra `loan_ref` con un botón para copiar el `loan_id` completo. Usar `loan_id` como `key` de las filas.
+- **Privacidad:** igual que antes, sin nombres, DNI ni RUC (la tabla `portfolio_loans` no los tiene; del RUC solo guarda `has_ruc`).
+
+## 2026-12-04: Nombre del asesor en el historial y en la reprogramación
+
+**Nuevo: el frontend ya está adaptado** (`src/features/history/`, `src/features/restructuring/RecentRequests.tsx` y `RequestFlow.tsx`, `src/lib/advisor.ts`). El gerente ya no ve al asesor solo como un id corto:
+
+- `GET /evaluations` y `GET /evaluations/{id}` (en `summary`), y `GET /restructuring/requests` y `GET /restructuring/requests/{id}` (también en la respuesta de `POST /restructuring/requests` y de `POST .../status`) traen `advisor_name` y `advisor_agency`, de `perfiles.nombre` y `perfiles.agencia`. Son `null` si el asesor no tiene perfil, si el nombre está en blanco o con `AUTH_REQUIRED=false`: entonces se muestra el id corto (`advisorLabel()` en `src/lib/advisor.ts`).
+- Vienen para todos los roles (al asesor le llega su propio nombre), pero la interfaz solo los muestra al gerente: el asesor solo ve lo suyo.
+- **Filtro por asesor (solo gerentes):** `GET /evaluations?advisor_id=<uuid>`. Al asesor no le cambia nada (siempre ve solo las suyas). Los asesores para el selector salen de `GET /evaluations/advisors` (403 al asesor): `{advisors: [{id, name, agency, evaluations}], region}`, por nombre y los sin nombre al final; el gerente regional ve solo los que tienen evaluaciones en su región, y `evaluations` cuenta solo esas.
+- **Privacidad:** el nombre del asesor es dato del personal de la Caja, no del cliente. Se muestra en la interfaz, pero nunca va al LLM: el sustento para el comité y la explicación al cliente se arman sin el historial ni los perfiles (`backend/tests/agent/test_staff_privacy.py`).
+
+## 2026-12-04: Semáforo de cada cronograma en `POST /schedules`
+
+**Nuevo: el frontend ya está adaptado** (`src/features/evaluation/SchedulesSection.tsx`, `src/features/home/advisorStats.ts`). Cada cronograma de `schedules[]` en `POST /schedules` trae `light`: `green`, `amber` o `red`, solo por su `p_late_weighted` y con los umbrales de la API (`POLICY_AMBER_P_LATE`, `POLICY_RED_P_LATE`; 0.15 y 0.40 por defecto). Rojo es "probabilidad de atraso alta".
+
+- **No fijar umbrales de P(atraso) en la interfaz.** La tarjeta "Probabilidad de atraso" de la tabla de cronogramas se resalta con `light === "red"` (antes, con 0.4 fijo). El historial ya usa el `light` de cada fila y se quitó el respaldo con 0.15 / 0.40 de `advisorStats.ts`.
+- Es distinto del `summary.light` (la vista simple del asesor), que además suma el récord en las centrales de riesgo y la alerta temprana, y es el del cronograma recomendado.
+- Puede ser `null` en una evaluación guardada antes de este campo (`GET /evaluations/{id}`): sin semáforo, no se resalta nada. `POST /schedules/explanation` acepta el cronograma con o sin `light`.
 
 ## 2026-12-04: Semáforo en el historial de evaluaciones
 

@@ -74,6 +74,13 @@ class EvaluationSummaryModel(OutputModel):
     advisor_id: UUID | None = Field(
         description="Asesor que la hizo; null solo con AUTH_REQUIRED=false"
     )
+    advisor_name: str | None = Field(
+        description="Nombre del asesor (perfiles.nombre), para el gerente; null si su perfil "
+        "no tiene nombre (mostrar el id corto). Es dato del personal de la Caja: nunca va al LLM"
+    )
+    advisor_agency: str | None = Field(
+        description="Agencia del asesor (perfiles.agencia); null si no la tiene"
+    )
     business_type: str = Field(description="Id del giro")
     business_type_name: str
     zone: str = Field(description="Id de la zona")
@@ -96,6 +103,24 @@ class EvaluationSummaryModel(OutputModel):
     plan_b_status: PlanBStatus
     has_plan_b_offer: bool
     demo_data: bool = Field(description="Se calculó con datos de demostración")
+
+
+class EvaluationAdvisorModel(OutputModel):
+    """Un asesor con evaluaciones a la vista del gerente (para filtrar el historial)."""
+
+    id: UUID
+    name: str | None = Field(description="perfiles.nombre; null si no tiene (usar el id corto)")
+    agency: str | None = Field(description="perfiles.agencia; null si no la tiene")
+    evaluations: int = Field(description="Evaluaciones guardadas a la vista del gerente")
+
+
+class EvaluationAdvisorList(OutputModel):
+    """Asesores con evaluaciones, por nombre (los sin nombre al final)."""
+
+    advisors: list[EvaluationAdvisorModel]
+    region: str | None = Field(
+        description="Región a la que se limita la lista (gerente regional); null si no se limita"
+    )
 
 
 class EvaluationListResponse(OutputModel):

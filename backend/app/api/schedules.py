@@ -152,6 +152,7 @@ def calculate_schedules(
         rain_model(signal),
         assessment.warning_reasons,
         assessment.summary,
+        assessment.lights,
     )
     record_evaluation(
         background, evaluations, payload, response, enfen_status, data_notices, user.id

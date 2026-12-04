@@ -19,7 +19,7 @@ from app.config import Settings, get_settings
 from app.datasets.context import load_data
 from app.datasets.demo import INITIAL_ENFEN_STATUS, INITIAL_STATUS_DATE, INITIAL_STATUS_SOURCE
 from app.datasets.enfen_status import load_enfen_store, read_fallback_status
-from app.datasets.portfolio import load_portfolio
+from app.datasets.portfolio import load_portfolio_entries
 from app.datasets.zone_activity import load_zone_activity, zone_seasons
 from app.datasets.zone_rainfall_current import load_zone_rainfall_current
 from app.db.enfen import CurrentEnfenStatus
@@ -57,9 +57,10 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
             data.context, zone_season=zone_seasons(app.state.zone_activity)
         )
         # Cartera: Supabase, la copia local o la de demostración (datasets/portfolio.py).
-        app.state.portfolio, app.state.portfolio_notices = load_portfolio(
-            pool, settings.data_dir, data
-        )
+        # Los ids van en una lista paralela a la cartera (mismo orden), para la cobranza.
+        entries, app.state.portfolio_notices = load_portfolio_entries(pool, settings.data_dir, data)
+        app.state.portfolio = [e.loan for e in entries]
+        app.state.portfolio_ids = [e.id for e in entries]
         fallback_enfen = read_fallback_status(settings.data_dir) or _DEMO_ENFEN
         app.state.enfen, enfen_notices = load_enfen_store(pool, fallback_enfen)
         # Cachés de resultados repetidos (motor y sustento del comité): ver api/schedules.py.

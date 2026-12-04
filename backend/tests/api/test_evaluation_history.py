@@ -53,6 +53,9 @@ class HistoryStore(MemoryStore):
     """`MemoryStore` con LOW_RISK_ZONE en otra región."""
 
     regions: ClassVar[dict[str, str]] = {**MemoryStore.regions, **REGIONS}
+    profiles: ClassVar[dict[UUID, tuple[str, str | None]]] = {
+        ANALYST: ("Ana Torres", "Agencia Centro")  # OTHER_ANALYST: perfil sin nombre
+    }
 
 
 @pytest.fixture
@@ -127,6 +130,52 @@ def test_list_summary_has_recommended_schedule_and_plan_b(client, evaluations, v
     assert with_offer["advisor_id"] == str(ANALYST)
 
 
+def test_manager_sees_the_advisor_name_or_null_without_profile_name(client, evaluations):
+    items = client.get("/api/v1/evaluations", headers=bearer(MANAGER)).json()["items"]
+    by_id = {i["id"]: i for i in items}
+    assert (
+        by_id[evaluations["own"]]["advisor_name"],
+        by_id[evaluations["own"]]["advisor_agency"],
+    ) == (
+        "Ana Torres",
+        "Agencia Centro",
+    )
+    assert by_id[evaluations["other"]]["advisor_name"] is None
+    assert by_id[evaluations["other"]]["advisor_id"] == str(OTHER_ANALYST)
+    detail = client.get(f"/api/v1/evaluations/{evaluations['own']}", headers=bearer(MANAGER))
+    assert detail.json()["summary"]["advisor_name"] == "Ana Torres"
+
+
+def test_manager_filters_by_advisor(client, evaluations):
+    assert set(_listed(client, MANAGER, advisor_id=str(ANALYST))) == {
+        evaluations["own"],
+        evaluations["own_other_region"],
+    }
+    assert _listed(client, REGIONAL, advisor_id=str(ANALYST)) == [evaluations["own"]]
+    assert _listed(client, MANAGER, advisor_id=str(uuid4())) == []
+
+
+def test_advisor_filter_does_not_open_other_advisors_evaluations(client, evaluations):
+    assert _listed(client, OTHER_ANALYST, advisor_id=str(ANALYST)) == [evaluations["other"]]
+
+
+def test_advisors_for_the_filter_are_manager_only_and_scoped(client, evaluations):
+    everyone = client.get("/api/v1/evaluations/advisors", headers=bearer(MANAGER)).json()
+    assert everyone["region"] is None
+    assert [(a["id"], a["name"], a["agency"], a["evaluations"]) for a in everyone["advisors"]] == [
+        (str(ANALYST), "Ana Torres", "Agencia Centro", 2),
+        (str(OTHER_ANALYST), None, None, 1),
+    ]
+    regional = client.get("/api/v1/evaluations/advisors", headers=bearer(REGIONAL)).json()
+    assert regional["region"] == NORTH
+    assert {a["id"]: a["evaluations"] for a in regional["advisors"]} == {
+        str(ANALYST): 1,
+        str(OTHER_ANALYST): 1,
+    }
+    forbidden = client.get("/api/v1/evaluations/advisors", headers=bearer(ANALYST))
+    assert forbidden.status_code == 403
+
+
 def test_list_filters_by_zone_and_business_type(client, evaluations):
     assert _listed(client, MANAGER, zone_id=LOW_RISK_ZONE) == [evaluations["own_other_region"]]
     assert _listed(client, MANAGER, business_type_id="agriculture") == []
@@ -144,7 +193,13 @@ def test_list_paginates(client, evaluations):
 
 @pytest.mark.parametrize(
     "params",
-    [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"zone_id": "El Porvenir"}],
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+        {"zone_id": "El Porvenir"},
+        {"advisor_id": "ana"},
+    ],
 )
 def test_list_rejects_bad_parameters(client, params):
     response = client.get("/api/v1/evaluations", params=params, headers=bearer(MANAGER))
@@ -209,6 +264,7 @@ def test_history_without_database_returns_503():
     with TestClient(create_app(offline_settings())) as c:
         assert c.get("/api/v1/evaluations").status_code == 503
         assert c.get(f"/api/v1/evaluations/{uuid4()}").status_code == 503
+        assert c.get("/api/v1/evaluations/advisors").status_code == 503
 
 
 # ---------------------------------------------------------------------------------
@@ -236,3 +292,4 @@ def test_history_end_to_end_with_postgres(pg_url, valid_payload):  # noqa: F811
     assert detail["response"]["evaluation_id"] == evaluation_id
     assert detail["request"]["amount"] == valid_payload["amount"]
     assert detail["notices"] == []
+    assert (summary["advisor_name"], summary["advisor_agency"]) == (None, None)  # sin asesor

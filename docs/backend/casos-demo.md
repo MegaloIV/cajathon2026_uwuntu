@@ -6,7 +6,7 @@ Los montos son múltiplos de S/ 500 y caben en la capacidad del 40 % del saldo n
 
 P(atraso): proporción de trayectorias con caja acumulada Σ(excedente − cuota) < −1e-9 en algún mes con cuota positiva, sin ahorro inicial; el ahorro de los meses buenos paga los flojos y el déficit en gracia se arrastra. Se redondea a tres decimales. VP en soles enteros, descontado a la TEA. Recuperación: primer mes en que los cobros descontados alcanzan el 50 % del monto.
 
-El plan B solo se ofrece si las cuotas si acepta reducen estrictamente la presión de pago en `strong_nino` frente al estacional (regla del 04/12/2026; la P(atraso) puede subir y se muestra al lado; las tablas sintéticas de abajo son anteriores a esa regla). Su aplicación requiere disparador y aceptación del cliente. Su P(atraso) normal usa el estacional vigente; en `strong_nino`, las cuotas si acepta. En estas tablas, VP y recuperación del plan B corresponden a las cuotas aceptadas; el objeto `Schedule` conserva las métricas del estacional vigente. Sin oferta, la tercera salida repite el estacional.
+El plan B solo se ofrece si las cuotas si acepta reducen estrictamente la presión de pago en `strong_nino` frente al estacional (regla del 04/12/2026; la P(atraso) puede subir y se muestra al lado). Las tablas sintéticas de abajo se volvieron a medir el 04/12/2026 con el motor actual y siguen iguales (`uv run pytest -s tests/domain/test_demo_cases.py` las verifica con dos decimales). Su aplicación requiere disparador y aceptación del cliente. Su P(atraso) normal usa el estacional vigente; en `strong_nino`, las cuotas si acepta. En estas tablas, VP y recuperación del plan B corresponden a las cuotas aceptadas; el objeto `Schedule` conserva las métricas del estacional vigente. Sin oferta, la tercera salida repite el estacional.
 
 ## 1. Zapatero en El Porvenir
 
@@ -72,45 +72,78 @@ Alerta baja: recomienda **6 meses**, antes de **enero de 2027**, cuando el riesg
 
 Los casos de arriba prueban el motor con la fixture sintética. Estos prueban **lo que se va a mostrar**: los mismos datos que sirve la API en el VPS (padrón SUNAT, BCRP, ICEN, ENFEN, CENEPRED y la lluvia de CHIRPS; en CI, la copia de `backend/data/fallback/`). Están en [`backend/data/demo/cases.json`](../../backend/data/demo/cases.json), con la entrada lista para `POST /schedules` y lo que hay que contar de cada uno. Regresión: `backend/tests/demo/test_demo_cases.py`, que los corre por la API.
 
-Todos con ENFEN en `alert`, plazo de 12 meses y crédito que empieza en **diciembre de 2026**, el mes de la demo y de la evaluación. Cifras recalculadas con los JSON de respaldo, parámetros por defecto actuales (α=0.40, β=0.30), 1,000 trayectorias y semilla 2026. P(atraso) ponderada por escenario:
+Todos con ENFEN en `alert`, plazo de 12 meses y crédito que empieza en **diciembre de 2026**, el mes de la demo y de la evaluación. **Cifras recalculadas el 04/12/2026** con el motor actual, por la API (`POST /api/v1/schedules` con `TestClient`), sin Supabase ni LLM ni sesión (`DATABASE_URL` y `LLM_API_KEY` vacíos, `AUTH_REQUIRED=false`, `OFFLINE_MODE` por defecto), parámetros por defecto (α=0.40, β=0.30, ε=0.10), 1,000 trayectorias y semilla 2026. Con `data/processed/` y con solo la copia de `data/fallback/` (la de CI) salen idénticas. Para regenerarlas, desde `backend/`:
+
+```bash
+uv run python - <<'EOF'
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+
+settings = Settings(_env_file=None, database_url=None, llm_api_key=None, auth_required=False)
+cases = json.loads(Path("data/demo/cases.json").read_text("utf-8"))
+with TestClient(create_app(settings)) as client:
+    for case in cases:
+        client.put("/api/v1/enfen/status", json={"status": case["enfen_status"]})
+        result = client.post("/api/v1/schedules", json=case["request"]).json()
+        warning = result["early_warning"]
+        print(case["id"], "· alerta:", warning and warning["level"], "· avisos:", result["notices"])
+        for s in result["schedules"]:
+            late, pressure = s["p_late"], s["p_payment_pressure"]
+            print(
+                f"  {s['kind']:<16} P(atraso) {late['normal']:.3f} {late['strong_nino']:.3f} "
+                f"{s['p_late_weighted']:.4f} · presión {pressure['normal']:.3f} "
+                f"{pressure['strong_nino']:.3f} {s['p_payment_pressure_weighted']:.3f} · "
+                f"VP {s['lender_pv']:,.0f} · recupera mes {s['recovery_time_months']} · "
+                f"gracia {s['grace_period'] and s['grace_period']['kind']} · "
+                f"plan B {s['plan_b'] is not None}"
+            )
+EOF
+```
+
+P(atraso) ponderada por escenario:
 
 | Caso | Giro · zona | Exposición | P(atraso) fijo → estacional | Gracia | Plan B (P(atraso) strong_nino) | Alerta temprana |
 | --- | --- | ---: | --- | --- | --- | --- |
-| Agricultor | agricultura · Chocope | 0.94 | 1.0000 → 0.0972 | total, en la siembra | ofrecido (0.103 → 0.096) | alta |
-| Panadería | panadería · El Porvenir | 0.99 | 0.0003 → 0.0046 | — | no se ofrece | alta |
-| Confecciones | confecciones · Florencia de Mora | 0.99 | 0.0046 → 0.0071 | — | no se ofrece | alta |
-| Zapatero | calzado · El Porvenir | 0.99 | 0.0076 → 0.0321 | — | no se ofrece | alta |
-| Bodega | bodega · Huaso (sierra) | 0.25 | 0.0000 → 0.0040 | — | no se ofrece | — |
+| Agricultor | agricultura · Chocope | 0.94 | 1.0000 → 0.0039 | total, en la siembra (enero a marzo de 2027) | no se ofrece | alta |
+| Panadería | panadería · El Porvenir | 0.99 | 0.0000 → 0.0000 | — | ofrecido (0.000 → 0.000) | alta |
+| Confecciones | confecciones · Florencia de Mora | 0.99 | 0.0000 → 0.0000 | — | ofrecido (0.000 → 0.003) | alta |
+| Zapatero | calzado · El Porvenir | 0.99 | 0.0745 → 0.1516 | — | no se ofrece | alta |
+| Bodega | bodega · Huaso (sierra) | 0.25 | 0.0000 → 0.0000 | — | no se ofrece | — |
 
-En los cinco el VP del estacional es igual al del fijo.
+En los cinco el VP del estacional es igual al del fijo en soles enteros (el estacional queda unos céntimos arriba). La Caja recupera la mitad en el mismo mes 6 que con el fijo, salvo el agricultor (mes 7, por la gracia) y el zapatero (mes 4). Con los umbrales por defecto (POLICY_AMBER_P_LATE 0.15, POLICY_RED_P_LATE 0.40), el estacional del zapatero sale en **ámbar** (0.152) y el fijo del agricultor en **rojo**; el resto en verde. El zapatero (S/ 15,000) recibe además el aviso «supera la capacidad de pago»: el monto máximo recomendable con 12 meses es S/ 14,499.
 
-**Sexto caso (04/12/2026): zapatero con una obra frente al taller** (`zapatero_obra_el_porvenir`). El mismo zapatero con un evento esperado (`expected_events`): van a abrir la pista en mayo y junio de 2027 y venderá 40 % menos. El evento baja el ingreso antes de simular: el estacional cobra la cuota mínima esos dos meses y lo recupera en la campaña escolar, y la P(atraso) ponderada sube frente al caso sin obra (medido el 04/12/2026: fijo 0.075 → 0.095, estacional 0.152 → 0.283). El sustento dice "evento: -40 % de ingresos de mayo a junio de 2027"; la descripción de la obra no va al LLM. Trae `credit_bureau` normal y sin deudas vencidas, así que la alerta sigue siendo solo la climática (alta).
+**Sexto caso (04/12/2026): zapatero con una obra frente al taller** (`zapatero_obra_el_porvenir`). El mismo zapatero con un evento esperado (`expected_events`): van a abrir la pista en mayo y junio de 2027 y venderá 40 % menos. El evento baja el ingreso antes de simular: el estacional cobra la cuota mínima esos dos meses y lo recupera en la campaña escolar, y la P(atraso) ponderada sube frente al caso sin obra (medido el 04/12/2026: fijo 0.075 → 0.095, estacional 0.152 → 0.283; la presión de pago ponderada, fijo 0.800 → 0.971 y estacional 0.755 → 0.895). Con la obra, el monto máximo recomendable baja a S/ 7,710 y sale el aviso «supera la capacidad de pago». El sustento dice "evento: -40 % de ingresos de mayo a junio de 2027"; la descripción de la obra no va al LLM. Trae `credit_bureau` normal y sin deudas vencidas, así que la alerta sigue siendo solo la climática (alta).
 
 ### P(atraso) y presión de pago (decisión del 04/12/2026)
 
-La **presión de pago** es la probabilidad de que alguna cuota supere el excedente **de ese mes**, sin ahorro previo (el riesgo de "ruletear"). P(atraso) cuenta la caja acumulada y supone que el hogar ahorra; con ella el fijo atrasa menos que el estacional en 4 de los 5 casos. La demo muestra los dos. Medido con 1,000 trayectorias, semilla 2026, datos de respaldo. Plan B, con la regla «se ofrece si baja la presión de pago en Niño fuerte»: se ofrece en la panadería (presión 0.289 → 0.239, P(atraso) 0.006 → 0.022) y en las confecciones (0.272 → 0.236, P(atraso) 0.009 → 0.027), y **en ambas la P(atraso) sube**: el comité la ve junto a la presión, y el sustento lo dice. No se ofrece en el agricultor ni en el zapatero (no baja la presión) ni en la bodega (el motor no lo genera).
+La **presión de pago** es la probabilidad de que alguna cuota supere el excedente **de ese mes**, sin ahorro previo (el riesgo de "ruletear"). P(atraso) cuenta la caja acumulada y supone que el hogar ahorra; con ella el fijo atrasa menos que el estacional solo en el zapatero (0.075 frente a 0.152); en la panadería, las confecciones y la bodega empatan en 0.000, y en el agricultor gana el estacional. La demo muestra los dos. Medido el 04/12/2026 con 1,000 trayectorias, semilla 2026 y el comando de arriba. Plan B, con la regla «se ofrece si baja la presión de pago en Niño fuerte»: se ofrece en la panadería (presión 0.028 → 0.009, P(atraso) 0.000 → 0.000) y en las confecciones (0.072 → 0.043, P(atraso) 0.000 → 0.003); **en las confecciones la P(atraso) sube un poco**: el comité la ve junto a la presión, y el sustento lo dice. No se ofrece en el agricultor ni en el zapatero (no baja la presión) ni en la bodega (el motor no lo genera).
 
 | Caso | Cronograma | P(atraso) normal | P(atraso) strong_nino | P(atraso) ponderada | Presión normal | Presión strong_nino | Presión ponderada |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Agricultor | Fijo | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
-| | Estacional | 0.079 | 0.103 | 0.097 | 0.013 | 0.013 | 0.013 |
-| | Plan B (no ofrecido) | 0.079 | 0.096 | 0.091 | 0.013 | 0.013 | 0.013 |
-| Panadería | Fijo | 0.000 | 0.001 | 0.000 | 0.252 | 0.454 | 0.360 |
-| | Estacional | 0.004 | 0.006 | 0.005 | 0.138 | 0.289 | 0.207 |
-| | Plan B (ofrecido) | 0.004 | 0.022 | 0.017 | 0.138 | 0.239 | 0.189 |
-| Confecciones | Fijo | 0.002 | 0.007 | 0.005 | 0.284 | 0.399 | 0.353 |
-| | Estacional | 0.005 | 0.009 | 0.007 | 0.168 | 0.272 | 0.228 |
-| | Plan B (ofrecido) | 0.005 | 0.027 | 0.024 | 0.168 | 0.236 | 0.203 |
-| Zapatero | Fijo | 0.007 | 0.007 | 0.008 | 0.587 | 0.587 | 0.593 |
-| | Estacional | 0.030 | 0.030 | 0.032 | 0.464 | 0.464 | 0.482 |
-| | Plan B (no ofrecido) | 0.030 | 0.030 | 0.032 | 0.464 | 0.464 | 0.482 |
-| Bodega | Fijo | 0.000 | 0.000 | 0.000 | 0.099 | 0.099 | 0.103 |
-| | Estacional | 0.004 | 0.004 | 0.004 | 0.076 | 0.076 | 0.078 |
-| | Plan B (sin plan B) | 0.004 | 0.004 | 0.004 | 0.076 | 0.076 | 0.078 |
+| | Estacional | 0.002 | 0.004 | 0.004 | 0.000 | 0.000 | 0.000 |
+| | Plan B (no ofrecido) | 0.002 | 0.004 | 0.004 | 0.000 | 0.000 | 0.000 |
+| Panadería | Fijo | 0.000 | 0.000 | 0.000 | 0.016 | 0.167 | 0.110 |
+| | Estacional | 0.000 | 0.000 | 0.000 | 0.002 | 0.028 | 0.017 |
+| | Plan B (ofrecido) | 0.000 | 0.000 | 0.000 | 0.002 | 0.009 | 0.006 |
+| Confecciones | Fijo | 0.000 | 0.000 | 0.000 | 0.081 | 0.192 | 0.153 |
+| | Estacional | 0.000 | 0.000 | 0.000 | 0.018 | 0.072 | 0.051 |
+| | Plan B (ofrecido) | 0.000 | 0.003 | 0.002 | 0.018 | 0.043 | 0.036 |
+| Zapatero | Fijo | 0.072 | 0.072 | 0.075 | 0.796 | 0.796 | 0.800 |
+| | Estacional | 0.146 | 0.146 | 0.152 | 0.747 | 0.747 | 0.755 |
+| | Plan B (no ofrecido) | 0.146 | 0.146 | 0.152 | 0.747 | 0.747 | 0.755 |
+| Bodega | Fijo | 0.000 | 0.000 | 0.000 | 0.001 | 0.001 | 0.001 |
+| | Estacional | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| | Plan B (sin plan B) | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
 
-**Ojo:** la tabla se midió con la simulación vigente en `HEAD`; si cambia la volatilidad (en curso), hay que volver a medir.
+**Ojo:** la tabla se midió el 04/12/2026 con el motor y los datos de ese día; si cambia la simulación (p. ej. la volatilidad) o un ETL, hay que volver a medir con el comando de arriba.
 
-El test de API `tests/demo/test_demo_cases.py` exige en todos los casos lo que sigue siendo cierto (VP del estacional ≥ fijo, gracia y alerta esperadas) y, con la decisión del equipo, que el estacional tenga **menos presión de pago ponderada que el fijo**: se cumple en los 5. `test_accumulated_cash_p_late_can_favor_the_fixed_schedule` deja documentado, sin `xfail`, que con P(atraso) por caja acumulada el fijo gana en la mayoría. `test_some_real_case_gets_a_meaningful_plan_b` ya no lleva `xfail`: la panadería (0.050) y las confecciones (0.036) bajan la presión de pago en Niño fuerte más de 0.01 con el plan B.
+El test de API `tests/demo/test_demo_cases.py` exige en todos los casos lo que sigue siendo cierto (VP del estacional ≥ fijo, gracia y alerta esperadas) y, con la decisión del equipo, que el estacional tenga **menos presión de pago ponderada que el fijo**: se cumple en los 6 casos de `cases.json`. `test_accumulated_cash_p_late_can_favor_the_fixed_schedule` deja documentado, sin `xfail`, que con P(atraso) por caja acumulada el fijo puede ganar (hoy, en el zapatero, con y sin obra). `test_some_real_case_gets_a_meaningful_plan_b` ya no lleva `xfail`: la panadería (0.019) y las confecciones (0.029) bajan la presión de pago en Niño fuerte más de 0.01 con el plan B.
 
 - **Zapatero:** era el caso estrella, pero hoy no recibe plan B (no baja la presión de pago). Con las series nacionales, la caída del sector calzado sale 0 en lluvias fuertes y en Niño fuerte. Hay que decidirlo con Matías: un golpe local o que cada escenario caiga al menos como el anterior.
 - **Bodega en la sierra:** sin alerta ni plan B aunque el ENFEN esté en alerta. Muestra que el Niño no baja las cuotas por adelantado y que la exposición no niega el crédito.
@@ -118,7 +151,7 @@ El test de API `tests/demo/test_demo_cases.py` exige en todos los casos lo que s
 
 ## Comparación antes y después de contar el ahorro
 
-Mismas entradas, datos y parámetros en ambas mediciones; solo cambia la definición de P(atraso). Cada terna sigue **fijo / estacional / plan B** (sin oferta, el tercero repite el estacional). Son probabilidades, no porcentajes. Los cuatro primeros casos usan la fixture sintética; los cinco restantes, los JSON de respaldo y los parámetros indicados arriba. Las cifras previas de esta tabla se recalcularon: algunas de la documentación anterior usaban otros parámetros.
+Mismas entradas, datos y parámetros en ambas mediciones; solo cambia la definición de P(atraso). Cada terna sigue **fijo / estacional / plan B** (sin oferta, el tercero repite el estacional). Son probabilidades, no porcentajes. Los cuatro primeros casos usan la fixture sintética; los cinco restantes, los JSON de respaldo y los parámetros indicados arriba. Las cifras previas de esta tabla se recalcularon: algunas de la documentación anterior usaban otros parámetros. **Es un registro histórico** del cambio de definición: las cifras «después» de los casos con datos reales son las de ese momento; las vigentes (04/12/2026) están en las tablas de arriba.
 
 | Caso | Normal: antes → después | strong_nino: antes → después |
 | --- | --- | --- |

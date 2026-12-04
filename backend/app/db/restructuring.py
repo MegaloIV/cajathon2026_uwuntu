@@ -110,6 +110,9 @@ class StoredRestructuringRequest:
     zone_id: str | None = None
     zone_name: str | None = None
     zone_region: str | None = None  # región de la zona (para el gerente regional)
+    # Del perfil del asesor: personal de la Caja, no del cliente; nunca va al LLM.
+    advisor_name: str | None = None
+    advisor_agency: str | None = None
     history: list[RestructuringChange] = field(default_factory=list)
 
 
@@ -146,13 +149,16 @@ insert into public.restructuring_requests (
 values (%s, %s, %s, %s, %s, %s, %s)
 """
 
-# La zona y su región salen del catálogo de Supabase (left join: las antiguas no tienen).
+# La zona y su región salen del catálogo de Supabase (left join: las antiguas no tienen);
+# el nombre y la agencia del asesor, de `perfiles` (left join: sin perfil o sin nombre, null).
 _COLUMNS = """
 select r.id, r.advisor_id, r.created_at, r.request, r.chosen_option, r.client_requested,
        r.overindebtedness_checked, r.status, r.contract_number, r.contract,
-       r.zone_id, z.name, z.region
+       r.zone_id, z.name, z.region,
+       nullif(btrim(p.nombre), ''), nullif(btrim(p.agencia), '')
 from public.restructuring_requests r
 left join public.zones z on z.id = r.zone_id
+left join public.perfiles p on p.id = r.advisor_id
 """
 
 _SELECT = _COLUMNS + "where r.id = %s"

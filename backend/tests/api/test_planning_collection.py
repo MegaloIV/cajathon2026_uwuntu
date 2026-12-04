@@ -43,6 +43,7 @@ def test_collection_lists_loans_in_priority_order(client):
     loans = data["loans"]
     assert 0 < len(loans) == data["n_loans"]
     assert set(loans[0]) == {
+        "loan_id",
         "loan_ref",
         "business_type",
         "balance",
@@ -55,6 +56,37 @@ def test_collection_lists_loans_in_priority_order(client):
     }
     keys = [(ACTION_RANK[x["action"]], -x["p_shortfall"], -x["payment_pressure"]) for x in loans]
     assert keys == sorted(keys)
+
+
+def test_collection_returns_the_portfolio_ids(client):
+    state = client.app.state
+    ids = set(state.portfolio_ids)
+    assert len(ids) == len(state.portfolio)
+    params = {"zone_id": "el_porvenir", "month": "2027-03", "limit": 500}
+    loans = client.get("/api/v1/planning/collection", params=params).json()["loans"]
+    assert loans
+    assert {x["loan_id"] for x in loans} <= ids
+    assert len({x["loan_id"] for x in loans}) == len(loans)
+    for x in loans:
+        assert x["loan_ref"].startswith("CR-" + x["loan_id"].replace("-", "")[:8].upper())
+
+
+def test_collection_uses_the_real_ids_of_a_test_portfolio(client):
+    state = client.app.state
+    loans = [loan for loan in state.portfolio if loan.zone == "el_porvenir"][:3]
+    real_ids = [
+        "791232d5-f02c-5962-960d-fd697a6ae9e3",
+        "edcb3164-13f2-5df5-adf3-883f4e688af3",
+        "0a1b2c3d-0000-4000-8000-000000000003",
+    ]
+    state.portfolio, state.portfolio_ids = loans, real_ids
+    params = {"zone_id": "el_porvenir", "month": loans[0].start_month.strftime("%Y-%m")}
+    data = client.get("/api/v1/planning/collection", params=params).json()
+    assert data["loans"]
+    by_id = {x["loan_id"]: x["loan_ref"] for x in data["loans"]}
+    assert set(by_id) <= set(real_ids)
+    assert real_ids[0] in by_id
+    assert by_id[real_ids[0]] == "CR-791232D5"
 
 
 def test_collection_limit_and_errors(client):

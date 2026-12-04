@@ -12,6 +12,7 @@ from app.api.credit_assessment import (
     adjust_early_warning,
     bureau_finding,
     events_for_committee,
+    p_late_light,
 )
 from app.domain.contract import EarlyWarning
 from app.main import create_app
@@ -191,6 +192,30 @@ def test_low_risk_case_is_green_with_the_recommended_installment(client, valid_p
     amounts = [q["amount"] for q in chosen["installments"]]
     assert summary["min_installment"] == pytest.approx(min(amounts))
     assert summary["max_installment"] == pytest.approx(max(amounts))
+
+
+def test_each_schedule_brings_its_light_by_p_late(client, valid_payload):
+    data = _post(client, valid_payload)
+    assert len(data["schedules"]) == 3
+    for schedule in data["schedules"]:
+        assert schedule["light"] == p_late_light(schedule["p_late_weighted"])
+
+
+def test_recommended_schedule_light_matches_a_green_summary(client, valid_payload):
+    data = _post(client, {**valid_payload, "zone": "trujillo_cercado"})
+    summary = data["summary"]
+    chosen = next(s for s in data["schedules"] if s["kind"] == summary["recommended_schedule"])
+    assert chosen["light"] == summary["light"] == "green"
+
+
+def test_explanation_accepts_the_schedule_with_its_light(client, valid_payload):
+    schedule = _post(client, valid_payload)["schedules"][1]
+    body = {"business_type": valid_payload["business_type"], "zone": valid_payload["zone"]}
+    response = client.post(f"{SCHEDULES}/explanation", json={**body, "schedule": schedule})
+    assert response.status_code == 200, response.text
+    old = {k: v for k, v in schedule.items() if k != "light"}
+    response = client.post(f"{SCHEDULES}/explanation", json={**body, "schedule": old})
+    assert response.status_code == 200, response.text
 
 
 def test_adjust_early_warning_keeps_climate_months():

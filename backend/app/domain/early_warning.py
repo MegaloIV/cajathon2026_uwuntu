@@ -44,8 +44,9 @@ def early_warning(req: LoanRequest, ctx: DataContext, p: Parameters) -> EarlyWar
     first = int(indices[0])
     if first:
         term = first
+        unit = "mes" if term == 1 else "meses"
         recommendation = (
-            f"Se recomienda capital de trabajo a {term} meses para terminar de pagar "
+            f"Se recomienda capital de trabajo a {term} {unit} para terminar de pagar "
             f"antes de la temporada de lluvias en {MONTH_NAMES[int(idx[first])]}; "
             "un préstamo pequeño durante las lluvias y el crédito normal después."
         )
@@ -54,6 +55,6 @@ def early_warning(req: LoanRequest, ctx: DataContext, p: Parameters) -> EarlyWar
         term = int(dry[0]) if dry.size else req.term_months
         recommendation = (
             f"La temporada de lluvias ya empezó: se recomienda un préstamo pequeño por "
-            f"{term} meses y el crédito normal después."
+            f"{term} {'mes' if term == 1 else 'meses'} y el crédito normal después."
         )
     return EarlyWarning(level, [months[i] for i in indices], term, recommendation)

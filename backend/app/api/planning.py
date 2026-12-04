@@ -15,6 +15,7 @@ from app.api.deps import (
     ParametersDep,
     PolicyDep,
     PortfolioDep,
+    PortfolioIdsDep,
     PortfolioNoticesDep,
     RainConfirmationsDep,
     ZoneActivityDep,
@@ -168,6 +169,7 @@ def _money(amount: float | None) -> float | None:
 )
 def collection_priorities(
     portfolio: PortfolioDep,
+    portfolio_ids: PortfolioIdsDep,
     ctx: ContextDep,
     enfen: EnfenDep,
     p: ParametersDep,
@@ -186,8 +188,8 @@ def collection_priorities(
     Compara la cuota de cada crédito con el excedente esperado del hogar en el mes (escenarios
     climáticos ponderados por el estado ENFEN) y sugiere una acción: llamar antes del
     vencimiento, visitar u ofrecer el plan B (solo en meses de riesgo de la zona; se aplica
-    solo si el cliente acepta). Sin nombres, DNI ni RUC: cada crédito va con una referencia
-    anónima.
+    solo si el cliente acepta). Sin nombres, DNI ni RUC: cada crédito va con su id en la
+    cartera (`loan_id`, el uuid de `portfolio_loans`) y una referencia corta (`loan_ref`).
     """
     if zone_id not in ctx.zone_exposure or not allows(region_zones(catalog, user), zone_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"Zona desconocida: {zone_id!r}")
@@ -203,6 +205,7 @@ def collection_priorities(
         p,
         visit_pressure=policy.visit_pressure,
         visit_shortfall=policy.visit_shortfall,
+        loan_ids=portfolio_ids,
     )
     return CollectionResponse(
         zone=zone_id,
@@ -213,6 +216,7 @@ def collection_priorities(
         total_balance=round(sum(i.balance for i in items), 2),
         loans=[
             CollectionLoanModel(
+                loan_id=i.loan_id,
                 loan_ref=i.loan_ref,
                 business_type=i.business_type,
                 balance=round(i.balance, 2),

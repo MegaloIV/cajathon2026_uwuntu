@@ -39,6 +39,8 @@ ZONE = "el_porvenir"  # de La Libertad
 LIMA_ZONE = "trujillo_cercado"  # en estos tests, de la región "Lima" (como en la base)
 NORTH_MANAGER = CurrentUser(id=uuid4(), role="gerente", region=NORTH)
 LIMA_MANAGER = CurrentUser(id=uuid4(), role="gerente", region="Lima")
+# asesor → (nombre, agencia), como el left join con `perfiles` (OTHER_ADVISOR no tiene nombre)
+ADVISOR_PROFILES = {ADVISOR.id: ("Ana Torres", "Agencia Centro")}
 # zona → (nombre, región), como el left join con `zones` en la base
 ZONES = {
     z.id: (z.name, "Lima" if z.id == LIMA_ZONE else z.region) for z in load_data(NO_DATA_DIR).zones
@@ -53,6 +55,9 @@ class MemoryStore:
 
     def create(self, r: NewRestructuringRequest) -> StoredRestructuringRequest:
         zone_name, zone_region = ZONES.get(r.zone_id or "", (None, None))
+        advisor_name, advisor_agency = (
+            ADVISOR_PROFILES.get(r.advisor_id, (None, None)) if r.advisor_id else (None, None)
+        )
         self.rows[r.id] = StoredRestructuringRequest(
             id=r.id,
             advisor_id=r.advisor_id,
@@ -67,6 +72,8 @@ class MemoryStore:
             zone_id=r.zone_id,
             zone_name=zone_name,
             zone_region=zone_region,
+            advisor_name=advisor_name,
+            advisor_agency=advisor_agency,
             history=[
                 RestructuringChange(None, "requested", r.advisor_id, r.note, datetime.now(tz=UTC))
             ],
@@ -388,6 +395,22 @@ def test_manager_sees_and_moves_every_request(store, evaluation):
     assert listed[0]["status"] == "offered"
 
 
+def test_manager_sees_the_advisor_name_or_null_without_profile_name(store, evaluation):
+    with _client(store, ADVISOR) as mine:
+        named = _create(mine, evaluation)
+    with _client(store, OTHER_ADVISOR) as other:
+        unnamed = _create(other, evaluation)["id"]
+    assert (named["advisor_name"], named["advisor_agency"]) == ("Ana Torres", "Agencia Centro")
+    with _client(store, MANAGER) as manager:
+        listed = {r["id"]: r for r in manager.get(f"{BASE}/requests").json()["requests"]}
+        detail = manager.get(f"{BASE}/requests/{named['id']}").json()
+    assert listed[named["id"]]["advisor_name"] == "Ana Torres"
+    assert (listed[unnamed]["advisor_name"], listed[unnamed]["advisor_agency"]) == (None, None)
+    assert listed[unnamed]["advisor_id"] == str(OTHER_ADVISOR.id)
+    assert detail["advisor_name"] == "Ana Torres"
+    assert detail["advisor_agency"] == "Agencia Centro"
+
+
 def test_regional_manager_sees_only_requests_of_their_region(store, evaluation):
     with _client(store, ADVISOR) as mine:
         north_id = _create(mine, evaluation)["id"]
@@ -496,6 +519,7 @@ def test_end_to_end_with_postgres(pg_url, evaluation):
         NORTH,
     )
     assert [r["id"] for r in listed] == [request_id]
+    assert detail["advisor_name"] is None  # AUTH_REQUIRED=false: sin asesor ni perfil
     with psycopg.connect(pg_url) as conn:
         row = conn.execute(
             "select status, overindebtedness_checked, contract_number, confirmed_at is not null, "

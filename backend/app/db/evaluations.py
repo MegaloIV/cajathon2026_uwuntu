@@ -139,6 +139,20 @@ class EvaluationSummary:
     plan_b_status: PlanBStatus
     has_plan_b_offer: bool
     demo_data: bool
+    # Del perfil del asesor (`perfiles.nombre` y `agencia`): personal de la Caja, no del
+    # cliente. Se muestra al gerente, pero nunca va al LLM. None sin perfil o sin nombre.
+    advisor_name: str | None = None
+    advisor_agency: str | None = None
+
+
+@dataclass(frozen=True)
+class EvaluationAdvisor:
+    """Un asesor con evaluaciones a la vista del gerente (para filtrar el historial)."""
+
+    id: UUID
+    name: str | None
+    agency: str | None
+    evaluations: int
 
 
 @dataclass(frozen=True)
@@ -245,7 +259,9 @@ left join public.zones z on z.id = e.zone_id
 where e.id = %s
 """
 
-# Historial: el cronograma recomendado es `seasonal_plan_b` si trae oferta de plan B y, si
+# Historial: el nombre y la agencia del asesor salen de `perfiles` (left join: sin perfil o
+# sin nombre, null). La API se conecta directo a Postgres (sin RLS), así que puede leerlos.
+# El cronograma recomendado es `seasonal_plan_b` si trae oferta de plan B y, si
 # no, `seasonal` (como lo elige el frontend). Monto y plazo salen de la solicitud guardada.
 # Se pide una fila de más para saber si hay otra página.
 _LIST = """
@@ -264,10 +280,12 @@ select e.id, e.created_at, e.advisor_id, e.business_type_id, b.name, e.zone_id, 
              ) s
         where s ->> 'kind' = case when offer.has_offer then 'seasonal_plan_b' else 'seasonal' end
         limit 1),
-       e.plan_b_status, offer.has_offer, e.demo_data
+       e.plan_b_status, offer.has_offer, e.demo_data,
+       nullif(btrim(p.nombre), ''), nullif(btrim(p.agencia), '')
 from public.evaluations e
 join public.zones z on z.id = e.zone_id
 join public.business_types b on b.id = e.business_type_id
+left join public.perfiles p on p.id = e.advisor_id
 cross join lateral (
   select jsonb_path_exists(e.response, '$.schedules[*] ? (@.plan_b.type() == "object")')
          as has_offer
@@ -279,6 +297,18 @@ where (%(advisor_id)s::uuid is null or e.advisor_id = %(advisor_id)s::uuid)
   and (%(evaluation_id)s::uuid is null or e.id = %(evaluation_id)s::uuid)
 order by e.created_at desc, e.id desc
 limit %(limit)s offset %(offset)s
+"""
+
+# Asesores con evaluaciones (para el filtro del gerente); el regional, solo los de su región.
+_ADVISORS = """
+select e.advisor_id, nullif(btrim(p.nombre), ''), nullif(btrim(p.agencia), ''), count(*)
+from public.evaluations e
+join public.zones z on z.id = e.zone_id
+left join public.perfiles p on p.id = e.advisor_id
+where e.advisor_id is not null
+  and (%(region)s::text is null or z.region = %(region)s::text)
+group by 1, 2, 3
+order by 2 nulls last, 1
 """
 
 _SELECT_PAYLOADS = "select request, response from public.evaluations where id = %s"
@@ -350,6 +380,15 @@ def list_evaluations(conn: Connection, filters: EvaluationFilters) -> Evaluation
     ).fetchall()
     items = [EvaluationSummary(*row) for row in rows[: filters.limit]]
     return EvaluationPage(items=items, has_more=len(rows) > filters.limit)
+
+
+def list_advisors(conn: Connection, region: str | None = None) -> list[EvaluationAdvisor]:
+    """Asesores con evaluaciones guardadas, por nombre (los sin nombre al final).
+
+    Con `region`, solo cuenta las evaluaciones de zonas de esa región (gerente regional).
+    """
+    rows = conn.execute(_ADVISORS, {"region": region}).fetchall()
+    return [EvaluationAdvisor(*row) for row in rows]
 
 
 def fetch_evaluation_detail(conn: Connection, evaluation_id: UUID) -> EvaluationDetail:
@@ -424,6 +463,8 @@ class EvaluationStore(Protocol):
 
     def detail(self, evaluation_id: UUID) -> EvaluationDetail: ...
 
+    def advisors(self, region: str | None = None) -> list[EvaluationAdvisor]: ...
+
     def change_plan_b(
         self,
         evaluation_id: UUID,
@@ -466,6 +507,10 @@ class PoolEvaluationStore:
     def detail(self, evaluation_id: UUID) -> EvaluationDetail:
         with self._connection() as conn:
             return fetch_evaluation_detail(conn, evaluation_id)
+
+    def advisors(self, region: str | None = None) -> list[EvaluationAdvisor]:
+        with self._connection() as conn:
+            return list_advisors(conn, region)
 
     def change_plan_b(
         self,

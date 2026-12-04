@@ -11,6 +11,7 @@ import psycopg
 import pytest
 
 from app.db.evaluations import (
+    EvaluationAdvisor,
     EvaluationFilters,
     EvaluationNotFoundError,
     NewEvaluation,
@@ -18,6 +19,7 @@ from app.db.evaluations import (
     fetch_evaluation_detail,
     fetch_plan_b_state,
     insert_evaluation,
+    list_advisors,
     list_evaluations,
 )
 from app.db.profiles import Profile, fetch_profile
@@ -156,6 +158,67 @@ def test_stored_evaluation_and_plan_b_state_know_the_region(db):
     assert stored is not None
     assert stored.zone_region == "Piura"
     assert fetch_plan_b_state(db, evaluation_id).region == "Piura"
+
+
+# ---------------------------------------------------------------------------------
+# Nombre y agencia del asesor (left join con perfiles) y asesores para el filtro
+# ---------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def advisors(db) -> Iterator[tuple[UUID, UUID, UUID]]:
+    """Un asesor con nombre y agencia, uno con el nombre en blanco y uno sin fila en perfiles."""
+    named, unnamed, without_profile = _user(db), _user(db), _user(db)
+    db.execute(
+        "update public.perfiles set nombre = ' Ana Torres ', agencia = 'Agencia Centro' "
+        "where id = %s",
+        (named,),
+    )
+    db.execute("update public.perfiles set nombre = '', agencia = ' ' where id = %s", (unnamed,))
+    db.execute("delete from public.perfiles where id = %s", (without_profile,))
+    yield named, unnamed, without_profile
+    db.execute("delete from auth.users where id in (%s, %s, %s)", (named, unnamed, without_profile))
+
+
+def test_list_and_detail_bring_the_advisor_name_from_perfiles(db, advisors):
+    named, unnamed, without_profile = advisors
+    by_named = _save(db, advisor=named)
+    by_unnamed = _save(db, advisor=unnamed)
+    by_orphan = _save(db, advisor=without_profile)
+    anonymous = _save(db)
+    page = list_evaluations(db, EvaluationFilters())
+    assert {e.id: (e.advisor_name, e.advisor_agency) for e in page.items} == {
+        by_named: ("Ana Torres", "Agencia Centro"),
+        by_unnamed: (None, None),  # en blanco: el frontend cae al id corto
+        by_orphan: (None, None),  # sin fila en perfiles: la evaluación igual aparece
+        anonymous: (None, None),
+    }
+    detail = fetch_evaluation_detail(db, by_named)
+    assert (detail.summary.advisor_name, detail.summary.advisor_agency) == (
+        "Ana Torres",
+        "Agencia Centro",
+    )
+    assert fetch_evaluation_detail(db, by_orphan).summary.advisor_name is None
+
+
+def test_advisors_with_evaluations_by_name_and_region(db, advisors):
+    named, unnamed, without_profile = advisors
+    _save(db, advisor=named)
+    _save(db, advisor=named, zone="castilla", business_type="agriculture")
+    _save(db, advisor=unnamed, zone="castilla", business_type="agriculture")
+    _save(db, advisor=without_profile)
+    _save(db)  # sin asesor: no entra en el filtro
+    everyone = list_advisors(db)
+    assert everyone[0] == EvaluationAdvisor(named, "Ana Torres", "Agencia Centro", 2)
+    assert {(a.id, a.name, a.evaluations) for a in everyone[1:]} == {
+        (unnamed, None, 1),
+        (without_profile, None, 1),
+    }
+    assert list_advisors(db, "Piura") == [
+        EvaluationAdvisor(named, "Ana Torres", "Agencia Centro", 1),
+        EvaluationAdvisor(unnamed, None, None, 1),
+    ]
+    assert list_advisors(db, "Lima") == []
 
 
 # ---------------------------------------------------------------------------------

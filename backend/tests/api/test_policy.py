@@ -57,6 +57,16 @@ def test_env_thresholds_change_the_advisor_light(client_with, valid_payload):
     assert summary["decision"] == "refer_to_committee"
 
 
+def test_env_thresholds_change_each_schedule_light(client_with, valid_payload):
+    body = {**valid_payload, "zone": LOW_RISK_ZONE}
+    default = client_with().post("/api/v1/schedules", json=body).json()["schedules"]
+    assert {s["light"] for s in default} == {"green"}
+    strict = client_with(POLICY_AMBER_P_LATE="0.001", POLICY_RED_P_LATE="0.002")
+    schedules = strict.post("/api/v1/schedules", json=body).json()["schedules"]
+    assert [s["kind"] for s in schedules] == [s["kind"] for s in default]
+    assert all(s["light"] == "red" for s in schedules if s["p_late_weighted"] >= 0.002)
+
+
 def test_evaluation_list_light_uses_the_configured_thresholds(client_with, valid_payload):
     store = MemoryStore()
     default = client_with(store)

@@ -26,10 +26,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from psycopg.errors import ForeignKeyViolation
 from pydantic import BaseModel, ValidationError
 
-from app.api.auth import CurrentUser, CurrentUserDep
+from app.api.auth import CurrentUser, CurrentUserDep, ManagerDep
 from app.api.credit_assessment import p_late_light
 from app.api.deps import EvaluationStoreDep, PolicyDep
-from app.api.responses import Responses, error
+from app.api.responses import FORBIDDEN, Responses, error
 from app.config import BusinessPolicy
 from app.datasets.demo import DEMO_NOTICE
 from app.db.evaluations import (
@@ -47,6 +47,8 @@ from app.db.evaluations import (
 from app.domain.contract import EnfenStatus
 from app.schemas.common import CatalogId
 from app.schemas.evaluations import (
+    EvaluationAdvisorList,
+    EvaluationAdvisorModel,
     EvaluationDetailResponse,
     EvaluationListResponse,
     EvaluationSummaryModel,
@@ -245,6 +247,8 @@ def _summary(e: EvaluationSummary, policy: BusinessPolicy) -> EvaluationSummaryM
         id=e.id,
         created_at=e.created_at,
         advisor_id=e.advisor_id,
+        advisor_name=e.advisor_name,
+        advisor_agency=e.advisor_agency,
         business_type=e.business_type_id,
         business_type_name=e.business_type_name,
         zone=e.zone_id,
@@ -280,17 +284,25 @@ def list_evaluations(
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
     zone_id: Annotated[CatalogId | None, Query(description="Filtrar una zona")] = None,
     business_type_id: Annotated[CatalogId | None, Query(description="Filtrar un giro")] = None,
+    advisor_id: Annotated[
+        UUID | None,
+        Query(
+            description="Filtrar un asesor (solo gerentes; ver GET /evaluations/advisors). Al "
+            "asesor no le cambia nada: siempre ve solo las suyas"
+        ),
+    ] = None,
 ) -> EvaluationListResponse:
     """Historial de evaluaciones, de la más reciente a la más antigua.
 
     El asesor ve solo las suyas; el gerente, todas, o solo las de su región si es gerente
-    regional. Cada fila trae la probabilidad de atraso del cronograma recomendado, su semáforo
-    (`light`, con los umbrales de la API) y el estado del plan B; el detalle está en
-    `GET /evaluations/{id}`.
+    regional, y puede filtrar un asesor con `advisor_id`. Cada fila trae el nombre y la
+    agencia del asesor (`advisor_name`, `advisor_agency`, de su perfil), la probabilidad de
+    atraso del cronograma recomendado, su semáforo (`light`, con los umbrales de la API) y el
+    estado del plan B; el detalle está en `GET /evaluations/{id}`.
     """
     scope = _scope(user)
     filters = EvaluationFilters(
-        advisor_id=scope.advisor_id,
+        advisor_id=advisor_id if user.is_manager else scope.advisor_id,
         region=scope.region,
         zone_id=zone_id,
         business_type_id=business_type_id,
@@ -305,6 +317,23 @@ def list_evaluations(
         offset=offset,
         next_offset=offset + limit if page.has_more else None,
         region=scope.region,
+    )
+
+
+@router.get("/advisors", responses=FORBIDDEN)
+def list_advisors(store: RequiredStoreDep, user: ManagerDep) -> EvaluationAdvisorList:
+    """Solo gerentes: asesores con evaluaciones guardadas, para filtrar el historial.
+
+    El gerente regional ve solo los que tienen evaluaciones en su región (y cuántas).
+    """
+    with _http_errors(None):
+        advisors = store.advisors(user.region)
+    return EvaluationAdvisorList(
+        advisors=[
+            EvaluationAdvisorModel(id=a.id, name=a.name, agency=a.agency, evaluations=a.evaluations)
+            for a in advisors
+        ],
+        region=user.region,
     )
 
 

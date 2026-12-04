@@ -13,12 +13,17 @@ Ningún crédito con un giro o una zona fuera del catálogo cargado llega al mot
 datos imposibles (monto, plazo, tasa o montos del perfil fuera del rango que acepta la API,
 NaN o infinitos, meses fuera de 1..12 o repetidos, un mes fuerte y flojo a la vez): se
 descartan y se avisa en `notices`. Un archivo ilegible también se avisa.
+
+Cada crédito conserva su id (`PortfolioEntry`): el uuid de `portfolio_loans` o el del archivo;
+si el archivo no lo trae, o la cartera es la de demostración, uno estable derivado de sus datos
+(`domain/collection.stable_loan_ids`). Sirve para la cobranza prioritaria.
 """
 
 import json
 import logging
 import math
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -31,7 +36,8 @@ from psycopg_pool import PoolTimeout
 from app.datasets.context import LoadedData
 from app.datasets.demo import PORTFOLIO_NOTICE, demo_portfolio
 from app.db.pool import Pool
-from app.db.portfolio import SYNTHETIC_SOURCE, PortfolioLoanRow, fetch_portfolio
+from app.db.portfolio import SYNTHETIC_SOURCE, PortfolioLoanRow, fetch_portfolio_rows
+from app.domain.collection import stable_loan_ids
 from app.domain.contract import ClientProfile, LoanRequest
 
 logger = logging.getLogger(__name__)
@@ -91,8 +97,23 @@ _ORIGIN_PARQUET = f"leídos de data/processed/{PARQUET_NAME}"
 _ORIGIN_JSON = f"leídos de la copia de respaldo data/fallback/{JSON_NAME}"
 
 
+@dataclass(frozen=True)
+class PortfolioEntry:
+    """Un crédito de la cartera en memoria y su id (uuid en texto)."""
+
+    id: str
+    loan: LoanRequest
+
+
 def _months(value: Iterable[Any] | None) -> list[int]:
     return [] if value is None else [int(m) for m in value]
+
+
+def _record_id(value: object) -> str:
+    """Id del registro, o "" si falta (None, NaN o vacío)."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return ""
+    return str(value).strip()
 
 
 def _as_date(value: object) -> date:
@@ -104,9 +125,12 @@ def _as_date(value: object) -> date:
 
 
 def row_from_record(r: Mapping[str, Any]) -> PortfolioLoanRow:
-    """Fila de la cartera a partir de un registro del Parquet o del JSON."""
+    """Fila de la cartera a partir de un registro del Parquet o del JSON.
+
+    Sin `id` en el registro queda "": `read_portfolio_file` le pone uno estable.
+    """
     return PortfolioLoanRow(
-        id=str(r["id"]),
+        id=_record_id(r.get("id")),
         loan=LoanRequest(
             business_type=str(r["business_type_id"]),
             zone=str(r["zone_id"]),
@@ -155,15 +179,23 @@ def to_record(row: PortfolioLoanRow) -> dict[str, Any]:
 
 
 def read_portfolio_file(path: Path) -> list[PortfolioLoanRow]:
-    """Filas de `portfolio.parquet` o `portfolio.json`."""
+    """Filas de `portfolio.parquet` o `portfolio.json`, cada una con su id.
+
+    Las que no traen `id` reciben uno estable derivado de sus datos (`stable_loan_ids`).
+    """
     if path.suffix == ".parquet":
         records = pd.read_parquet(path).to_dict("records")
     else:
         records = json.loads(path.read_text(encoding="utf-8"))
-    return [
+    rows = [
         row_from_record({k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in r.items()})
         for r in records
     ]
+    missing = [i for i, row in enumerate(rows) if not row.id]
+    derived = stable_loan_ids([rows[i].loan for i in missing])
+    for i, loan_id in zip(missing, derived, strict=True):
+        rows[i] = replace(rows[i], id=loan_id)
+    return rows
 
 
 def loan_problem(loan: LoanRequest) -> str | None:
@@ -191,59 +223,72 @@ def loan_problem(loan: LoanRequest) -> str | None:
     return None
 
 
-def _valid(loans: Sequence[LoanRequest]) -> tuple[list[LoanRequest], int]:
-    valid = [loan for loan in loans if loan_problem(loan) is None]
-    return valid, len(loans) - len(valid)
+def _valid(entries: Sequence[PortfolioEntry]) -> tuple[list[PortfolioEntry], int]:
+    valid = [e for e in entries if loan_problem(e.loan) is None]
+    return valid, len(entries) - len(valid)
 
 
-def _in_catalog(loans: Sequence[LoanRequest], data: LoadedData) -> tuple[list[LoanRequest], int]:
+def _in_catalog(
+    entries: Sequence[PortfolioEntry], data: LoadedData
+) -> tuple[list[PortfolioEntry], int]:
     types = {t.id for t in data.business_types}
     zones = {z.id for z in data.zones}
-    valid = [loan for loan in loans if loan.business_type in types and loan.zone in zones]
-    return valid, len(loans) - len(valid)
+    valid = [e for e in entries if e.loan.business_type in types and e.loan.zone in zones]
+    return valid, len(entries) - len(valid)
 
 
-def _from_db(pool: Pool | None, notices: list[str]) -> list[LoanRequest]:
+def _entries(rows: Sequence[PortfolioLoanRow]) -> list[PortfolioEntry]:
+    return [PortfolioEntry(id=row.id, loan=row.loan) for row in rows]
+
+
+def _with_stable_ids(loans: Sequence[LoanRequest]) -> list[PortfolioEntry]:
+    return [
+        PortfolioEntry(id=loan_id, loan=loan)
+        for loan_id, loan in zip(stable_loan_ids(loans), loans, strict=True)
+    ]
+
+
+def _from_db(pool: Pool | None, notices: list[str]) -> list[PortfolioEntry]:
     if pool is None:
         return []
     try:
         with pool.connection() as conn:
-            loans = fetch_portfolio(conn)
+            rows = fetch_portfolio_rows(conn)
     except (PsycopgError, PoolTimeout):
         logger.warning("Supabase no respondió al cargar la cartera", exc_info=True)
         notices.append(DB_DOWN_NOTICE)
         return []
-    if not loans:
+    if not rows:
         logger.info("portfolio_loans está vacía: se prueba la copia local")
-    return loans
+    return _entries(rows)
 
 
-def _from_file(path: Path, notices: list[str]) -> list[LoanRequest]:
+def _from_file(path: Path, notices: list[str]) -> list[PortfolioEntry]:
     if not path.is_file():
         return []
     try:
-        return [row.loan for row in read_portfolio_file(path)]
+        return _entries(read_portfolio_file(path))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         logger.warning("No se pudo leer %s; se prueba la siguiente copia", path, exc_info=True)
         notices.append(UNREADABLE_NOTICE.format(name=path.name))
         return []
 
 
-def _in_memory(data: LoadedData) -> tuple[list[LoanRequest], list[str]]:
+def _in_memory(data: LoadedData) -> tuple[list[PortfolioEntry], list[str]]:
     if data.is_demo:
         loans = demo_portfolio()
-        return loans, [PORTFOLIO_NOTICE.format(n=len(loans))]
+        return _with_stable_ids(loans), [PORTFOLIO_NOTICE.format(n=len(loans))]
     loans = demo_portfolio(
         seasonality=data.context.seasonality,
         zone_weights={z.id: max(z.active_companies, 1) for z in data.zones},
     )
-    return loans, [IN_MEMORY_NOTICE.format(n=len(loans))]
+    return _with_stable_ids(loans), [IN_MEMORY_NOTICE.format(n=len(loans))]
 
 
-def load_portfolio(
+def load_portfolio_entries(
     pool: Pool | None, data_dir: Path, data: LoadedData
-) -> tuple[list[LoanRequest], list[str]]:
-    """Cartera para el backtest y la planificación, y los avisos sobre su origen."""
+) -> tuple[list[PortfolioEntry], list[str]]:
+    """Cartera con el id de cada crédito, y los avisos sobre su origen."""
     if data.is_demo:
         return _in_memory(data)
 
@@ -254,17 +299,25 @@ def load_portfolio(
         (_ORIGIN_JSON, lambda: _from_file(data_dir / "fallback" / JSON_NAME, notices)),
     )
     for origin, read in sources:
-        loans, invalid = _valid(read())
+        entries, invalid = _valid(read())
         if invalid:
             logger.warning("%d créditos con datos fuera de rango (%s)", invalid, origin)
             notices.append(INVALID_NOTICE.format(k=invalid, origin=origin))
-        loans, discarded = _in_catalog(loans, data)
+        entries, discarded = _in_catalog(entries, data)
         if discarded:
             logger.warning("%d créditos fuera del catálogo (%s)", discarded, origin)
             notices.append(DISCARDED_NOTICE.format(k=discarded, origin=origin))
-        if loans:
-            logger.info("Cartera: %d créditos, %s", len(loans), origin)
-            return loans, [SYNTHETIC_NOTICE.format(n=len(loans), origin=origin), *notices]
+        if entries:
+            logger.info("Cartera: %d créditos, %s", len(entries), origin)
+            return entries, [SYNTHETIC_NOTICE.format(n=len(entries), origin=origin), *notices]
 
-    loans, memory_notices = _in_memory(data)
-    return loans, [*memory_notices, *notices]
+    entries, memory_notices = _in_memory(data)
+    return entries, [*memory_notices, *notices]
+
+
+def load_portfolio(
+    pool: Pool | None, data_dir: Path, data: LoadedData
+) -> tuple[list[LoanRequest], list[str]]:
+    """Cartera para el backtest y la planificación (sin ids), y los avisos sobre su origen."""
+    entries, notices = load_portfolio_entries(pool, data_dir, data)
+    return [e.loan for e in entries], notices

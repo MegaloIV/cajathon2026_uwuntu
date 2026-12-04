@@ -186,6 +186,8 @@ def _summary(s: StoredRestructuringRequest) -> RestructuringRequestSummary:
     return RestructuringRequestSummary(
         id=s.id,
         advisor_id=s.advisor_id,
+        advisor_name=s.advisor_name,
+        advisor_agency=s.advisor_agency,
         created_at=s.created_at,
         zone_id=s.zone_id,
         zone_name=s.zone_name,

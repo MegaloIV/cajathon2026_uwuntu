@@ -23,6 +23,7 @@ from app.config import Settings
 from app.datasets.context import load_data
 from app.db import evaluations as db
 from app.db.evaluations import (
+    EvaluationAdvisor,
     EvaluationDetail,
     EvaluationFilters,
     EvaluationNotFoundError,
@@ -48,6 +49,8 @@ class MemoryStore:
     """Evaluaciones en memoria con las mismas transiciones y filtros que la base."""
 
     regions: ClassVar[dict[str, str]] = DEMO_REGIONS  # zona → región, como `zones.region`
+    # asesor → (nombre, agencia), como el left join con `perfiles`
+    profiles: ClassVar[dict[UUID, tuple[str, str | None]]] = {}
 
     def __init__(self) -> None:
         self.saved: dict[UUID, NewEvaluation] = {}
@@ -65,6 +68,7 @@ class MemoryStore:
     def _summary(self, e: NewEvaluation) -> EvaluationSummary:
         state = self.plan_b_state(e.id)
         kind = "seasonal_plan_b" if state.has_plan_b_offer else "seasonal"
+        name, agency = self._profile(e.advisor_id)
         p_late = next(s["p_late_weighted"] for s in e.response["schedules"] if s["kind"] == kind)
         return EvaluationSummary(
             id=e.id,
@@ -82,7 +86,20 @@ class MemoryStore:
             plan_b_status=state.status,
             has_plan_b_offer=state.has_plan_b_offer,
             demo_data=e.demo_data,
+            advisor_name=name,
+            advisor_agency=agency,
         )
+
+    def _profile(self, advisor_id: UUID | None) -> tuple[str | None, str | None]:
+        return self.profiles.get(advisor_id, (None, None)) if advisor_id else (None, None)
+
+    def advisors(self, region: str | None = None) -> list[EvaluationAdvisor]:
+        counts: dict[UUID, int] = {}
+        for e in self.saved.values():
+            if e.advisor_id and (region is None or self.regions[e.zone_id] == region):
+                counts[e.advisor_id] = counts.get(e.advisor_id, 0) + 1
+        found = [EvaluationAdvisor(a, *self._profile(a), n) for a, n in counts.items()]
+        return sorted(found, key=lambda a: (a.name is None, a.name or "", str(a.id)))
 
     def _matches(self, e: NewEvaluation, f: EvaluationFilters) -> bool:
         return (
