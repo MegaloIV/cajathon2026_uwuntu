@@ -1,4 +1,4 @@
-import type { Schedule } from "@/api/types";
+import type { Installment, Schedule } from "@/api/types";
 import { InstallmentBars } from "@/components/InstallmentBars";
 import { InstallmentTable } from "@/components/InstallmentTable";
 import { PrintArea } from "@/components/PrintArea";
@@ -22,36 +22,74 @@ type SchedulesSectionProps = {
 };
 
 export function SchedulesSection({ schedules, kind, onKindChange, amount }: SchedulesSectionProps) {
-  const selected = schedules.find((s) => s.kind === kind) ?? schedules[0];
+  // Sin oferta de plan B, "estacional + plan B" repite el estacional: no se muestra.
+  const visible = schedules.filter((s) => s.kind !== "seasonal_plan_b" || s.plan_b);
+  const selected =
+    visible.find((s) => s.kind === kind) ??
+    visible.find((s) => s.kind === "seasonal") ??
+    visible[0];
   const fixed = schedules.find((s) => s.kind === "fixed");
+  const noPlanB = visible.length < schedules.length;
   const graceMonths = selected.grace_period?.months ?? [];
-  const extraCost = fixed ? selected.client_total_cost - fixed.client_total_cost : 0;
+  const interestOnly = new Set(
+    selected.installments.filter((i) => i.interest_only).map((i) => i.month),
+  );
+  // Con plan B, lo que cambia son las cuotas si el cliente lo acepta: esas se muestran.
+  const planB = selected.kind === "seasonal_plan_b" ? selected.plan_b : null;
+  const installments: Installment[] = planB
+    ? planB.installments_if_accepted.map((i) => ({
+        month: i.month,
+        amount: i.amount,
+        interest_only: interestOnly.has(i.month),
+      }))
+    : selected.installments;
+  const totalCost = planB
+    ? installments.reduce((sum, i) => sum + i.amount, 0)
+    : selected.client_total_cost;
+  const extraCost = fixed ? totalCost - fixed.client_total_cost : 0;
 
   return (
     <PrintArea id={PRINT_ID} title={`Simulación de cronograma · ${SCHEDULE_LABEL[selected.kind]}`}>
       <Step
         title="Cronogramas"
-        detail="Los tres que calcula el motor: la cuota fija de siempre, la estacional y la estacional con plan B."
+        detail={
+          noPlanB
+            ? "La cuota fija de siempre y la estacional, según la temporada y el ciclo del negocio."
+            : "Los tres que calcula el motor: la cuota fija de siempre, la estacional y la estacional con plan B."
+        }
       >
         <div className="no-print">
           <Segmented
             label="Cronograma"
-            value={kind}
+            value={selected.kind}
             onChange={onKindChange}
-            options={schedules.map((s) => ({ value: s.kind, label: SCHEDULE_LABEL[s.kind] }))}
+            options={visible.map((s) => ({ value: s.kind, label: SCHEDULE_LABEL[s.kind] }))}
           />
+          {noPlanB && (
+            <p className="mt-3 text-[13px] text-muted">
+              Sin plan B para este crédito: la zona no tiene riesgo alto o el plan B no reduce el
+              atraso frente al cronograma estacional.
+            </p>
+          )}
+          {planB && (
+            <p className="mt-3 text-[13px] text-muted">
+              Cuotas si el cliente acepta el plan B, que se habilita con el aviso del ENFEN en{" "}
+              {planB.activatable_months.map(formatMonth).join(", ")}. Mientras no lo acepte, rigen
+              las del cronograma estacional.
+            </p>
+          )}
         </div>
         <p className="hidden text-[14px] print:block">
-          Cronograma: <strong>{SCHEDULE_LABEL[selected.kind]}</strong> ·{" "}
-          {selected.installments.length} cuotas{amount ? ` · monto ${formatSoles(amount)}` : ""}
+          Cronograma: <strong>{SCHEDULE_LABEL[selected.kind]}</strong> · {installments.length}{" "}
+          cuotas{amount ? ` · monto ${formatSoles(amount)}` : ""}
         </p>
 
         <div className="print-keep">
           <InstallmentBars
-            installments={selected.installments}
+            installments={installments}
             graceMonths={graceMonths}
             reference={
-              fixed && kind !== "fixed"
+              fixed && selected.kind !== "fixed"
                 ? { amount: fixed.installments[0]?.amount ?? 0, label: "Cuota fija" }
                 : undefined
             }
@@ -61,11 +99,11 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label="El cliente paga en total"
-            value={formatSoles(selected.client_total_cost)}
+            value={formatSoles(totalCost)}
             detail={
-              fixed && kind !== "fixed"
+              fixed && selected.kind !== "fixed"
                 ? `${extraCost >= 0 ? "+" : "−"}${formatSoles(Math.abs(extraCost))} frente a la cuota fija`
-                : `${selected.installments.length} cuotas`
+                : `${installments.length} cuotas`
             }
           />
           <div className="print:hidden">
@@ -92,7 +130,7 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
               label="Valor presente para la Caja"
               value={formatSoles(selected.lender_pv)}
               detail={
-                fixed && kind !== "fixed"
+                fixed && selected.kind !== "fixed"
                   ? selected.lender_pv >= fixed.lender_pv - 0.5
                     ? "No es menor que el de la cuota fija"
                     : "Menor que el de la cuota fija"
@@ -132,7 +170,7 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
           </div>
         </div>
 
-        <InstallmentTable installments={selected.installments} graceMonths={graceMonths} />
+        <InstallmentTable installments={installments} graceMonths={graceMonths} />
 
         <p className="mt-4 hidden text-[12px] text-muted print:block">
           Simulación referencial: las cuotas finales se confirman al aprobar el crédito.
@@ -140,7 +178,7 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
         <ShareActions
           className="mt-6"
           title={`Simulación de cronograma ${SCHEDULE_LABEL[selected.kind].toLowerCase()}`}
-          text={scheduleShareText(selected, amount)}
+          text={scheduleShareText({ ...selected, installments }, amount)}
           printTarget={PRINT_ID}
         />
       </Step>
