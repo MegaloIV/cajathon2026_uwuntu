@@ -1,6 +1,6 @@
 # Qué hay y qué no
 
-Estado del backend al 03/12/2026. Sirve para responder al jurado sin inventar: qué está hecho y con datos reales, y qué falta o es sintético.
+Estado del backend al 04/12/2026. Sirve para responder al jurado sin inventar: qué está hecho y con datos reales, y qué falta o es sintético.
 
 ## Lo que sí hay
 
@@ -12,6 +12,8 @@ Estado del backend al 03/12/2026. Sirve para responder al jurado sin inventar: q
 - **Simulación Monte Carlo** en 4 escenarios (normal, lluvias fuertes, Niño fuerte, Niño extremo), con P(atraso) por escenario y ponderada. P(atraso) cuenta el ahorro: un mes flojo no es atraso si el hogar lo cubre con lo que guardó en los meses buenos.
 - **Plan B como oferta:** solo se ofrece si baja el atraso en un Niño fuerte, y solo se aplica si el cliente acepta.
 - **Alerta temprana** para créditos nuevos, **backtest de cartera**, **planificación** por zona y mes, y **simulador de reprogramación y refinanciamiento**.
+- **Ciclo del negocio:** el ingreso se ancla al mes de la evaluación cuando el perfil trae `evaluation_month` (si no, es el promedio), y la temporada del cliente suma la de la actividad principal de su zona, solo en zonas confiables de agro, agroexportación, pesca o pecuario (hoy Paiján, Pacanga y Pueblo Nuevo; peso máximo 0.5).
+- **Contagio por proveedor:** el golpe del giro en cada escenario es el máximo entre el suyo y 0.5 × el de su proveedor (`SUPPLIER_CONTAGION`, supuesto sin fuente).
 - **Validado** en los 27 giros × 84 zonas del catálogo con el contexto real (`docs/backend/validacion-motor.md`).
 - **Entradas imposibles rechazadas:** el motor valida monto, TEA, importes del perfil y estacionalidad antes de calcular, así que no devuelve NaN ni revienta si lo llaman desde un notebook o un script (`tests/domain/test_robustness.py`).
 - **4 casos de demo** con tests de regresión (`docs/backend/casos-demo.md`).
@@ -59,9 +61,6 @@ Estado del backend al 03/12/2026. Sirve para responder al jurado sin inventar: q
 | Costo extra máximo frente al fijo (`TOTAL_COST_CAP`) | 5 % | Supuesto |
 
 ### Funciones que no están
-- **Ingreso anclado al mes de la evaluación:** hoy el ingreso típico se toma como el promedio de los meses con ingreso.
-- **Temporada de la actividad principal de la zona:** la tabla existe, pero el motor no la usa.
-- **Contagio por proveedor:** la tabla de giros proveedores existe, pero el motor no la usa en el escenario del cliente.
 - **Modelo bayesiano** por giro y zona.
-- **Frontend:** solo tiene la estructura de carpetas, sin pantallas.
+- **Frontend:** tiene pantallas de evaluación y reprogramación; le faltan las 3 vistas de gerencia (planificación, cartera y exposición, [revision-y-pendientes.md §4.3](../revision-y-pendientes.md)).
 - **Despliegue en el VPS:** pendiente (Jeffry).

@@ -100,6 +100,9 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
   | cronograma, cuota, plazo, monto, TEA | `schedule`, `installment`, `term_months`, `amount`, `annual_rate` |
   | cronograma fijo / estacional / plan B | `fixed`, `seasonal`, `seasonal_plan_b` |
   | giro, zona, rubro proveedor | `business_type`, `zone`, `supplier_business_type` |
+  | mes de la evaluación | `evaluation_month` |
+  | contagio | `supplier_contagion` |
+  | temporada de la zona | `zone_season` |
   | meses fuertes / flojos / sin ingreso | `strong_months`, `weak_months`, `no_income_months` |
   | excedente, caída, golpe, estacionalidad | `surplus`, `drop`, `shock`, `seasonality` |
   | escenario: normal, lluvias fuertes, Niño fuerte, Niño extraordinario | `scenario`: `normal`, `heavy_rains`, `strong_nino`, `extreme_nino` |

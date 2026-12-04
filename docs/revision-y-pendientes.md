@@ -98,20 +98,19 @@ cual está bien: cuando se arregle, CI avisa para quitar la marca.
 
 ## 4. Lo que falta
 
-### 4.1 Motor · [matias.md](backend/matias.md): 4 de 30
+### 4.1 Motor · [matias.md](backend/matias.md): 2 de 30
 
 | Pendiente | Tiempo | Qué necesita |
 | --- | --- | --- |
 | **La historia del estacional** | — | **Decisión, no código.** Ver la sección 3 |
-| Propuestas de la entrevista del ciclo del negocio | 2–3 h | El sí de Jeffry: `evaluation_month` cambia `ClientProfile` y **rompe el contrato con el frontend**, que ya tiene pantallas |
-| Contagio por rubro proveedor | 1½–2 h | La tabla existe (`supplier_business_types.json`), el motor no la usa |
+| ~~Propuestas de la entrevista del ciclo del negocio~~ | hecho 04/12 | `evaluation_month` es opcional, así que no rompe al frontend; el peso de la zona solo aplica en zonas agro o pesca |
+| ~~Contagio por rubro proveedor~~ | hecho 04/12 | Opción 1 de fuentes-datos-etl.md §2.7: `SUPPLIER_CONTAGION = 0.5` en `cash_flow.py` |
 | Modelo bayesiano por giro × zona | 4–8 h | Bloque 3, "si sobra tiempo" |
 
-### 4.2 API e infraestructura · [jeffry.md](backend/jeffry.md): 2
+### 4.2 API e infraestructura · [jeffry.md](backend/jeffry.md): 1
 
 - **Despliegue en el VPS**: Docker, Compose, `.env` descifrado, catálogo y Caddy con HTTPS.
-- **`evaluation_month`** en los esquemas y en el prompt del agente, cuando Matías lo tenga en
-  `ClientProfile`. Depende de 4.1.
+- ~~**`evaluation_month`** en los esquemas y en el prompt del agente~~: hecho el 04/12/2026.
 
 ### 4.3 Frontend: 3 de 5 módulos sin pantalla
 

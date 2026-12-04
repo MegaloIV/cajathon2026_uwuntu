@@ -221,7 +221,7 @@ Todo se **descarga y procesa antes** de la demo; el backend solo lee `data/proce
 | `cenepred.py` | CENEPRED / SIGRID (escenario de riesgo FEN) + Overture Maps | exposición de cada zona según dónde están sus negocios | Hecho |
 | `zone_rainfall.py` | CHIRPS v3.0 (UCSB, 0.05°) | climatología 1991–2020 y lluvia de 1998, 2017 y 2023 por zona. Reemplaza a PISCO, que ahora pide login | Hecho |
 | `zone_monthly_risk.py` | Exposición × forma de la temporada de lluvias (CHIRPS; NASA POWER si falta) | riesgo por zona × mes | Hecho |
-| `supplier_links.py` | Tabla manual giro → proveedor + SUNAT + exposición | contagio por rubro proveedor | Hecho (el motor aún no lo usa) |
+| `supplier_links.py` | Tabla manual giro → proveedor + SUNAT + exposición | contagio por rubro proveedor | Hecho (el motor lo usa en `drop_by_scenario`) |
 | `synthetic_portfolio.py` | Catálogo real + informalidad de ComexPerú (ENAHO 2024) | cartera sintética de 600 créditos | Hecho |
 | `load_catalogs.py`, `load_portfolio.py` | Las salidas anteriores | catálogos, exposición y cartera en Supabase | Hecho |
 | `export_fallback.py` | `data/processed/` | copia JSON versionada en `data/fallback/` (regla 9) | Hecho |
@@ -335,13 +335,13 @@ Trabajamos en este orden. **No se pasa a la siguiente fase sin que la anterior f
 ### Fase 3 — Mejoras si sobra tiempo
 - [ ] Modelo jerárquico bayesiano (PyMC) en lugar de perfiles simples.
 - [x] Calibración con años análogos: golpe por sector con el ICEN y las series del BCRP (1998, 2017, 2023); lluvia por zona en esos años.
-- [ ] Contagio por rubro proveedor: los datos están (giro → proveedor y su exposición); falta que el motor los use.
+- [x] Contagio por rubro proveedor: el golpe del giro es el máximo entre el suyo y 0.5 × el de su proveedor (`SUPPLIER_CONTAGION`, supuesto sin fuente; `cash_flow.drop_by_scenario`).
 
 ### Fase 4 — De la entrevista sobre el ciclo del negocio ([decisiones](docs/entrevista-ciclo-negocio.md#3-decisiones-y-cambios))
 - [x] Mostrar la fase del ciclo (creciente, cima, declive, valle) en `POST /schedules`.
-- [ ] Anclar el ingreso evaluado al mes de la evaluación (con Matías).
+- [x] Anclar el ingreso evaluado al mes de la evaluación: `evaluation_month` opcional en `ClientProfile`; sin él, el ingreso sigue siendo el promedio.
 - [x] Actividad principal de cada zona (padrón SUNAT): tabla, respaldo y uso en el sustento para el comité.
-- [ ] Peso de la actividad de la zona en la temporada del cliente (`monthly_factors`, con Matías).
+- [x] Peso de la actividad de la zona en la temporada del cliente (`season.client_seasonality`): solo en zonas confiables de agro, agroexportación, pesca o pecuario; hoy aplica en Paiján, Pacanga y Pueblo Nuevo.
 - [x] Sustento para el comité de créditos (`POST /schedules/committee-report`).
 - [x] Revertir un cambio de cronograma que el cliente no quiere (`revert` en el plan B).
 

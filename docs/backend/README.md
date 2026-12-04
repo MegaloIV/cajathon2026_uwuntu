@@ -13,7 +13,7 @@
 
 **Tras la entrevista con el experto financiero** ([docs/entrevista-experto-financiero.md](../entrevista-experto-financiero.md)): el plan B **se ofrece y el cliente lo acepta**, nunca se activa solo; la cuota máxima baja a 30–40 % del saldo neto (`SURPLUS_ALPHA=0.40`, tras validarlo); el excedente descuenta las **cuotas de otros créditos** (`other_debt_payments`, cambio de contrato); y queda propuesto un **simulador de reprogramación y refinanciamiento** para créditos que ya existen.
 
-**Tras la entrevista sobre el ciclo del negocio** ([docs/entrevista-ciclo-negocio.md](../entrevista-ciclo-negocio.md)): lo que evalúa el asesor es **un punto del ciclo del cliente**, no su promedio, así que el ingreso se ancla al mes de la evaluación (`evaluation_month`, cambio de contrato propuesto); la respuesta muestra **en qué fase del ciclo está** el cliente; la **actividad principal de la zona** entra en el perfil; el asesor necesita un **sustento para el comité de créditos**; y un cambio que el cliente no quiere se puede **revertir**. El factor de capacidad por producto (0.7 del disponible en el ejemplo, 30–40 % del saldo neto según el experto) queda como pregunta para la Caja.
+**Tras la entrevista sobre el ciclo del negocio** ([docs/entrevista-ciclo-negocio.md](../entrevista-ciclo-negocio.md)): lo que evalúa el asesor es **un punto del ciclo del cliente**, no su promedio, así que el ingreso se ancla al mes de la evaluación (`evaluation_month`, campo opcional de `ClientProfile`, hecho el 04/12/2026); la respuesta muestra **en qué fase del ciclo está** el cliente; la **actividad principal de la zona** entra en la temporada del cliente (hecho, `DataContext.zone_season`); el asesor necesita un **sustento para el comité de créditos**; y un cambio que el cliente no quiere se puede **revertir**. El factor de capacidad por producto (0.7 del disponible en el ejemplo, 30–40 % del saldo neto según el experto) queda como pregunta para la Caja.
 
 La idea: **Matías construye el motor como funciones puras** (sin FastAPI ni base de datos) y **Jeffry le da los datos y lo expone en la API**. Se tocan en un solo punto, el contrato de la sección 2, y cada uno puede avanzar sin esperar al otro.
 
@@ -63,6 +63,7 @@ class ClientProfile:                    # salida del agente LLM o del formulario
     fixed_expenses: float
     other_household_income: float = 0.0   # capacidad de pago del hogar (p. ej. negocio del cónyuge)
     other_debt_payments: float = 0.0      # cuotas de créditos en otras entidades (experto)
+    evaluation_month: int | None = None   # mes (1..12) del ingreso evaluado; None: el ingreso es el promedio
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,7 @@ class DataContext:                    # lo arma Jeffry al arrancar la API; el mo
     zone_monthly_risk: dict[str, np.ndarray]          # zona -> 12 probabilidades de impacto climático por mes
     base_probabilities: dict[str, float]                     # escenario -> probabilidad base (ICEN)
     enfen_adjustment: dict[str, dict[str, float]]       # estado ENFEN -> escenario -> multiplicador
+    zone_season: dict[str, ZoneSeason] = field(default_factory=dict)   # zona -> temporada de su actividad principal
 
 
 @dataclass(frozen=True)
@@ -215,7 +217,7 @@ Se trabaja en este orden. **No se pasa al siguiente bloque sin cerrar el punto d
 | **0 · Esqueleto** | Proyecto uv, FastAPI con `/health` y **todos los endpoints con mocks**, esquemas Pydantic, `.env`, Docker | `contract.py` (con Jeffry), cuota fija (método francés), VP, fixture `DataContext` sintético | El frontend consume los mocks. `contract.py` acordado. Los dos proyectos pasan ruff, pyright y pytest |
 | **1 · Funcionalidad crítica** | Padrón SUNAT → catálogos de giros y zonas, estacionalidad para **todos** los giros (BCRP), estado ENFEN en Supabase + fallback, `DataContext` real al arrancar, conectar `POST /schedules` y `PUT /enfen/status` al motor | Escenarios por estado ENFEN, flujo del hogar, simulación Monte Carlo, optimizador estacional (escenario normal), `generate_schedules` | **`POST /schedules` real de punta a punta en menos de 5 s, y cambiar el ENFEN recalcula. Esto asegura el 3/5** |
 | **2 · Demo completa** | Agente LLM (perfil con hogar y ciclo productivo, con respaldo), exposición SUNAT × CENEPRED (GeoJSON) y **riesgo por zona × mes**, cartera sintética en Supabase, endpoint `GET /planning/zones`, guardar evaluaciones, despliegue en el VPS | **Período de gracia**, plan B por zona, **alerta temprana**, backtest de cartera con refinanciaciones evitadas, **planificación regional**, validar el motor en todos los giros × zonas y elegir los casos de demo | **Ensayo completo de los 4 puntos de la demo** contra el VPS |
-| **3 · Si sobra tiempo** | Lluvia PISCO (ETL), datos de contagio por rubro proveedor | Modelo bayesiano con PyMC (fuera de línea), calibración con años análogos | — |
+| **3 · Si sobra tiempo** | Lluvia PISCO (ETL), datos de contagio por rubro proveedor (hecho el 04/12/2026) | Modelo bayesiano con PyMC (fuera de línea), calibración con años análogos | — |
 
 **Si uno termina antes:** toma la siguiente tarea del otro marcada como 🔁 en su archivo, avisando primero en el grupo.
 

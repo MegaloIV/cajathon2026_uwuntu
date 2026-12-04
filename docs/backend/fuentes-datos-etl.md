@@ -249,7 +249,7 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 - Una sola relación por giro. La pesca también abastece a los restaurantes (cevicherías); se eligió el agro por la evidencia de 2017.
 - Cuero y calzado comparten el sector BCRP `footwear`, y su golpe nacional es 0 en `heavy_rains` y `strong_nino` (§2.6). El contagio no puede crear un golpe que la serie no tiene (ver la propuesta).
 
-**Propuesta para Matías (el motor todavía no usa este campo).** Hoy `cash_flow.drop_by_scenario` calcula `golpe[escenario][giro] × exposición(zona) × perfil de lluvia`. Dos opciones, de menor a mayor cambio:
+**Propuesta para Matías. Implementada el 04/12/2026: la opción 1, en `cash_flow.drop_by_scenario`, con `SUPPLIER_CONTAGION = 0.5` (supuesto sin fuente); la opción 2 sigue sin hacerse.** Hoy `cash_flow.drop_by_scenario` calcula `golpe[escenario][giro] × exposición(zona) × perfil de lluvia`. Dos opciones, de menor a mayor cambio:
 
 1. **Golpe del proveedor, sin cambiar el contrato.** El golpe de un giro en un escenario es el máximo entre el suyo y el de su proveedor por un factor de contagio λ:
    ```python
@@ -307,7 +307,7 @@ No es un campo del `DataContext`: es la cartera que usan `POST /portfolio/simula
 - **Al arrancar** (`app/datasets/portfolio.py`), la API busca la cartera en este orden: Supabase, el Parquet, el JSON y, si no hay ninguno, la cartera en memoria de `demo_portfolio`. Los créditos con un giro o una zona fuera del catálogo cargado se descartan y se avisan.
 
 ### 2.11 Actividad principal de la zona (`zone_main_activity`)
-Decisión 3 de la [entrevista sobre el ciclo del negocio](../entrevista-ciclo-negocio.md): el perfil depende de la zona, de **la actividad principal de la zona** y del rubro ("en una zona agrícola, hasta la bodega sigue la cosecha"). Todavía no es un campo del `DataContext`.
+Decisión 3 de la [entrevista sobre el ciclo del negocio](../entrevista-ciclo-negocio.md): el perfil depende de la zona, de **la actividad principal de la zona** y del rubro ("en una zona agrícola, hasta la bodega sigue la cosecha"). Desde el 04/12/2026 entra al `DataContext` como `zone_season` (`ZoneSeason`).
 
 **Resultado (03/12/2026, `scripts/zone_main_activity.py`):**
 - **Mezcla de giros** de cada zona con el padrón SUNAT (§2.9), **sin `other_business`**: participación = empresas del giro ÷ empresas con giro identificado.
@@ -351,7 +351,7 @@ Con los datos actuales, `w` va de 0.09 a 0.41 en las zonas confiables (mediana d
 
 Los tres parámetros son supuestos y van en `Parameters`. Requiere agregar `zone_activity` (o solo los factores y `w` por zona) a `contract.py` y leerla en `context.py`.
 
-**Variante para discutir:** como la construcción del padrón no representa el ingreso de los hogares de la zona, `w` podría aplicarse solo cuando el sector principal es productivo y estacional (`agriculture`, `agroexport`, `fishing`, `livestock`). Así se cumple la idea de la entrevista: la demanda local sigue la cosecha o la pesca. Con el padrón actual, solo la cumplen Paiján (w = 0.09), Pacanga (0.22) y Pueblo Nuevo (0.18). Para que el agro aparezca en más zonas hay que contar los negocios informales: Overture, `places` por distrito (§2.4), o la cartera de la Caja.
+**Variante (implementada el 04/12/2026 en `season.zone_season_weight` y `season.client_seasonality`; `zone_activity.zone_seasons()` arma `DataContext.zone_season`):** como la construcción del padrón no representa el ingreso de los hogares de la zona, `w` podría aplicarse solo cuando el sector principal es productivo y estacional (`agriculture`, `agroexport`, `fishing`, `livestock`). Así se cumple la idea de la entrevista: la demanda local sigue la cosecha o la pesca. Con el padrón actual, solo la cumplen Paiján (w = 0.09), Pacanga (0.22) y Pueblo Nuevo (0.18). Para que el agro aparezca en más zonas hay que contar los negocios informales: Overture, `places` por distrito (§2.4), o la cartera de la Caja.
 
 ---
 
