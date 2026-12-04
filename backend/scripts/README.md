@@ -57,6 +57,17 @@ uv run python scripts/export_fallback.py         # copia zone_exposure y zone_mo
 
 `cenepred.py` necesita antes `districts.parquet` (`districts.py`) y la copia de Overture en `data/raw/`; `zone_rainfall.py` necesita `districts.parquet` e `icen_summers.parquet` (`icen.py`) y escribe `zone_rainfall_climatology.parquet` (1991-2020) y `zone_rainfall_analogs.parquet` (enero a abril de 1998, 2017 y 2023, con el cociente sobre la climatología); correrlo antes de `zone_monthly_risk.py` para que la forma de la temporada salga de CHIRPS. `zone_monthly_risk.py` necesita `zone_exposure.parquet`. Método y límites: [fuentes-datos-etl.md, 2.4 y 2.5](../../docs/backend/fuentes-datos-etl.md#24-zone_exposure-peligro-de-inundación-o-huaico-por-distrito-0-a-1).
 
+## Lluvia de la temporada en curso (cada mes)
+
+```bash
+uv run --group etl python -m scripts.zone_rainfall_current        # ≈ 1 min: CHIRPS final y preliminar de noviembre al último mes completo
+uv run python -m scripts.zone_rainfall_current --offline          # usa el recorte de data/raw/ (no necesita el grupo etl)
+uv run --group etl python -m scripts.zone_rainfall_current --season-start 2025   # ensayo con otra temporada (noviembre de 2025 a abril de 2026)
+uv run python scripts/export_fallback.py                          # copia zone_rainfall_current a data/fallback/
+```
+
+**Cuándo correrlo:** una vez al mes, a partir del **día 3** (el preliminar de un mes sale el día 2 del siguiente; el final, hacia la tercera semana), de noviembre a mayo. Cada corrida reemplaza la tabla con la temporada completa hasta el último mes completo, y el preliminar se reemplaza solo por el final cuando este sale. Hay que volver a copiar el respaldo y reiniciar la API (se carga al arrancar). Necesita `districts.parquet` (`districts.py`) y `zone_rainfall_climatology.parquet` (`zone_rainfall.py`). Escribe `zone_rainfall_current.parquet` y la API lo usa como señal informativa de "impacto confirmado por lluvia" (umbral 2.0 en la costa árida y 1.75 en el resto, al cierre de febrero, marzo o abril): [fuentes-datos-etl.md, 2.5](../../docs/backend/fuentes-datos-etl.md#25-zone_monthly_risk-probabilidad-de-impacto-por-zona-y-mes). El preliminar se lee con Pillow, que llega con `pdfplumber` en el grupo `etl`.
+
 ## Contagio por proveedores
 
 ```bash

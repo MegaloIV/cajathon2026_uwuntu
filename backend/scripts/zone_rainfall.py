@@ -49,7 +49,7 @@ import importlib
 import logging
 import re
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -282,18 +282,23 @@ def pixels_inside(
     ).df()
 
 
-def _read_remote_crop() -> dict[str, np.ndarray]:
-    """Recorte de La Libertad del NetCDF mundial de CHIRPS, leído por rangos de bytes."""
-    if not NETCDF_URL.startswith(CHC_HOST):
-        raise ValueError(f"URL inesperada: {NETCDF_URL}")
+def read_netcdf_crop(
+    url: str, pick_times: Callable[[np.ndarray, np.ndarray], slice]
+) -> dict[str, np.ndarray]:
+    """Recorte de La Libertad de un NetCDF de CHIRPS, leído por rangos de bytes.
+
+    `pick_times` recibe los años y meses del archivo y devuelve los índices de tiempo a leer.
+    """
+    if not url.startswith(CHC_HOST):
+        raise ValueError(f"URL inesperada: {url}")
     netcdf = importlib.import_module("netCDF4")  # grupo etl: en CI no se instala
     for attempt in range(3):
         try:
-            with netcdf.Dataset(NETCDF_URL + "#mode=bytes") as ds:
+            with netcdf.Dataset(url + "#mode=bytes") as ds:
                 lat, lon = ds["latitude"][:].filled(np.nan), ds["longitude"][:].filled(np.nan)
                 years, months = decode_months(ds["time"][:].filled(np.nan), ds["time"].units)
                 rows, cols = crop_slice(lat, LAT_MIN, LAT_MAX), crop_slice(lon, LON_MIN, LON_MAX)
-                times = time_slice(years, months)
+                times = pick_times(years, months)
                 logger.info(
                     "Leyendo %d meses × %d × %d píxeles de CHIRPS",
                     times.stop - times.start,
@@ -313,6 +318,23 @@ def _read_remote_crop() -> dict[str, np.ndarray]:
                 raise
             time.sleep(5 * (attempt + 1))
     raise AssertionError("inalcanzable")
+
+
+def _read_remote_crop() -> dict[str, np.ndarray]:
+    """Recorte de La Libertad del NetCDF mundial de CHIRPS (1991 a los años análogos)."""
+    return read_netcdf_crop(NETCDF_URL, time_slice)
+
+
+def zone_pixels(
+    districts: Path, lat: np.ndarray, lon: np.ndarray, land: np.ndarray
+) -> pd.DataFrame:
+    """Píxeles de cada zona del catálogo: `zone`, `row`, `col`, `pixel_method`."""
+    con = _connect()
+    inside = pixels_inside(con, districts, pixel_centers(lat, lon, land))
+    points = pd.read_parquet(districts, columns=["id", "lon", "lat"]).rename(columns={"id": "zone"})
+    if len(points) != EXPECTED_ZONES:
+        raise ValueError(f"Se esperaban {EXPECTED_ZONES} zonas y hay {len(points)}")
+    return assign_pixels(inside, points, lat, lon, land)
 
 
 def _crop(offline: bool) -> tuple[dict[str, np.ndarray], date]:
@@ -372,16 +394,11 @@ def main() -> None:
     lat, lon = np.asarray(crop["lat"], float), np.asarray(crop["lon"], float)
     land = land_mask(precip)
 
-    con = _connect()
-    inside = pixels_inside(con, districts, pixel_centers(lat, lon, land))
-    points = pd.read_parquet(districts, columns=["id", "lon", "lat"]).rename(columns={"id": "zone"})
-    if len(points) != EXPECTED_ZONES:
-        raise ValueError(f"Se esperaban {EXPECTED_ZONES} zonas y hay {len(points)}")
-    pixels = assign_pixels(inside, points, lat, lon, land)
+    pixels = zone_pixels(districts, lat, lon, land)
     series = zone_series(precip, crop["year"], crop["month"], pixels)
 
     normal = climatology(series)
-    validate_climatology(normal, set(points["zone"]))
+    validate_climatology(normal, set(pixels["zone"]))
     analogs = analog_anomalies(series, normal, scenarios)
     analogs = analogs.assign(source=SOURCE, downloaded_on=downloaded_on)
     method = pixels.groupby("zone", as_index=False).agg(

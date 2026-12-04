@@ -202,7 +202,17 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 
   Además salta 1993 (lluvias fuertes según el ICEN: 23 zonas de la costa y 15 de las otras). En los demás veranos de lluvias fuertes o Niño de 1991 a 2020 (1992, 1995, 1997, 2002, 2007, 2012, 2015, 2016 y 2019) no salta ninguna zona. Con el ENFEN en alerta como condición previa, las falsas alarmas de los veranos normales casi no cuentan, porque en esos veranos no hay alerta. Si se quiere menos ruido, medir desde marzo: la costa baja a 2.7 % de falsas alarmas, pero confirma 14 zonas en 2023 en vez de 20.
 - **Primeras confirmaciones:** en 1998, 22 de las 24 zonas costeras confirmadas ya lo estaban al cierre de febrero; en 2017, las 15 al cierre de marzo; en 2023, 19 de 20 al cierre de febrero.
-- **Para hacerlo operativo (pendiente):** un ETL que lea la temporada en curso con CHIRPS preliminar (sale 2 días después de cada péntada; el final, hacia la tercera semana del mes siguiente) y guarde `zone`, `month`, `cumulative_ratio`, `confirmed`. La API lo mostraría en planificación; no hace falta tocar el motor.
+
+**Implementado (04/12/2026): lluvia de la temporada en curso (`scripts/zone_rainfall_current.py`)**
+- **Qué publica el CHC** (verificado en `data.chc.ucsb.edu` el 04/12/2026): el **final mensual** en NetCDF por año (`monthly/global/netcdf/by_year/chirps-v3.0.AAAA.monthly.nc`, mismo producto que la climatología; hoy llega a **octubre de 2026**, se actualiza hacia la tercera semana del mes siguiente) y el **preliminar mensual** en GeoTIFF global (`prelim/monthly/global/tifs/chirps-v3.0.AAAA.MM.tif`, 7200 × 2400 píxeles de 0.05°, `-9999` sin dato, 22 MB; sale el día 2 del mes siguiente, hoy llega a **noviembre de 2026**). También hay péntadas (`prelim/pentads/`, 6 por mes, 2 días después de cada una, GeoTIFF de 3.5 MB solo para Latinoamérica) y décadas. **Se usan los meses completos**: final si ya salió y preliminar si no. Las péntadas no, porque un mes a medias no se compara con la climatología del mes completo (sería una mejora: acumulado parcial frente a la climatología prorrateada). El preliminar no pasa el mismo control de calidad que el final y puede cambiar un poco cuando sale el final.
+- **Lectura:** el final, por rangos de bytes del NetCDF de cada año (`zone_rainfall.read_netcdf_crop`, el mismo recuadro de La Libertad); el preliminar, se baja el GeoTIFF entero y se recorta con Pillow (que ya viene con el grupo `etl`). Las dos grillas coinciden (se comprueba). El píxel de cada zona sale de `zone_rainfall.zone_pixels`, sin duplicar código. El recorte queda en `data/raw/chirps_v3_current_la_libertad_AAAA_FECHA.npz`.
+- **Temporada:** de noviembre al último mes completo, sin pasar de abril. Hoy (diciembre de 2026) es la de 2026-2027, con **solo noviembre**, del preliminar.
+- **Tabla** `zone_rainfall_current.parquet` (84 zonas × meses): `zone`, `season`, `year`, `month`, `rain_mm`, `climatology_mm`, `ratio_to_climatology` (mismo piso de 1 mm), `season_ratio_to_date` (acumulado desde noviembre ÷ climatología acumulada), `cumulative_ratio` (lo mismo desde enero; nulo antes), `arid_coast`, `threshold`, `confirmed`, `product` (`final` o `preliminary`), `source`, `downloaded_on`. Copia en `data/fallback/zone_rainfall_current.json` (`scripts/export_fallback.py`, 47 KB).
+- **Umbral** (el de la propuesta, sin cambios): `confirmed` es verdadero en el cierre de febrero, marzo o abril si `cumulative_ratio` ≥ **2.0** (costa árida: las 29 zonas con menos de 200 mm al año en CHIRPS) o ≥ **1.75** (las otras 55). Se comprobó con la calibración de arriba: con los datos de 1998, 2017 y 2023 el ETL confirma 24, 15 y 20 zonas de la costa árida y 23, 0 y 17 de las otras, las mismas cifras de la tabla.
+- **Qué muestra la API (solo informativo):** `POST /schedules` trae `plan_b.rain_confirmation` (en el plan B que se ofrece) y, con `confirmed: true`, un aviso en `notices`; `GET /planning/zones` trae `rain_confirmations` por zona; el sustento para el comité (`/schedules/committee-report`) agrega una frase y la fuente. **No cambia ninguna cifra del motor** (cuotas, P(atraso), presión de pago ni la regla de oferta del plan B), y no es requisito: el plan B sigue habilitándose con el ENFEN y se aplica solo si el cliente acepta (reglas 5 y 6). La señal solo vale en su temporada (de noviembre a octubre): una tabla de otra temporada se ignora.
+- **Hoy:** ninguna zona supera el umbral, porque con noviembre no se puede confirmar (la medida es desde enero y se cierra en febrero). La lluvia de noviembre, para ver el orden de magnitud, va en 1.13 veces lo normal (mediana de las 84 zonas; Trujillo 0.96, Huamachuco 1.80). Como ensayo con la temporada pasada (`--season-start 2025`, todo del final), 38 de las 84 zonas habrían quedado confirmadas (12 de 29 de la costa árida y 26 de 55 de las otras), entre ellas Trujillo, Víctor Larco Herrera, Moche, Salaverry, Virú y Guadalupito.
+- **Límites:** (1) en la costa árida CHIRPS subestima los cocientes (piso de ruido), así que son una **señal relativa**, no una medida absoluta, y 2017 en Trujillo no se confirmaría; (2) el preliminar puede cambiar al salir el final, y la tabla se vuelve a generar cada mes; (3) los umbrales salen de 30 años de veranos en 84 zonas: son una calibración, no una prueba, y en veranos normales saltan 12.6 % (costa árida) y 6.6 % (resto) de las zonas, un ruido que la condición previa del ENFEN en alerta casi anula; (4) una zona confirmada solo prioriza el contacto del asesor: no sustituye al ENFEN ni a la aceptación del cliente; (5) antes de febrero no hay confirmación posible.
+- **Cada cuánto:** una vez al mes, a partir del día 3 (cuando sale el preliminar), y copiar el respaldo (`backend/scripts/README.md`).
 
 ### 2.6 `shock`: cuánto cae el ingreso de cada giro en cada escenario
 **Fuente:** **series mensuales del BCRP por sector en La Libertad** (las mismas de 2.1), en los **años análogos**.
@@ -211,16 +221,33 @@ Si no traen esa tabla: multiplicadores fijos por estado, documentados como supue
 1. Clasificar 1998, 2017 y 2023 en nuestros escenarios con el ICEN (2.2). No asumir la categoría: usar la del índice.
 2. Para cada sector: `caída = 1 − (valor real de enero a abril del año análogo) / (valor esperado sin Niño)`. El valor esperado es el mismo período del año anterior, ajustado por la tendencia.
 3. Si un escenario no tiene año análogo, interpolar entre los vecinos y marcarlo como supuesto.
+4. Forzar el orden por sector: máximo acumulado en `normal ≤ heavy_rains ≤ strong_nino ≤ extreme_nino` (detalle y tabla en el resultado).
 
 **Respaldo para contar en la demo:** Andina reporta S/ 2,491 millones en deudas mype reprogramadas por el Niño de 2017 ✅.
 
-**Salida:** `shock.parquet` (`scenario`, `sector`, `drop`, `analog_year`).
+**Salida:** `shock.parquet` (`scenario`, `sector`, `drop`, `raw_drop`, `analog_years`, `n_analogs`, `series_id`, `geography`, `source`, `downloaded_on`).
 
 **Resultado (03/12/2026, `scripts/shock_analogs.py`):**
 - Series del BCRP de los 15 sectores; las nacionales desde 1994. Análogos según el ICEN: 1998 → `extreme_nino`, 2017 → `heavy_rains`, 2023 → `strong_nino`.
 - **Caída** = 1 − enero–abril real / esperado, con el esperado = enero–abril del año anterior × el crecimiento geométrico anual de los 3 años previos. Una caída negativa (creció más que su tendencia) queda en 0; `raw_drop` guarda el valor sin recortar.
 - **Supuestos:** agroexportación (serie hasta 2022) y turismo (hasta 2019) solo tienen 2017; sus escenarios fuerte y extremo se extrapolan con la razón entre escenarios de los sectores que los tienen (fuerte/lluvias 1.90; extremo/fuerte 1.44).
-- **Promedio entre sectores:** `heavy_rains` 0.051, `strong_nino` 0.097, `extreme_nino` 0.139 (orden correcto). **En 9 sectores el orden no se cumple uno por uno**: las series nacionales mezclan el Niño con la recesión y las protestas de 2023 y con la crisis asiática de 1998. Calzado, por ejemplo, queda en 0 / 0 / 0.075. Pesca solo cae en 1998 (0.67). Pendiente con Matías: forzar el orden (máximo acumulado) o usar series regionales.
+- **Orden monótono (máximo acumulado):** las series nacionales mezclan el Niño con la recesión y las protestas de 2023 y con la crisis asiática de 1998, y en 9 de 15 sectores la caída, ya recortada a 0, no crecía de un escenario al siguiente (imprenta: 0.185 / 0 / 0; metalmecánica: 0.007 / 0.196 / 0.015). La regla: por sector, `normal ≤ heavy_rains ≤ strong_nino ≤ extreme_nino`, y cada escenario toma el máximo entre su caída y la de los más suaves. `scripts/shock_analogs.py` la aplica al armar la tabla (`enforce_monotone`): `raw_drop` conserva el promedio de los análogos tal como salió (sin recortar ni subir) y `drop` es el valor final; en las filas que sube, `source` lo dice. `app/datasets/context.py` la repite al cargar como red de seguridad: una tabla vieja o editada a mano no puede romper el orden, y si sube algo lo registra en el log y lo avisa en `notices`. La copia `data/fallback/shock.json` se corrigió con `python -m scripts.shock_analogs --fix-fallback`, sin volver a descargar. Es un supuesto de diseño (un escenario más severo no golpea menos), no una medición: en los sectores corregidos el golpe de los escenarios altos es el del más suave, o el de un análogo contaminado.
+
+  | Sector | Escenario | Crudo (`raw_drop`) | Corregido (`drop`) |
+  | --- | --- | ---: | ---: |
+  | `agriculture` | `extreme_nino` | 0.058 | 0.069 |
+  | `manufacturing` | `extreme_nino` | 0.004 | 0.098 |
+  | `apparel` | `extreme_nino` | 0.097 | 0.137 |
+  | `bakery` | `extreme_nino` | −0.179 | 0.148 |
+  | `printing` | `strong_nino` | −0.125 | 0.185 |
+  | `printing` | `extreme_nino` | −0.418 | 0.185 |
+  | `metalworking` | `extreme_nino` | 0.015 | 0.196 |
+  | `construction` | `extreme_nino` | 0.072 | 0.155 |
+  | `retail` | `strong_nino` | −0.028 | 0.037 |
+  | `services` | `strong_nino` | 0.006 | 0.027 |
+
+  Los demás sectores no cambian (calzado queda en 0 / 0 / 0.075 y pesca en 0 / 0 / 0.665: planos al principio porque sus series solo caen en el análogo más severo). Donde se sube, el escenario fuerte o extremo queda igual al anterior: no se inventa una severidad que la serie no mide. Alternativa que sigue abierta: series regionales de La Libertad para los 9 sectores.
+- **Promedio entre sectores:** `heavy_rains` 0.051, `strong_nino` 0.113, `extreme_nino` 0.189 (antes de la corrección, 0.051 / 0.097 / 0.139).
 
 ### 2.7 `supplier_business_type`: contagio por proveedores (bloque 3)
 **Fuente:** padrón SUNAT (rubros por distrito) + una **tabla manual corta** (por ejemplo, calzado ← curtiembre y cuero). Solo para los giros de la demo.
