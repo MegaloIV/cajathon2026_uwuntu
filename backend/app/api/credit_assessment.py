@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 
 from app.agent.committee import KIND_NAMES, summarize
 from app.agent.template import month_name
+from app.config import BusinessPolicy, Settings
 from app.domain.contract import AlertLevel, EarlyWarning, Schedule, ScheduleResult
 from app.schemas.schedules import (
     AdvisorDecision,
@@ -54,9 +55,19 @@ _DECISIONS: dict[TrafficLight, AdvisorDecision] = {
 DECLINE_RATINGS: frozenset[SbsRating] = frozenset({"doubtful", "loss"})
 # Supuestos sin fuente (a validar con la Caja): desde qué probabilidad de atraso ponderada del
 # cronograma recomendado el semáforo pasa a ámbar y a rojo. El rojo es el mismo umbral con el que
-# la tabla de cronogramas marca la probabilidad de atraso.
-P_LATE_AMBER = 0.15
-P_LATE_RED = 0.40
+# la tabla de cronogramas marca la probabilidad de atraso. Se ajustan con POLICY_AMBER_P_LATE y
+# POLICY_RED_P_LATE (app/config.py, docs/supuestos-a-validar.md); estos son los de por defecto.
+P_LATE_AMBER: float = Settings.model_fields["policy_amber_p_late"].default
+P_LATE_RED: float = Settings.model_fields["policy_red_p_late"].default
+
+
+def p_late_light(
+    p_late: float, amber: float = P_LATE_AMBER, red: float = P_LATE_RED
+) -> TrafficLight:
+    """Semáforo solo por la probabilidad de atraso (sin el récord ni la alerta temprana)."""
+    if p_late >= red:
+        return "red"
+    return "amber" if p_late >= amber else "green"
 
 
 @dataclass(frozen=True)
@@ -152,9 +163,15 @@ def recommended_schedule(result: ScheduleResult) -> Schedule:
 
 
 def advisor_summary(
-    result: ScheduleResult, finding: BureauFinding | None, n_events: int
+    result: ScheduleResult,
+    finding: BureauFinding | None,
+    n_events: int,
+    policy: BusinessPolicy | None = None,
 ) -> AdvisorSummaryModel:
-    """Semáforo, una frase de recomendación y la cuota del cronograma recomendado."""
+    """Semáforo, una frase de recomendación y la cuota del cronograma recomendado.
+
+    Los umbrales del semáforo salen de `policy` (la configuración); sin ella, los de por defecto.
+    """
     schedule = recommended_schedule(result)
     figures = summarize(schedule)
     name = KIND_NAMES[schedule.kind]
@@ -164,10 +181,15 @@ def advisor_summary(
     if finding is not None:
         reasons += finding.reasons
         light = "red" if finding.decline else "amber"
-    if p_late >= P_LATE_RED:
+    by_p_late = (
+        p_late_light(p_late)
+        if policy is None
+        else p_late_light(p_late, policy.amber_p_late, policy.red_p_late)
+    )
+    if by_p_late == "red":
         reasons.append(f"Probabilidad de atraso alta: {p_late:.0%} aun con el cronograma {name}.")
         light = "red"
-    elif p_late >= P_LATE_AMBER:
+    elif by_p_late == "amber":
         reasons.append(f"Probabilidad de atraso de {p_late:.0%} con el cronograma {name}.")
         light = "amber" if light == "green" else light
     warning = result.early_warning
@@ -282,7 +304,9 @@ def bureau_for_committee(bureau: CreditBureauModel | None) -> str | None:
     return text
 
 
-def assess(payload: ScheduleRequest, result: ScheduleResult) -> Assessment:
+def assess(
+    payload: ScheduleRequest, result: ScheduleResult, policy: BusinessPolicy | None = None
+) -> Assessment:
     """Aplica el récord a la alerta temprana y arma el resumen para el asesor."""
     finding = bureau_finding(payload.credit_bureau)
     warning, reasons = adjust_early_warning(result.early_warning, finding, payload.term_months)
@@ -291,6 +315,6 @@ def assess(payload: ScheduleRequest, result: ScheduleResult) -> Assessment:
         result=replace(result, early_warning=warning),
         warning_reasons=reasons,
         # Con la alerta del motor: el récord ya cuenta por su lado en el semáforo.
-        summary=advisor_summary(result, finding, n_events),
+        summary=advisor_summary(result, finding, n_events, policy),
         notices=_event_notices(payload),
     )

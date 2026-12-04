@@ -71,7 +71,13 @@ def zone_month_risk(zone: str, month: date, status: EnfenStatus, ctx: DataContex
 
 
 def _action(
-    zone_risk: float, threshold: float, shortfall_if_hit: bool, p_shortfall: float, pressure: float
+    zone_risk: float,
+    threshold: float,
+    shortfall_if_hit: bool,
+    p_shortfall: float,
+    pressure: float,
+    visit_pressure: float = VISIT_PRESSURE,
+    visit_shortfall: float = VISIT_SHORTFALL,
 ) -> tuple[CollectionAction, str]:
     """Acción sugerida y su porqué. El plan B solo en meses de riesgo de la zona."""
     if zone_risk >= threshold and shortfall_if_hit:
@@ -80,7 +86,7 @@ def _action(
             "Mes de riesgo en la zona y la cuota no cabe si llegan las lluvias: ofrecer el "
             "plan B (se activa con el aviso del ENFEN y solo si el cliente acepta)",
         )
-    if p_shortfall >= VISIT_SHORTFALL or pressure >= VISIT_PRESSURE:
+    if p_shortfall >= visit_shortfall or pressure >= visit_pressure:
         return (
             "visit",
             f"La cuota se lleva el {min(pressure, 9.99):.0%} del excedente esperado del mes: "
@@ -96,11 +102,14 @@ def prioritize_collection(
     status: EnfenStatus,
     ctx: DataContext,
     p: Parameters,
+    visit_pressure: float = VISIT_PRESSURE,
+    visit_shortfall: float = VISIT_SHORTFALL,
 ) -> list[CollectionItem]:
     """Créditos de la zona con cuota en el mes, del más urgente al menos urgente.
 
     Orden: acción (plan B, visita, llamada), luego probabilidad de que la cuota no quepa,
-    luego presión de pago y luego saldo. Se ignora el día de `month`.
+    luego presión de pago y luego saldo. Se ignora el día de `month`. Los cortes de la visita
+    son los supuestos de arriba; la API los toma de la configuración.
     """
     zone_risk = zone_month_risk(zone, month, status, ctx)
     label = f"{month.year:04d}-{month.month:02d}"
@@ -123,7 +132,13 @@ def prioritize_collection(
         p_shortfall = float(weights @ (installment > surplus))
         pressure = MAX_PRESSURE if expected <= 0 else min(MAX_PRESSURE, installment / expected)
         action, reason = _action(
-            zone_risk, p.zone_alert_threshold, installment > surplus[hit], p_shortfall, pressure
+            zone_risk,
+            p.zone_alert_threshold,
+            installment > surplus[hit],
+            p_shortfall,
+            pressure,
+            visit_pressure,
+            visit_shortfall,
         )
         ref = loan_ref(req)
         seen[ref] += 1

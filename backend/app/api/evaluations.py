@@ -27,8 +27,10 @@ from psycopg.errors import ForeignKeyViolation
 from pydantic import BaseModel, ValidationError
 
 from app.api.auth import CurrentUser, CurrentUserDep
-from app.api.deps import EvaluationStoreDep
+from app.api.credit_assessment import p_late_light
+from app.api.deps import EvaluationStoreDep, PolicyDep
 from app.api.responses import Responses, error
+from app.config import BusinessPolicy
 from app.datasets.demo import DEMO_NOTICE
 from app.db.evaluations import (
     EvaluationFilters,
@@ -237,7 +239,8 @@ def _scope(user: CurrentUser) -> EvaluationFilters:
     return EvaluationFilters(advisor_id=user.id)
 
 
-def _summary(e: EvaluationSummary) -> EvaluationSummaryModel:
+def _summary(e: EvaluationSummary, policy: BusinessPolicy) -> EvaluationSummaryModel:
+    p_late = e.p_late_weighted
     return EvaluationSummaryModel(
         id=e.id,
         created_at=e.created_at,
@@ -250,7 +253,10 @@ def _summary(e: EvaluationSummary) -> EvaluationSummaryModel:
         amount=None if e.amount is None else round(e.amount, 2),
         term_months=e.term_months,
         recommended_kind=e.recommended_kind,
-        p_late_weighted=e.p_late_weighted,
+        p_late_weighted=p_late,
+        light=None
+        if p_late is None
+        else p_late_light(p_late, policy.amber_p_late, policy.red_p_late),
         plan_b_status=e.plan_b_status,
         has_plan_b_offer=e.has_plan_b_offer,
         demo_data=e.demo_data,
@@ -269,6 +275,7 @@ def _parse[M: BaseModel](model: type[M], data: JsonObject) -> M | None:
 def list_evaluations(
     store: RequiredStoreDep,
     user: CurrentUserDep,
+    policy: PolicyDep,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 20,
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
     zone_id: Annotated[CatalogId | None, Query(description="Filtrar una zona")] = None,
@@ -277,8 +284,9 @@ def list_evaluations(
     """Historial de evaluaciones, de la más reciente a la más antigua.
 
     El asesor ve solo las suyas; el gerente, todas, o solo las de su región si es gerente
-    regional. Cada fila trae la probabilidad de atraso del cronograma recomendado y el estado
-    del plan B; el detalle está en `GET /evaluations/{id}`.
+    regional. Cada fila trae la probabilidad de atraso del cronograma recomendado, su semáforo
+    (`light`, con los umbrales de la API) y el estado del plan B; el detalle está en
+    `GET /evaluations/{id}`.
     """
     scope = _scope(user)
     filters = EvaluationFilters(
@@ -292,7 +300,7 @@ def list_evaluations(
     with _http_errors(None):
         page = store.page(filters)
     return EvaluationListResponse(
-        items=[_summary(e) for e in page.items],
+        items=[_summary(e, policy) for e in page.items],
         limit=limit,
         offset=offset,
         next_offset=offset + limit if page.has_more else None,
@@ -302,7 +310,7 @@ def list_evaluations(
 
 @router.get("/{evaluation_id}")
 def get_evaluation(
-    evaluation_id: UUID, store: RequiredStoreDep, user: CurrentUserDep
+    evaluation_id: UUID, store: RequiredStoreDep, user: CurrentUserDep, policy: PolicyDep
 ) -> EvaluationDetailResponse:
     """La evaluación guardada: la solicitud y la respuesta de `POST /schedules`.
 
@@ -316,7 +324,7 @@ def get_evaluation(
     request = _parse(ScheduleRequest, detail.request)
     response = _parse(SchedulesResponse, detail.response)
     return EvaluationDetailResponse(
-        summary=_summary(detail.summary),
+        summary=_summary(detail.summary, policy),
         request=request,
         response=response,
         notices=[] if request and response else [OLD_CONTRACT],

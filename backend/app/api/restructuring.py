@@ -5,6 +5,10 @@ hace una nueva evaluación (flujo de caja completo), revisa en la central de rie
 esté sobreendeudado, le envía la simulación y, si el cliente acepta, confirma y se emite
 el contrato nuevo. Como el plan B (api/evaluations.py): un solo `POST /{id}/status` con
 la acción en el cuerpo, `allowed_actions` para los botones y el historial de estados.
+
+Alcance, como `GET /evaluations`: el asesor ve las suyas; el gerente, todas, o solo las de
+zonas de su región si es gerente regional (`perfiles.region`). Por eso cada solicitud nueva
+guarda la zona del negocio (`zone_id`, obligatoria).
 """
 
 from collections.abc import Iterator
@@ -15,9 +19,10 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from psycopg.errors import ForeignKeyViolation
 
 from app.api.auth import CurrentUser, CurrentUserDep
-from app.api.deps import ParametersDep, RestructuringStoreDep
+from app.api.deps import CatalogDep, ParametersDep, RestructuringStoreDep
 from app.api.responses import UNPROCESSABLE, Responses, error
 from app.db.restructuring import (
     Contract,
@@ -50,7 +55,7 @@ router = APIRouter(prefix="/restructuring", tags=["restructuring"])
 
 # 503 ya viene de api/router.py (sin Supabase u OFFLINE_MODE: NO_DATABASE).
 _NOT_FOUND: Responses = error(
-    status.HTTP_404_NOT_FOUND, "No existe la solicitud o es de otro asesor"
+    status.HTTP_404_NOT_FOUND, "No existe la solicitud, es de otro asesor o de otra región"
 )
 _CONFLICT: Responses = error(
     status.HTTP_409_CONFLICT, "La acción no es válida desde el estado actual"
@@ -163,11 +168,17 @@ def _http_errors(request_id: UUID | None = None) -> Iterator[None]:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=DATABASE_DOWN) from e
 
 
+def _can_see(stored: StoredRestructuringRequest, user: CurrentUser) -> bool:
+    """Asesor: sus solicitudes. Gerente: todas, o solo las de su región si tiene una."""
+    if user.is_manager:
+        return user.region is None or stored.zone_region == user.region
+    return stored.advisor_id is None or stored.advisor_id == user.id
+
+
 def _check_owner(stored: StoredRestructuringRequest, user: CurrentUser) -> None:
-    """Un asesor solo ve y cambia sus solicitudes; un gerente, todas (404 para no revelar)."""
-    if user.is_manager or stored.advisor_id is None or stored.advisor_id == user.id:
-        return
-    raise RestructuringNotFoundError(str(stored.id))
+    """Solo ve y cambia la solicitud quien la tiene a su alcance (404 para no revelar)."""
+    if not _can_see(stored, user):
+        raise RestructuringNotFoundError(str(stored.id))
 
 
 def _summary(s: StoredRestructuringRequest) -> RestructuringRequestSummary:
@@ -176,6 +187,9 @@ def _summary(s: StoredRestructuringRequest) -> RestructuringRequestSummary:
         id=s.id,
         advisor_id=s.advisor_id,
         created_at=s.created_at,
+        zone_id=s.zone_id,
+        zone_name=s.zone_name,
+        region=s.zone_region,
         status=s.status,
         kind=option["kind"],
         regular_installment=option["regular_installment"],
@@ -233,12 +247,19 @@ def create_request(
     store: RequiredStoreDep,
     user: CurrentUserDep,
     params: ParametersDep,
+    catalog: CatalogDep,
 ) -> RestructuringRequestDetail:
     """Registra la solicitud del cliente con la nueva evaluación y la opción elegida.
 
-    Exige `client_requested: true` (nunca de oficio). La cuota pagable sale del flujo de
-    caja; si la opción elegida no aplica (p. ej. la cuota no cubre los intereses), 422.
+    Exige `client_requested: true` (nunca de oficio) y la zona del negocio (`zone_id`, del
+    catálogo; 422 si no existe). La cuota pagable sale del flujo de caja; si la opción
+    elegida no aplica (p. ej. la cuota no cubre los intereses), 422.
     """
+    if not any(z.id == payload.zone_id for z in catalog.zones):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Zona desconocida: {payload.zone_id!r}",
+        )
     evaluated = _evaluate(payload.evaluation, params.surplus_alpha)
     chosen = next((o for o in evaluated.options if o.kind == payload.chosen_kind), None)
     if chosen is None:
@@ -258,9 +279,16 @@ def create_request(
         client_requested=payload.client_requested,
         overindebtedness_checked=payload.overindebtedness_checked,
         note=payload.note,
+        zone_id=payload.zone_id,
     )
     with _http_errors(new.id):
-        return _detail(store.create(new))
+        try:
+            return _detail(store.create(new))
+        except ForeignKeyViolation as e:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"La zona {payload.zone_id!r} no está en el catálogo de Supabase",
+            ) from e
 
 
 @router.get("/requests")
@@ -269,10 +297,15 @@ def list_requests(
     user: CurrentUserDep,
     limit: Annotated[int, Query(ge=1, le=100, description="Cuántas, las más recientes")] = 20,
 ) -> RestructuringRequestList:
-    """Solicitudes recientes: el asesor ve las suyas; el gerente, todas."""
+    """Solicitudes recientes: el asesor ve las suyas; el gerente, todas.
+
+    El gerente regional ve solo las de zonas de su región (`region` en la respuesta).
+    """
+    advisor_id = None if user.is_manager else user.id
+    region = user.region if user.is_manager else None
     with _http_errors():
-        stored = store.recent(None if user.is_manager else user.id, limit)
-    return RestructuringRequestList(requests=[_summary(s) for s in stored])
+        stored = store.recent(advisor_id, limit, region)
+    return RestructuringRequestList(requests=[_summary(s) for s in stored], region=region)
 
 
 @router.get("/requests/{request_id}", responses=_NOT_FOUND)

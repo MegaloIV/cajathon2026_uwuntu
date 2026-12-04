@@ -5,6 +5,7 @@ con dotenvx, ver docs/entorno.md) o de las variables del proceso (Docker, VPS). 
 tiene un valor por defecto para que la API y los tests funcionen sin `.env`.
 """
 
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Self
@@ -15,6 +16,19 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")  # supabase start en local usa http
+
+
+@dataclass(frozen=True)
+class BusinessPolicy:
+    """Umbrales de negocio ya validados (supuestos a confirmar con la Caja)."""
+
+    amber_p_late: float
+    red_p_late: float
+    campaign_floor: float
+    very_high_risk: float
+    campaign_min_share: float
+    visit_pressure: float
+    visit_shortfall: float
 
 
 class Settings(BaseSettings):
@@ -59,6 +73,22 @@ class Settings(BaseSettings):
     capacity_beta: float = Field(default=0.30, ge=0.0, le=1.0)
     zone_alert_threshold: float = Field(default=0.30, gt=0.0, le=1.0)
     total_cost_cap: float = Field(default=0.05, ge=0.0, le=1.0)
+
+    # Umbrales de negocio: supuestos del equipo, SIN validar con la Caja. Todos en un solo
+    # lugar y ajustables por variable de entorno (POLICY_*) sin tocar código; qué es cada uno,
+    # por qué se eligió y qué preguntarle a la Caja: docs/supuestos-a-validar.md. Los valores
+    # por defecto son los mismos que las constantes de domain/ (lo comprueba un test).
+    # Semáforo del asesor por probabilidad de atraso del cronograma recomendado.
+    policy_amber_p_late: float = Field(default=0.15, gt=0.0, lt=1.0)
+    policy_red_p_late: float = Field(default=0.40, gt=0.0, lt=1.0)
+    # Planificación: piso de la meta en campaña, riesgo que lo anula y peso mínimo de los
+    # giros de campaña para que la campaña aplique a la zona.
+    policy_campaign_floor: float = Field(default=0.8, gt=0.0, le=1.0)
+    policy_very_high_risk: float = Field(default=0.7, gt=0.0, le=1.0)
+    policy_campaign_min_share: float = Field(default=0.25, gt=0.0, le=1.0)
+    # Cobranza: desde aquí se sugiere visitar (cuota / excedente y P(no alcanza)).
+    policy_visit_pressure: float = Field(default=0.8, gt=0.0, le=1.0)
+    policy_visit_shortfall: float = Field(default=0.2, gt=0.0, le=1.0)
 
     @field_validator("supabase_url", mode="before")
     @classmethod
@@ -108,7 +138,22 @@ class Settings(BaseSettings):
             raise ValueError(
                 "CAPACITY_BETA (cuota mínima) no puede ser mayor que SURPLUS_ALPHA (cuota máxima)"
             )
+        if self.policy_red_p_late <= self.policy_amber_p_late:
+            raise ValueError("POLICY_RED_P_LATE debe ser mayor que POLICY_AMBER_P_LATE")
         return self
+
+    @property
+    def policy(self) -> BusinessPolicy:
+        """Los umbrales de negocio (POLICY_*) que la capa api/ inyecta al motor."""
+        return BusinessPolicy(
+            amber_p_late=self.policy_amber_p_late,
+            red_p_late=self.policy_red_p_late,
+            campaign_floor=self.policy_campaign_floor,
+            very_high_risk=self.policy_very_high_risk,
+            campaign_min_share=self.policy_campaign_min_share,
+            visit_pressure=self.policy_visit_pressure,
+            visit_shortfall=self.policy_visit_shortfall,
+        )
 
 
 @lru_cache

@@ -1,6 +1,7 @@
 """Solicitudes de reprogramación en Supabase: alta, estados e historial.
 
-Esquema: supabase/migrations/20261204000009_restructuring_requests.sql.
+Esquema: supabase/migrations/20261204000009_restructuring_requests.sql y
+20261204000010_restructuring_zone.sql (zona del negocio).
 
 Entrevista con el experto financiero: se reprograma solo si el cliente lo solicita, con
 una nueva evaluación; el asesor ofrece la simulación, el cliente acepta o rechaza y, si
@@ -72,6 +73,7 @@ class NewRestructuringRequest:
     client_requested: bool
     overindebtedness_checked: bool = False
     note: str | None = None
+    zone_id: str | None = None  # zona del negocio; la API la exige (null en las antiguas)
 
 
 @dataclass(frozen=True)
@@ -105,6 +107,9 @@ class StoredRestructuringRequest:
     status: RestructuringStatus
     contract_number: str | None
     contract: JsonObject | None
+    zone_id: str | None = None
+    zone_name: str | None = None
+    zone_region: str | None = None  # región de la zona (para el gerente regional)
     history: list[RestructuringChange] = field(default_factory=list)
 
 
@@ -136,34 +141,32 @@ def allowed_actions(current: RestructuringStatus) -> list[RestructuringAction]:
 
 _INSERT = """
 insert into public.restructuring_requests (
-  id, advisor_id, request, chosen_option, client_requested, overindebtedness_checked
+  id, advisor_id, request, chosen_option, client_requested, overindebtedness_checked, zone_id
 )
-values (%s, %s, %s, %s, %s, %s)
+values (%s, %s, %s, %s, %s, %s, %s)
 """
 
-_SELECT = """
-select id, advisor_id, created_at, request, chosen_option, client_requested,
-       overindebtedness_checked, status, contract_number, contract
-from public.restructuring_requests
-where id = %s
+# La zona y su región salen del catálogo de Supabase (left join: las antiguas no tienen).
+_COLUMNS = """
+select r.id, r.advisor_id, r.created_at, r.request, r.chosen_option, r.client_requested,
+       r.overindebtedness_checked, r.status, r.contract_number, r.contract,
+       r.zone_id, z.name, z.region
+from public.restructuring_requests r
+left join public.zones z on z.id = r.zone_id
 """
 
-_LIST_ALL = """
-select id, advisor_id, created_at, request, chosen_option, client_requested,
-       overindebtedness_checked, status, contract_number, contract
-from public.restructuring_requests
-order by created_at desc, id
-limit %s
-"""
+_SELECT = _COLUMNS + "where r.id = %s"
 
-_LIST_OWN = """
-select id, advisor_id, created_at, request, chosen_option, client_requested,
-       overindebtedness_checked, status, contract_number, contract
-from public.restructuring_requests
-where advisor_id = %s
-order by created_at desc, id
-limit %s
+# Asesor: `advisor_id`; gerente regional: `region`; gerente de negocios: ninguno.
+_LIST = (
+    _COLUMNS
+    + """
+where (%(advisor_id)s::uuid is null or r.advisor_id = %(advisor_id)s::uuid)
+  and (%(region)s::text is null or z.region = %(region)s::text)
+order by r.created_at desc, r.id
+limit %(limit)s
 """
+)
 
 _SELECT_FOR_UPDATE = "select status from public.restructuring_requests where id = %s for update"
 
@@ -202,6 +205,7 @@ def insert_request(conn: Connection, r: NewRestructuringRequest) -> None:
                 Jsonb(r.chosen_option),
                 r.client_requested,
                 r.overindebtedness_checked,
+                r.zone_id,
             ),
         )
         conn.execute(_INSERT_HISTORY, (r.id, None, "requested", r.advisor_id, r.note))
@@ -222,13 +226,15 @@ def fetch_request(conn: Connection, request_id: UUID) -> StoredRestructuringRequ
 
 
 def list_requests(
-    conn: Connection, advisor_id: UUID | None, limit: int
+    conn: Connection, advisor_id: UUID | None, limit: int, region: str | None = None
 ) -> list[StoredRestructuringRequest]:
-    """Las más recientes (sin historial): de un asesor, o todas si `advisor_id` es None."""
-    if advisor_id is None:
-        rows = conn.execute(_LIST_ALL, (limit,)).fetchall()
-    else:
-        rows = conn.execute(_LIST_OWN, (advisor_id, limit)).fetchall()
+    """Las más recientes (sin historial).
+
+    De un asesor si hay `advisor_id`; solo las de zonas de `region` si hay región (gerente
+    regional); todas si no hay ninguno de los dos.
+    """
+    params = {"advisor_id": advisor_id, "region": region, "limit": limit}
+    rows = conn.execute(_LIST, params).fetchall()
     return [StoredRestructuringRequest(*row) for row in rows]
 
 
@@ -274,7 +280,9 @@ class RestructuringStore(Protocol):
 
     def get(self, request_id: UUID) -> StoredRestructuringRequest: ...
 
-    def recent(self, advisor_id: UUID | None, limit: int) -> list[StoredRestructuringRequest]: ...
+    def recent(
+        self, advisor_id: UUID | None, limit: int, region: str | None = None
+    ) -> list[StoredRestructuringRequest]: ...
 
     def change(
         self,
@@ -312,9 +320,11 @@ class PoolRestructuringStore:
         with self._connection() as conn:
             return fetch_request(conn, request_id)
 
-    def recent(self, advisor_id: UUID | None, limit: int) -> list[StoredRestructuringRequest]:
+    def recent(
+        self, advisor_id: UUID | None, limit: int, region: str | None = None
+    ) -> list[StoredRestructuringRequest]:
         with self._connection() as conn:
-            return list_requests(conn, advisor_id, limit)
+            return list_requests(conn, advisor_id, limit, region)
 
     def change(
         self,

@@ -19,6 +19,8 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [Semáforo en el historial de evaluaciones](#2026-12-04-semáforo-en-el-historial-de-evaluaciones) | Nuevo (frontend ya adaptado) |
+| 04/12/2026 | [Reprogramación: zona del negocio, gerente regional y enlace directo](#2026-12-04-reprogramación-zona-del-negocio-gerente-regional-y-enlace-directo) | **Acción requerida** (frontend ya adaptado) |
 | 04/12/2026 | [Solicitudes de reprogramación: del pedido del cliente al contrato nuevo](#2026-12-04-solicitudes-de-reprogramación-del-pedido-del-cliente-al-contrato-nuevo) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Centrales de riesgo, eventos esperados y vista simple del asesor](#2026-12-04-centrales-de-riesgo-eventos-esperados-y-vista-simple-del-asesor) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Campañas, meta en soles y cobranza prioritaria en la planificación](#2026-12-04-campañas-meta-en-soles-y-cobranza-prioritaria-en-la-planificación) | Nuevo (frontend ya adaptado) |
@@ -44,6 +46,27 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 ---
 
+
+## 2026-12-04: Semáforo en el historial de evaluaciones
+
+**Nuevo: el frontend ya está adaptado** (`src/features/home/advisorStats.ts`, `RecentEvaluations.tsx`). Cada fila de `GET /evaluations` (y el `summary` de `GET /evaluations/{id}`) trae `light`: `green`, `amber` o `red` según `p_late_weighted`, con los umbrales de la API; `null` si no hay probabilidad de atraso. Como antes, sin la central de riesgos ni la alerta temprana (esas solo están en el `summary` de `POST /schedules`).
+
+- Los umbrales (0.15 y 0.40 por defecto) son supuestos sin validar con la Caja y ahora se configuran en el backend (`POLICY_AMBER_P_LATE`, `POLICY_RED_P_LATE`; ver [supuestos-a-validar.md](supuestos-a-validar.md)). Por eso el frontend ya no los repite: usa `light` y solo cae a 0.15 / 0.40 si una API anterior no lo manda.
+- Lo mismo vale para el piso de la meta en campaña y los cortes de cobranza de `/planning`: la forma de las respuestas no cambia, pero los valores pueden ser otros si el backend los configura. No fijar 0.8 ni 0.7 en la interfaz.
+
+## 2026-12-04: Reprogramación: zona del negocio, gerente regional y enlace directo
+
+**Acción requerida: el frontend ya está adaptado** (`src/features/restructuring/`, `src/features/home/FollowUp.tsx`, `src/App.tsx`). Hasta ahora las solicitudes de reprogramación no guardaban la zona y el gerente regional veía todas. Migración `20261204000010_restructuring_zone` (columna `restructuring_requests.zone_id`, referencia a `zones`).
+
+| Endpoint | Qué cambia |
+| --- | --- |
+| `POST /restructuring/requests` | Campo nuevo **obligatorio** `zone_id` (id de `/catalogs/zones`). Sin él, con un formato inválido o con una zona que no está en el catálogo → 422 |
+| `GET /restructuring/requests` | Mismo alcance que `GET /evaluations`: asesor, las suyas; gerente de negocios, todas; **gerente regional, solo las de zonas de su región**. La respuesta trae `region` (la región a la que se limitó; `null` si no se limitó) |
+| `GET /restructuring/requests/{id}` y `POST …/{id}/status` | La de otro asesor o, para el gerente regional, la de otra región → 404 |
+
+- `RestructuringRequestSummary` (y por eso `RestructuringRequestDetail`) trae `zone_id`, `zone_name` y `region`. Son `null` solo en las solicitudes registradas antes de este cambio: esas las ven su asesor y el gerente de negocios, pero ningún gerente regional.
+- En la interfaz: selector **Zona del negocio** (con `SelectField` y `GET /catalogs/zones`) en el primer paso; sin zona no se puede simular ni registrar. La zona aparece en la lista de solicitudes recientes y en el seguimiento. La vista de reprogramación muestra el aviso "Viendo solo …" al gerente regional, como el historial.
+- **Enlace directo:** la solicitud abierta queda en la URL como `?restructuring=<id>` (como `?evaluation=<id>` en el historial). Al abrir la app con ese parámetro se entra al módulo de reprogramación con esa solicitud y su seguimiento (o su contrato); al elegir una solicitud de la lista, la URL cambia; y en el inicio del asesor, tocar una reprogramación pendiente abre esa solicitud, no solo la lista.
 
 ## 2026-12-04: Solicitudes de reprogramación: del pedido del cliente al contrato nuevo
 

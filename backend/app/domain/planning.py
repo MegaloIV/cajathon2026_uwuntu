@@ -234,14 +234,22 @@ def lending_targets(
     threshold: float,
     campaigns: Sequence[Campaign],
     shares: Mapping[str, Mapping[str, float]],
+    floor: float = CAMPAIGN_FLOOR,
+    very_high: float = VERY_HIGH_RISK,
+    min_share: float = COMMERCIAL_SHARE,
 ) -> list[LendingTarget]:
     """La meta de cada fila de `plan_zones`, con la campaña de su zona y mes, en el mismo orden.
 
-    `shares` es campaña (id) -> zona -> participación de los giros de campaña.
+    `shares` es campaña (id) -> zona -> participación de los giros de campaña. `floor`,
+    `very_high` y `min_share` son los supuestos de arriba; la API los toma de la configuración.
     """
     return [
         campaign_target(
-            row.risk, threshold, zone_campaign(row.zone, int(row.month[5:7]), campaigns, shares)
+            row.risk,
+            threshold,
+            zone_campaign(row.zone, int(row.month[5:7]), campaigns, shares, min_share),
+            floor,
+            very_high,
         )
         for row in rows
     ]

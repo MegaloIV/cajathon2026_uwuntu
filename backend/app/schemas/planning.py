@@ -18,7 +18,8 @@ class PlanningRow(OutputModel):
         ge=0,
         le=2,
         description="1.0 = meta normal; 0.2 = bajar la meta al 20 %. En un mes de campaña "
-        "comercial de la zona no baja de 0.8, salvo riesgo climático muy alto (0.7 o más)",
+        "comercial de la zona no baja de 0.8, salvo riesgo climático muy alto (0.7 o más); "
+        "ambos son supuestos por defecto (POLICY_CAMPAIGN_FLOOR, POLICY_VERY_HIGH_RISK)",
     )
     collection_weight: Probability = Field(
         description="Parte del esfuerzo del asesor para cobranza"

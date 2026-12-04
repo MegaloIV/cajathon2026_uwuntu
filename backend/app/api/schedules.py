@@ -24,6 +24,7 @@ from app.api.deps import (
     EngineCacheDep,
     EvaluationStoreDep,
     ParametersDep,
+    PolicyDep,
     RainConfirmationsDep,
     ReportCacheDep,
     ZoneActivityDep,
@@ -106,6 +107,7 @@ def calculate_schedules(
     ctx: ContextDep,
     enfen: EnfenDep,
     p: ParametersDep,
+    policy: PolicyDep,
     data_notices: DataNoticesDep,
     rain: RainConfirmationsDep,
     evaluations: EvaluationStoreDep,
@@ -130,7 +132,7 @@ def calculate_schedules(
     try:
         request = payload.to_domain()
         assessment = assess(
-            payload, _cached_schedules(engine_cache, request, enfen_status, version, ctx, p)
+            payload, _cached_schedules(engine_cache, request, enfen_status, version, ctx, p), policy
         )
         result = assessment.result
         cycle = _cycle(request, ctx)

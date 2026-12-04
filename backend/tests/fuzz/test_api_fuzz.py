@@ -123,6 +123,8 @@ def _repair(body: dict[str, Any]) -> None:
         body["business_type"] = _pick(body["business_type"], BUSINESS_TYPES)
     if "zone" in body:
         body["zone"] = _pick(body["zone"], ZONES)
+    if "zone_id" in body:  # zona del negocio de la solicitud de reprogramación
+        body["zone_id"] = _pick(body["zone_id"], ZONES)
     if isinstance(body.get("zones"), list):
         body["zones"] = sorted({_pick(z, ZONES) for z in body["zones"]})
     if isinstance(body.get("profile"), dict):

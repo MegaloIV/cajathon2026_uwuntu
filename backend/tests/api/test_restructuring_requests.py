@@ -1,4 +1,4 @@
-"""Solicitudes de reprogramación: nueva evaluación, estados, propiedad y contrato nuevo.
+"""Solicitudes de reprogramación: nueva evaluación, estados, alcance y contrato nuevo.
 
 Con una base en memoria (siempre) y contra un Postgres desechable con `--db-url`.
 """
@@ -16,6 +16,7 @@ from app.api.auth import CurrentUser, current_user
 from app.api.deps import get_restructuring_store
 from app.api.restructuring import NO_DATABASE
 from app.config import Settings
+from app.datasets.context import load_data
 from app.db import restructuring as db
 from app.db.restructuring import (
     Contract,
@@ -33,15 +34,25 @@ BASE = "/api/v1/restructuring"
 ADVISOR = CurrentUser(id=uuid4(), role="asesor")
 OTHER_ADVISOR = CurrentUser(id=uuid4(), role="asesor")
 MANAGER = CurrentUser(id=uuid4(), role="gerente")
+NORTH = "La Libertad"
+ZONE = "el_porvenir"  # de La Libertad
+LIMA_ZONE = "trujillo_cercado"  # en estos tests, de la región "Lima" (como en la base)
+NORTH_MANAGER = CurrentUser(id=uuid4(), role="gerente", region=NORTH)
+LIMA_MANAGER = CurrentUser(id=uuid4(), role="gerente", region="Lima")
+# zona → (nombre, región), como el left join con `zones` en la base
+ZONES = {
+    z.id: (z.name, "Lima" if z.id == LIMA_ZONE else z.region) for z in load_data(NO_DATA_DIR).zones
+}
 
 
 class MemoryStore:
-    """Solicitudes en memoria con las mismas transiciones que la base."""
+    """Solicitudes en memoria con las mismas transiciones y alcance que la base."""
 
     def __init__(self) -> None:
         self.rows: dict[UUID, StoredRestructuringRequest] = {}
 
     def create(self, r: NewRestructuringRequest) -> StoredRestructuringRequest:
+        zone_name, zone_region = ZONES.get(r.zone_id or "", (None, None))
         self.rows[r.id] = StoredRestructuringRequest(
             id=r.id,
             advisor_id=r.advisor_id,
@@ -53,6 +64,9 @@ class MemoryStore:
             status="requested",
             contract_number=None,
             contract=None,
+            zone_id=r.zone_id,
+            zone_name=zone_name,
+            zone_region=zone_region,
             history=[
                 RestructuringChange(None, "requested", r.advisor_id, r.note, datetime.now(tz=UTC))
             ],
@@ -64,8 +78,15 @@ class MemoryStore:
             raise RestructuringNotFoundError(str(request_id))
         return self.rows[request_id]
 
-    def recent(self, advisor_id: UUID | None, limit: int) -> list[StoredRestructuringRequest]:
-        rows = [r for r in self.rows.values() if advisor_id is None or r.advisor_id == advisor_id]
+    def recent(
+        self, advisor_id: UUID | None, limit: int, region: str | None = None
+    ) -> list[StoredRestructuringRequest]:
+        rows = [
+            r
+            for r in self.rows.values()
+            if (advisor_id is None or r.advisor_id == advisor_id)
+            and (region is None or r.zone_region == region)
+        ]
         return sorted(rows, key=lambda r: r.created_at, reverse=True)[:limit]
 
     def change(
@@ -134,8 +155,18 @@ def evaluation() -> dict[str, object]:
     }
 
 
+def _body(evaluation: dict, **changes) -> dict:
+    body = {
+        "client_requested": True,
+        "zone_id": ZONE,
+        "evaluation": evaluation,
+        "chosen_kind": "reschedule",
+    }
+    return {**body, **changes}
+
+
 def _create(client: TestClient, evaluation: dict, **changes) -> dict:
-    body = {"client_requested": True, "evaluation": evaluation, "chosen_kind": "reschedule"}
+    body = _body(evaluation)
     response = client.post(f"{BASE}/requests", json={**body, **changes})
     assert response.status_code == 201, response.text
     return response.json()
@@ -196,9 +227,8 @@ def test_evaluation_works_without_database(client, evaluation):
 
 
 def test_requests_without_database_return_503(client, evaluation):
-    body = {"client_requested": True, "evaluation": evaluation, "chosen_kind": "reschedule"}
     responses = [
-        client.post(f"{BASE}/requests", json=body),
+        client.post(f"{BASE}/requests", json=_body(evaluation)),
         client.get(f"{BASE}/requests"),
         client.get(f"{BASE}/requests/{uuid4()}"),
         client.post(f"{BASE}/requests/{uuid4()}/status", json={"action": "offer"}),
@@ -210,7 +240,8 @@ def test_requests_without_database_return_503(client, evaluation):
 
 @pytest.mark.parametrize("client_requested", [False, None, "true", 1])
 def test_client_requested_is_mandatory(store_client, store, evaluation, client_requested):
-    body = {"evaluation": evaluation, "chosen_kind": "reschedule"}
+    body = _body(evaluation)
+    del body["client_requested"]
     if client_requested is not None:
         body["client_requested"] = client_requested
     response = store_client.post(f"{BASE}/requests", json=body)
@@ -229,13 +260,26 @@ def test_create_stores_evaluation_and_chosen_option(store_client, store, evaluat
     assert [(h["from_status"], h["to_status"]) for h in data["history"]] == [(None, "requested")]
     stored = store.rows[UUID(data["id"])]
     assert stored.client_requested is True
+    assert stored.zone_id == ZONE
     assert {o["kind"] for o in stored.request["options"]} == {"reschedule", "refinance"}
+    assert (data["zone_id"], data["zone_name"], data["region"]) == (ZONE, "El Porvenir", NORTH)
+
+
+@pytest.mark.parametrize("zone_id", [None, "", "zona_que_no_existe", "El Porvenir"])
+def test_zone_is_mandatory_and_must_exist(store_client, store, evaluation, zone_id):
+    body = _body(evaluation)
+    if zone_id is None:
+        del body["zone_id"]
+    else:
+        body["zone_id"] = zone_id
+    response = store_client.post(f"{BASE}/requests", json=body)
+    assert response.status_code == 422
+    assert store.rows == {}
 
 
 def test_unavailable_option_returns_422(store_client, store, evaluation):
     evaluation["profile"]["fixed_expenses"] = 5000  # saldo neto negativo: no puede pagar
-    body = {"client_requested": True, "evaluation": evaluation, "chosen_kind": "reschedule"}
-    response = store_client.post(f"{BASE}/requests", json=body)
+    response = store_client.post(f"{BASE}/requests", json=_body(evaluation))
     assert response.status_code == 422
     assert "no aplica reprogramación" in response.json()["detail"]
     assert store.rows == {}
@@ -344,6 +388,45 @@ def test_manager_sees_and_moves_every_request(store, evaluation):
     assert listed[0]["status"] == "offered"
 
 
+def test_regional_manager_sees_only_requests_of_their_region(store, evaluation):
+    with _client(store, ADVISOR) as mine:
+        north_id = _create(mine, evaluation)["id"]
+        lima_id = _create(mine, evaluation, zone_id=LIMA_ZONE)["id"]
+    with _client(store, NORTH_MANAGER) as north:
+        assert north.get(f"{BASE}/requests/{north_id}").status_code == 200
+        assert north.get(f"{BASE}/requests/{lima_id}").status_code == 404
+        assert _act(north, lima_id, "offer").status_code == 404
+        assert _act(north, north_id, "offer").status_code == 200
+        listed = north.get(f"{BASE}/requests").json()
+    assert [r["id"] for r in listed["requests"]] == [north_id]
+    assert listed["region"] == NORTH
+    assert store.rows[UUID(lima_id)].status == "requested"
+    with _client(store, LIMA_MANAGER) as lima:
+        assert lima.get(f"{BASE}/requests/{lima_id}").json()["zone_name"] == "Trujillo (cercado)"
+        assert [r["id"] for r in lima.get(f"{BASE}/requests").json()["requests"]] == [lima_id]
+    with _client(store, MANAGER) as manager:
+        listed = manager.get(f"{BASE}/requests").json()
+    assert {r["id"] for r in listed["requests"]} == {north_id, lima_id}
+    assert listed["region"] is None
+
+
+def test_regional_manager_does_not_see_requests_without_zone(store, evaluation):
+    """Las solicitudes anteriores a la zona: solo su asesor y el gerente de negocios."""
+    with _client(store, ADVISOR) as mine:
+        request_id = _create(mine, evaluation)["id"]
+    old = store.rows[UUID(request_id)]
+    store.rows[old.id] = StoredRestructuringRequest(
+        **{**old.__dict__, "zone_id": None, "zone_name": None, "zone_region": None}
+    )
+    with _client(store, NORTH_MANAGER) as north:
+        assert north.get(f"{BASE}/requests/{request_id}").status_code == 404
+        assert north.get(f"{BASE}/requests").json()["requests"] == []
+    with _client(store, MANAGER) as manager:
+        assert manager.get(f"{BASE}/requests/{request_id}").json()["zone_id"] is None
+    with _client(store, ADVISOR) as mine:
+        assert mine.get(f"{BASE}/requests/{request_id}").status_code == 200
+
+
 def test_list_is_most_recent_first_and_limited(store_client, evaluation):
     ids = [_create(store_client, evaluation)["id"] for _ in range(3)]
     listed = store_client.get(f"{BASE}/requests", params={"limit": 2}).json()["requests"]
@@ -379,6 +462,10 @@ def pg_url(request: pytest.FixtureRequest) -> str:
         pytest.fail("--db-url apunta a Supabase: los tests vacían tablas, usar un Postgres local")
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute("truncate public.restructuring_requests restart identity cascade")
+        conn.execute(
+            "insert into public.zones (id, name, province, region) values "
+            "('el_porvenir', 'El Porvenir', 'Trujillo', 'La Libertad') on conflict (id) do nothing"
+        )
     return url
 
 
@@ -403,10 +490,30 @@ def test_end_to_end_with_postgres(pg_url, evaluation):
     assert confirmed["contract"]["contract_number"].startswith("RF-")
     assert confirmed["contract"]["amount"] == 9000
     assert detail == confirmed
+    assert (detail["zone_id"], detail["zone_name"], detail["region"]) == (
+        ZONE,
+        "El Porvenir",
+        NORTH,
+    )
     assert [r["id"] for r in listed] == [request_id]
     with psycopg.connect(pg_url) as conn:
         row = conn.execute(
-            "select status, overindebtedness_checked, contract_number, confirmed_at is not null "
-            "from public.restructuring_requests"
+            "select status, overindebtedness_checked, contract_number, confirmed_at is not null, "
+            "zone_id from public.restructuring_requests"
         ).fetchone()
-    assert row == ("confirmed", True, confirmed["contract_number"], True)
+    assert row == ("confirmed", True, confirmed["contract_number"], True, ZONE)
+
+
+def test_zone_missing_in_supabase_returns_422_with_postgres(pg_url, evaluation):
+    """La zona está en el catálogo de la API pero no en `zones` de Supabase."""
+    settings = Settings(
+        _env_file=None,  # pyright: ignore[reportCallIssue]
+        database_url=pg_url,
+        offline_mode=False,
+        data_dir=NO_DATA_DIR,
+        auth_required=False,
+    )
+    with TestClient(create_app(settings)) as c:
+        response = c.post(f"{BASE}/requests", json=_body(evaluation, zone_id="la_esperanza"))
+    assert response.status_code == 422
+    assert "catálogo de Supabase" in response.json()["detail"]

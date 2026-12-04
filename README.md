@@ -153,8 +153,8 @@ Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, qui�
 | `POST` | `/evaluations/{evaluation_id}/plan-b` | Registra `offer` (el asesor envía la simulación), `accept`/`reject` (decide el cliente), `confirm` (el asesor, tras revisar sobreendeudamiento) o `revert` (el cliente ya no quiere el plan B confirmado y vuelve el cronograma original). Transición inválida → 409; evaluación no guardada → 404; sin base → 503 |
 | `POST` | `/restructuring/simulation` | Créditos que ya existen: compara reprogramar (`reschedule`) y refinanciar (`refinance`), para el cliente y para la Caja. Solo simula |
 | `POST` | `/restructuring/evaluation` | Nueva evaluación de un cliente que pide reprogramar: la cuota pagable sale del flujo de caja (perfil) y se comparan las opciones. No guarda nada |
-| `GET` · `POST` | `/restructuring/requests` | Solicitudes de reprogramación: lista reciente (asesor: las suyas; gerente: todas) y alta con la opción elegida. Exige `client_requested: true` (si no, 422). Sin base → 503 |
-| `GET` | `/restructuring/requests/{request_id}` | Detalle: evaluación, opción elegida, acciones posibles, historial y contrato nuevo. Ajena → 404 |
+| `GET` · `POST` | `/restructuring/requests` | Solicitudes de reprogramación: lista reciente (asesor: las suyas; gerente: todas; gerente regional: las de zonas de su región) y alta con la opción elegida. Exige `client_requested: true` y `zone_id` del catálogo (si no, 422). Sin base → 503 |
+| `GET` | `/restructuring/requests/{request_id}` | Detalle: zona, evaluación, opción elegida, acciones posibles, historial y contrato nuevo. Ajena (o de otra región, para el gerente regional) → 404 |
 | `POST` | `/restructuring/requests/{request_id}/status` | `offer`, `accept`/`reject`, `confirm` (exige `overindebtedness_checked: true` y emite el contrato nuevo). Transición inválida → 409 |
 | `POST` | `/portfolio/simulation` | Cartera sintética: fijo vs estacional vs estacional + plan B (atraso, refinanciaciones evitadas y VP) |
 | `GET` | `/planning/zones` | **Gerentes regionales:** riesgo climático por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y de cobranza. Considera las campañas comerciales (`campaign`, `target_reason`) y da la meta en soles (`suggested_lending_target`). Acepta `start`, `months` y `zone` |
@@ -422,6 +422,7 @@ TOTAL_COST_CAP=0.05            # costo extra máximo para el cliente vs cuota fi
 ```
 
 > Los valores de `LATE_EPSILON`, `SURPLUS_ALPHA`, `CAPACITY_BETA`, `ZONE_ALERT_THRESHOLD` y `TOTAL_COST_CAP` son **supuestos** hasta que la Caja los defina.
+> Los umbrales de negocio (semáforo del asesor, piso de la meta en campaña, cortes de cobranza) también: variables `POLICY_*`, detalle en [`docs/supuestos-a-validar.md`](docs/supuestos-a-validar.md).
 
 ---
 
@@ -454,6 +455,7 @@ Cada respuesta cambia lo que construimos. Mientras no lleguen, trabajamos con el
 | 10 | En los meses del **valle**, ¿se puede no cobrar nada o solo el interés aunque haya algo de ingreso? | Cuota mínima (`CAPACITY_BETA`) salvo en los meses sin ingreso |
 | 11 | ¿El sistema de la Caja admite **cuotas con períodos distintos** (20, 40, 60 días)? | Cuotas mensuales de monto variable |
 | 12 | ¿Qué espera ver el **comité** para aprobar un cronograma no uniforme? | Características → perfil y fuentes → fase del ciclo → cuota máxima por mes → comparación con la cuota fija |
+| 13 | ¿Qué **umbrales** usa la Caja para el semáforo del asesor, la meta de colocación en campaña y la cobranza preventiva? | Los propusimos nosotros, sin validar: 7 umbrales configurables (`POLICY_*`), cada uno con su pregunta concreta en [`docs/supuestos-a-validar.md`](docs/supuestos-a-validar.md) |
 
 Otras dependencias:
 - Internet en el hub para ENFEN y LLM → hay **respaldo con datos guardados** (`OFFLINE_MODE`).

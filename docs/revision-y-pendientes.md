@@ -188,7 +188,13 @@ User** marcado.
    meses buenos"*). Es el supuesto del que depende todo lo de la sección 3, y contradice lo que
    advirtió el mentor: *"el cliente como vio mucha liquidez se fue de viaje"*. Vale decirlo en la
    presentación antes de que lo pregunten.
-6. **Convención de commits.** `fa3a81a feat(motor): Cambios Varios` no cumple
+6. **Umbrales de negocio sin validar** *(04/12/2026)*. El semáforo del asesor (0.15 / 0.40 de
+   P(atraso)), el piso de la meta en campaña (0.8), el riesgo que lo anula (0.7), el peso mínimo
+   de los giros de campaña (25 %) y los cortes de cobranza (80 % del excedente, 20 % de no
+   alcanzar) son supuestos del equipo. Quedaron en un solo lugar y configurables (`POLICY_*`):
+   tabla, motivo de cada valor y pregunta para la Caja en
+   [supuestos-a-validar.md](supuestos-a-validar.md).
+7. **Convención de commits.** `fa3a81a feat(motor): Cambios Varios` no cumple
    [AGENTS.md](../AGENTS.md): la descripción va en minúsculas, en imperativo y dice qué cambió. Ese
    commit además mezcló un cambio de métrica, reescritura de tests y documentación, y por eso costó
    tanto rastrear qué se había roto.

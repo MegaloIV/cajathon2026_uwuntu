@@ -156,6 +156,46 @@ def test_list_filters_by_advisor_and_orders_most_recent_first(db):
     assert len(list_requests(db, None, 2)) == 2
 
 
+@pytest.fixture
+def zones(db):
+    """Dos zonas de regiones distintas en el catálogo de Supabase."""
+    db.execute(
+        "insert into public.zones (id, name, province, region) values "
+        "('el_porvenir', 'El Porvenir', 'Trujillo', 'La Libertad'), "
+        "('miraflores', 'Miraflores', 'Lima', 'Lima') on conflict (id) do nothing"
+    )
+
+
+def test_stores_zone_with_name_and_region(db, zones):
+    request_id = _saved(db, zone_id="el_porvenir")
+    stored = fetch_request(db, request_id)
+    assert (stored.zone_id, stored.zone_name, stored.zone_region) == (
+        "el_porvenir",
+        "El Porvenir",
+        "La Libertad",
+    )
+
+
+def test_old_requests_without_zone_have_no_region(db):
+    stored = fetch_request(db, _saved(db))
+    assert (stored.zone_id, stored.zone_name, stored.zone_region) == (None, None, None)
+
+
+def test_database_rejects_unknown_zone(db):
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        insert_request(db, _new(zone_id="zona_que_no_existe"))
+
+
+def test_list_filters_by_region(db, zones):
+    north = _saved(db, zone_id="el_porvenir")
+    lima = _saved(db, zone_id="miraflores")
+    without_zone = _saved(db)
+    assert [r.id for r in list_requests(db, None, 10, "La Libertad")] == [north]
+    assert [r.id for r in list_requests(db, None, 10, "Lima")] == [lima]
+    assert {r.id for r in list_requests(db, None, 10)} == {north, lima, without_zone}
+    assert list_requests(db, None, 10, "Piura") == []
+
+
 def test_advisor_sees_only_own_requests_and_history(db):
     mine, other = uuid4(), uuid4()
     db.execute("insert into auth.users (id) values (%s), (%s)", (mine, other))

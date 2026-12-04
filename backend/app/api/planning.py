@@ -13,6 +13,7 @@ from app.api.deps import (
     DataNoticesDep,
     EnfenDep,
     ParametersDep,
+    PolicyDep,
     PortfolioDep,
     PortfolioNoticesDep,
     RainConfirmationsDep,
@@ -72,6 +73,7 @@ def plan_zones(
     ctx: ContextDep,
     enfen: EnfenDep,
     p: ParametersDep,
+    policy: PolicyDep,
     data_notices: DataNoticesDep,
     portfolio_notices: PortfolioNoticesDep,
     rain: RainConfirmationsDep,
@@ -89,7 +91,8 @@ def plan_zones(
     Usa la cartera vigente y el estado ENFEN actual. Las fórmulas de metas y cobranza
     son supuestos a calibrar con la Caja. En un mes de campaña comercial (Navidad, Fiestas
     Patrias, Día de la Madre, campaña escolar) de una zona con giros de campaña, la meta no
-    baja de 0.8 salvo riesgo climático muy alto; `target_reason` dice por qué. La meta en
+    baja de un piso (0.8 por defecto, `POLICY_CAMPAIGN_FLOOR`) salvo riesgo climático muy
+    alto; `target_reason` dice por qué. La meta en
     soles parte de la colocación media mensual de la zona en la cartera.
     `rain_confirmations` agrega, por zona, la lluvia de la temporada frente a lo normal
     (CHIRPS): es informativa y no cambia `risk` ni las metas.
@@ -105,7 +108,13 @@ def plan_zones(
     year, month = (int(x) for x in start.split("-"))
     rows = plan(loans, current_status, ctx, p, date(year, month, 1), months)
     targets = lending_targets(
-        rows, p.zone_alert_threshold, PERU_CAMPAIGNS, _shares(portfolio, catalog, activity)
+        rows,
+        p.zone_alert_threshold,
+        PERU_CAMPAIGNS,
+        _shares(portfolio, catalog, activity),
+        floor=policy.campaign_floor,
+        very_high=policy.very_high_risk,
+        min_share=policy.campaign_min_share,
     )
     base = monthly_lending_base(portfolio)
     rain_day = datetime.now(tz=_LIMA).date()
@@ -162,6 +171,7 @@ def collection_priorities(
     ctx: ContextDep,
     enfen: EnfenDep,
     p: ParametersDep,
+    policy: PolicyDep,
     portfolio_notices: PortfolioNoticesDep,
     catalog: CatalogDep,
     user: CurrentUserDep,
@@ -184,7 +194,16 @@ def collection_priorities(
     month = month or _current_month()
     first_day = date(int(month[:4]), int(month[5:7]), 1)
     current_status = enfen.current().status
-    items = prioritize_collection(portfolio, zone_id, first_day, current_status, ctx, p)
+    items = prioritize_collection(
+        portfolio,
+        zone_id,
+        first_day,
+        current_status,
+        ctx,
+        p,
+        visit_pressure=policy.visit_pressure,
+        visit_shortfall=policy.visit_shortfall,
+    )
     return CollectionResponse(
         zone=zone_id,
         month=month,

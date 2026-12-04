@@ -11,7 +11,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.common import InputModel, OutputModel, Probability
-from app.schemas.schedules import ScheduleRequest, SchedulesResponse
+from app.schemas.schedules import ScheduleRequest, SchedulesResponse, TrafficLight
 
 PlanBStatus = Literal["not_offered", "offered", "accepted", "rejected", "confirmed", "reverted"]
 PlanBAction = Literal["offer", "accept", "reject", "confirm", "revert"]
@@ -87,6 +87,11 @@ class EvaluationSummaryModel(OutputModel):
     )
     p_late_weighted: Probability | None = Field(
         description="Probabilidad de atraso ponderada del cronograma recomendado"
+    )
+    light: TrafficLight | None = Field(
+        description="Semáforo por p_late_weighted con los umbrales de la API (POLICY_AMBER_P_LATE "
+        "y POLICY_RED_P_LATE): sin el récord ni la alerta temprana, que solo están en el "
+        "detalle; null si no hay probabilidad de atraso"
     )
     plan_b_status: PlanBStatus
     has_plan_b_offer: bool

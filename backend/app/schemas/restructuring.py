@@ -10,6 +10,7 @@ from app.domain.contract import GraceType, RestructuringKind, RestructuringOptio
 from app.domain.restructuring import RepaymentCapacity
 from app.schemas.common import (
     MAX_TERM_MONTHS,
+    CatalogId,
     InputModel,
     Integer,
     Month,
@@ -170,6 +171,11 @@ class RestructuringRequestCreate(InputModel):
         description="El cliente pidió la reprogramación: obligatorio y siempre true (nunca de "
         "oficio)"
     )
+    zone_id: CatalogId = Field(
+        description="Zona del negocio (id de `/catalogs`): obligatoria; define qué gerente "
+        "regional ve la solicitud",
+        examples=["el_porvenir"],
+    )
     overindebtedness_checked: bool = Field(
         default=False,
         description="El asesor ya revisó la central de riesgos (también se pide al confirmar)",
@@ -302,6 +308,11 @@ class RestructuringRequestSummary(OutputModel):
     id: UUID
     advisor_id: UUID | None
     created_at: datetime
+    zone_id: str | None = Field(
+        description="Zona del negocio; null solo en las solicitudes anteriores al 04/12/2026"
+    )
+    zone_name: str | None = Field(description="Nombre de la zona; null si no tiene zona")
+    region: str | None = Field(description="Región de la zona; null si no tiene zona")
     status: RestructuringStatus
     kind: RestructuringKind
     regular_installment: Soles
@@ -311,7 +322,12 @@ class RestructuringRequestSummary(OutputModel):
 
 class RestructuringRequestList(OutputModel):
     requests: list[RestructuringRequestSummary] = Field(
-        description="Las más recientes primero (asesor: las suyas; gerente: todas)"
+        description="Las más recientes primero (asesor: las suyas; gerente: todas; gerente "
+        "regional: las de zonas de su región)"
+    )
+    region: str | None = Field(
+        default=None,
+        description="Región a la que se limitó la lista (gerente regional); null si no se limitó",
     )
 
 

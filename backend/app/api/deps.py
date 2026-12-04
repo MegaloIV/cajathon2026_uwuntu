@@ -6,7 +6,7 @@ from fastapi import Depends, Request
 
 from app.api.cache import ResultCache
 from app.api.portfolio_service import PortfolioService
-from app.config import Settings, get_settings
+from app.config import BusinessPolicy, Settings, get_settings
 from app.datasets.context import LoadedData
 from app.datasets.enfen_status import EnfenStore
 from app.datasets.zone_activity import ZoneActivity
@@ -99,6 +99,11 @@ def get_parameters(settings: Annotated[Settings, Depends(get_settings)]) -> Para
     return parameters_from(settings)
 
 
+def get_policy(settings: Annotated[Settings, Depends(get_settings)]) -> BusinessPolicy:
+    """Umbrales de negocio (POLICY_*, docs/supuestos-a-validar.md)."""
+    return settings.policy
+
+
 ContextDep = Annotated[DataContext, Depends(get_context)]
 EnfenDep = Annotated[EnfenStore, Depends(get_enfen)]
 CatalogDep = Annotated[LoadedData, Depends(get_catalog)]
@@ -111,5 +116,6 @@ ReportCacheDep = Annotated[ResultCache[CommitteeReportResponse], Depends(get_rep
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]
 ParametersDep = Annotated[Parameters, Depends(get_parameters)]
+PolicyDep = Annotated[BusinessPolicy, Depends(get_policy)]
 EvaluationStoreDep = Annotated[EvaluationStore | None, Depends(get_evaluation_store)]
 RestructuringStoreDep = Annotated[RestructuringStore | None, Depends(get_restructuring_store)]

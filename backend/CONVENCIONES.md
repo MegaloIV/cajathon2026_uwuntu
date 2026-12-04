@@ -124,6 +124,7 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
   | semáforo (verde, ámbar, rojo), otorgar / con cuidado / derivar a comité | `light` (`green`, `amber`, `red`), `decision` (`grant`, `grant_with_care`, `refer_to_committee`) |
   | historial de evaluaciones, cronograma recomendado, región del gerente regional | `evaluations` (`GET /evaluations`), `recommended_kind`, `region` |
   | campaña comercial, meta de colocación, cobranza prioritaria, probabilidad de que la cuota no alcance | `campaign`, `lending_target`, `collection`, `p_shortfall` |
+  | umbrales de negocio (supuestos configurables) | `policy` (`BusinessPolicy`, variables `POLICY_*`) |
   | esquema Pydantic de entrada / salida | `…Request` / `…Response`, o `…Model` si es una pieza (`ScheduleModel`) |
 
   Palabra nueva: se agrega aquí en el mismo commit. Los ámbitos de los commits (`motor`, `datos`, `agente`) siguen en español: son vocabulario del equipo, no código.

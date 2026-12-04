@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
+from app.domain import collection, planning
 
 
 def _settings(**values: object) -> Settings:
@@ -153,3 +154,47 @@ def test_frontend_origin_is_normalized(value, expected):
 def test_invalid_frontend_origin_is_rejected(value):
     with pytest.raises(ValidationError, match="FRONTEND_ORIGIN"):
         _settings(frontend_origin=value)
+
+
+def test_policy_defaults_match_the_domain_constants():
+    """Los umbrales de negocio por defecto son los mismos que las constantes del motor."""
+    policy = _settings().policy
+    assert (policy.amber_p_late, policy.red_p_late) == (0.15, 0.40)
+    assert policy.campaign_floor == planning.CAMPAIGN_FLOOR
+    assert policy.very_high_risk == planning.VERY_HIGH_RISK
+    assert policy.campaign_min_share == planning.COMMERCIAL_SHARE
+    assert policy.visit_pressure == collection.VISIT_PRESSURE
+    assert policy.visit_shortfall == collection.VISIT_SHORTFALL
+
+
+def test_policy_is_read_from_environment(monkeypatch):
+    monkeypatch.setenv("POLICY_RED_P_LATE", "0.5")
+    monkeypatch.setenv("POLICY_CAMPAIGN_FLOOR", "0.9")
+    policy = _settings().policy
+    assert (policy.red_p_late, policy.campaign_floor) == (0.5, 0.9)
+
+
+@pytest.mark.parametrize(("amber", "red"), [(0.4, 0.4), (0.5, 0.3)])
+def test_red_threshold_must_exceed_amber(amber, red):
+    with pytest.raises(ValidationError, match="POLICY_RED_P_LATE"):
+        _settings(policy_amber_p_late=amber, policy_red_p_late=red)
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"POLICY_RED_P_LATE": "0.10"},  # bajo el ámbar por defecto (0.15)
+        {"POLICY_AMBER_P_LATE": "0"},
+        {"POLICY_RED_P_LATE": "1"},
+        {"POLICY_CAMPAIGN_FLOOR": "1.2"},
+        {"POLICY_VERY_HIGH_RISK": "-0.1"},
+        {"POLICY_CAMPAIGN_MIN_SHARE": "0"},
+        {"POLICY_VISIT_PRESSURE": "1.5"},
+        {"POLICY_VISIT_SHORTFALL": "veinte"},
+    ],
+)
+def test_policy_environment_variables_are_validated(monkeypatch, env):
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        _settings()
