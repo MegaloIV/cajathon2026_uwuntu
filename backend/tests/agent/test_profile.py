@@ -31,7 +31,7 @@ def test_request_uses_configured_model_low_effort_and_structured_output():
     llm, messages = fake_llm()
     extract_profile(llm, CONVERSATION, None)
     call = messages.calls[0]
-    assert call["model"] == "claude-opus-5-5"
+    assert call["model"] == "claude-sonnet-5-5"
     assert call["output_config"] == {"effort": "low"}
     assert call["output_format"].__name__ == "ProfileExtraction"
 

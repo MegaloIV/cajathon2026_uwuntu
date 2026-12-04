@@ -38,7 +38,7 @@ class Settings(BaseSettings):
 
     # LLM
     llm_api_key: SecretStr | None = None
-    llm_model: str = Field(default="claude-opus-5-5", min_length=1)
+    llm_model: str = Field(default="claude-sonnet-5-5", min_length=1)
 
     # API
     frontend_origin: str = "http://localhost:5173"

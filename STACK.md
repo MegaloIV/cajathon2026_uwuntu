@@ -179,7 +179,7 @@ Solo si aparece un caso que Supabase y DuckDB no cubren. Antes, revisar las exte
 - **Fase 3 (si sobra tiempo):** PyMC, pero **nunca dentro de una petición**, porque el muestreo tarda minutos. Se ajusta con un script, se guardan los parámetros en `data/processed/` y la API solo los lee.
 
 ### 6.4 Agente LLM (`agent/`)
-- SDK `anthropic`, modelo **`claude-opus-5-5`** con esfuerzo `low`. Modelo y clave se leen de `.env` (`LLM_MODEL`, `LLM_API_KEY`).
+- SDK `anthropic`, modelo **`claude-sonnet-5-5`** con esfuerzo `low`. Modelo y clave se leen de `.env` (`LLM_MODEL`, `LLM_API_KEY`).
 - **Salida estructurada con Pydantic**: `client.messages.parse(..., output_format=ClientProfile)` devuelve el perfil ya validado. No se parsea JSON a mano.
 - **Timeout de unos 15 s.** Si falla o no hay internet: el frontend muestra el formulario manual del perfil y la explicación sale de una plantilla. **La demo no depende del LLM.**
 - Antes de enviar la conversación se eliminan nombres y documentos. **El LLM no decide la cuota**: solo extrae el perfil y explica.
@@ -210,7 +210,7 @@ HOST_DATA_DIR=../backend/data   # datos para Docker Compose, relativo a database
 
 # LLM
 LLM_API_KEY=
-LLM_MODEL=claude-opus-5-5
+LLM_MODEL=claude-sonnet-5-5
 
 # API
 FRONTEND_ORIGIN=http://localhost:5173

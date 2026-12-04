@@ -81,7 +81,7 @@ Tiempo por endpoint (ms, mediana), antes y después de la caché:
 
 Pruebas: `tests/api/test_result_cache.py` (LRU, tope, un solo cálculo a la vez, errores sin guardar, invalidación con el ENFEN, plantilla por falla del LLM, tiempo de 36 meses < 2 s) y `tests/domain/test_optimizer.py::test_time_with_36_months` (< 5 s).
 
-**Si el sustento sigue lento:** el costo es del LLM (`LLM_MODEL`, ahora `claude-opus-5-5` con `effort: low` y tope de 15 s). Un modelo más rápido para el sustento es una decisión de configuración, no de código.
+**Si el sustento sigue lento:** el costo es del LLM (`LLM_MODEL`, ahora `claude-sonnet-5-5` con `effort: low` y tope de 15 s). Un modelo más rápido para el sustento es una decisión de configuración, no de código.
 
 ### Rendimiento de la cartera (`POST /portfolio/simulation`, medido el 04/12/2026)
 

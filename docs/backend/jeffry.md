@@ -42,7 +42,7 @@ Dueño de: `backend/app/` (salvo `domain/`), `backend/scripts/`, `backend/data/`
 ## Bloque 2 · Demo completa
 
 - [x] **Agente LLM** (`app/agent/`): *(anonimización, cliente en el lifespan, perfil con salida estructurada y explicación con la plantilla de respaldo; tests con el SDK simulado. Falta: probar con la clave real cuando exista `LLM_API_KEY`.)*
-  - `profile.py`: conversación → `ClientProfile` (incluye **meses sin ingreso** del ciclo productivo y **otros ingresos del hogar**) con `client.messages.parse(..., output_format=...)`, `claude-opus-5-5`, esfuerzo `low` y timeout de unos 15 s. Antes de enviar, quitar nombres y documentos (DNI, RUC).
+  - `profile.py`: conversación → `ClientProfile` (incluye **meses sin ingreso** del ciclo productivo y **otros ingresos del hogar**) con `client.messages.parse(..., output_format=...)`, `claude-sonnet-5-5`, esfuerzo `low` y timeout de unos 15 s. Antes de enviar, quitar nombres y documentos (DNI, RUC).
   - `explanation.py`: cronograma → explicación en lenguaje simple.
   - Respaldo si falla: error claro para que el frontend muestre el formulario manual, y explicación por plantilla.
   - Endpoints `POST /profile` y `POST /schedules/explanation`.

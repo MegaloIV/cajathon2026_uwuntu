@@ -75,4 +75,4 @@ class FakeMessages:
 def fake_llm(**kwargs: Any) -> tuple[LLM, FakeMessages]:
     messages = FakeMessages(**kwargs)
     client = SimpleNamespace(beta=SimpleNamespace(messages=messages))
-    return LLM(client=cast(anthropic.Anthropic, client), model="claude-opus-5-5"), messages
+    return LLM(client=cast(anthropic.Anthropic, client), model="claude-sonnet-5-5"), messages

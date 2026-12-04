@@ -36,7 +36,7 @@ def test_with_llm_returns_its_text():
     text, origin = explain_for_client(llm, SCHEDULE)
     assert (text, origin) == ("Pagarás 3 cuotas, de enero a marzo de 2027.", "llm")
     call = messages.calls[0]
-    assert call["model"] == "claude-opus-5-5"
+    assert call["model"] == "claude-sonnet-5-5"
     assert call["output_config"] == {"effort": "low"}
 
 
