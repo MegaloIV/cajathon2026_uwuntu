@@ -3,8 +3,12 @@ import type {
   BusinessType,
   CommitteeReport,
   EnfenStatus,
+  ExposureCollection,
   PlanBAction,
   PlanBState,
+  PlanningResponse,
+  PortfolioSimulationRequest,
+  PortfolioSimulationResponse,
   ProfileResponse,
   RestructuringRequest,
   RestructuringResponse,
@@ -38,4 +42,8 @@ export const api = {
     }),
   restructuring: (body: RestructuringRequest) =>
     request<RestructuringResponse>("/restructuring/simulation", { method: "POST", body }),
+  planningZones: () => request<PlanningResponse>("/planning/zones"),
+  portfolioSimulation: (body: PortfolioSimulationRequest) =>
+    request<PortfolioSimulationResponse>("/portfolio/simulation", { method: "POST", body }),
+  exposure: () => request<ExposureCollection>("/exposure"),
 };

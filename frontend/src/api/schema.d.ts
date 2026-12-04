@@ -130,7 +130,9 @@ export interface paths {
          *     Usa el motor real con el estado ENFEN vigente. Mientras el contexto sea de
          *     demostración, los giros y zonas válidos son los de `/catalogs`. La evaluación se
          *     guarda en Supabase después de responder (`evaluation_id`); si falla, solo queda en
-         *     el log. `cycle` dice en qué parte de su ciclo está el negocio hoy y cómo sigue.
+         *     el log. `cycle` dice en qué parte de su ciclo está el negocio hoy y cómo sigue. Si hay
+         *     plan B y la zona tiene lluvia de la temporada (CHIRPS), `plan_b.rain_confirmation` la
+         *     muestra: es solo informativa y no cambia ninguna cifra.
          */
         post: operations["calculate_schedules_api_v1_schedules_post"];
         delete?: never;
@@ -276,7 +278,9 @@ export interface paths {
          * @description Riesgo por zona × mes, cartera expuesta y ajuste sugerido de metas y cobranza.
          *
          *     Usa la cartera vigente y el estado ENFEN actual. Las fórmulas de metas y cobranza
-         *     son supuestos a calibrar con la Caja.
+         *     son supuestos a calibrar con la Caja. `rain_confirmations` agrega, por zona, la lluvia
+         *     de la temporada frente a lo normal (CHIRPS): es informativa y no cambia `risk` ni las
+         *     metas.
          */
         get: operations["plan_zones_api_v1_planning_zones_get"];
         put?: never;
@@ -404,17 +408,17 @@ export interface components {
         ClientProfileModel: {
             /**
              * Strong Months
-             * @description Meses en que el negocio vende más que en un mes típico
+             * @description Meses en que el negocio vende más que en un mes típico. Un mes fuerte no puede ser flojo ni sin ingreso.
              */
             strong_months?: number[];
             /**
              * Weak Months
-             * @description Meses en que el negocio vende menos que en un mes típico
+             * @description Meses en que el negocio vende menos que en un mes típico. No pueden ser fuertes
              */
             weak_months?: number[];
             /**
              * No Income Months
-             * @description Ciclo productivo sin ingreso del negocio (p. ej. de la siembra a la cosecha)
+             * @description Ciclo productivo sin ingreso del negocio (p. ej. de la siembra a la cosecha); al menos un mes del año debe tener ingreso. No pueden ser fuertes; si también están en weak_months, cuentan como sin ingreso
              */
             no_income_months?: number[];
             /**
@@ -422,6 +426,11 @@ export interface components {
              * @description Ventas o ingresos del negocio en un mes típico
              */
             typical_monthly_income: number;
+            /**
+             * Evaluation Month
+             * @description Mes del año al que corresponde typical_monthly_income (el que evaluó el asesor). Sin él, el ingreso se toma como el promedio de los meses con ingreso. No puede ser un mes de no_income_months
+             */
+            evaluation_month?: number | null;
             /**
              * Fixed Expenses
              * @description Gastos mensuales del negocio y del hogar, sin las cuotas de créditos
@@ -447,11 +456,13 @@ export interface components {
         CommitteeReportRequest: {
             /**
              * Business Type
+             * @description Id de `/catalogs`: minúsculas, dígitos y _ (hasta 64 caracteres)
              * @example footwear
              */
             business_type: string;
             /**
              * Zone
+             * @description Id de `/catalogs`: minúsculas, dígitos y _ (hasta 64 caracteres)
              * @example el_porvenir
              */
             zone: string;
@@ -469,7 +480,7 @@ export interface components {
             annual_rate: number;
             /**
              * Start Month
-             * @description Mes en formato YYYY-MM
+             * @description Mes en formato YYYY-MM, del 2000-01 al 2099-12
              * @example 2027-01
              */
             start_month: string;
@@ -592,11 +603,31 @@ export interface components {
             /** Expected Magnitude */
             expected_magnitude?: ("weak" | "moderate" | "strong" | "extraordinary") | null;
         };
-        /** ExplanationRequest */
+        /**
+         * ErrorResponse
+         * @description Error con un mensaje en español (401, 403, 404, 409, 413, 503 y los 422 del motor).
+         */
+        ErrorResponse: {
+            /**
+             * Detail
+             * @description Qué pasó, en español, listo para mostrar
+             */
+            detail: string;
+        };
+        /**
+         * ExplanationRequest
+         * @description El cronograma elegido, tal como lo devolvió `POST /schedules` (hasta 60 cuotas).
+         */
         ExplanationRequest: {
-            /** Business Type */
+            /**
+             * Business Type
+             * @description Id de `/catalogs`: minúsculas, dígitos y _ (hasta 64 caracteres)
+             */
             business_type: string;
-            /** Zone */
+            /**
+             * Zone
+             * @description Id de `/catalogs`: minúsculas, dígitos y _ (hasta 64 caracteres)
+             */
             zone: string;
             schedule: components["schemas"]["ScheduleModel"];
         };
@@ -720,6 +751,8 @@ export interface components {
              * @description Cuotas si el cliente acepta el plan B; mientras no acepte, rigen las del cronograma
              */
             installments_if_accepted: components["schemas"]["PlannedInstallmentModel"][];
+            /** @description Lluvia de la temporada en la zona frente a lo normal (CHIRPS). Informativa: no cambia las cuotas ni la oferta. Con `confirmed: true`, el asesor puede contactar primero a este cliente. null si no hay dato de la temporada */
+            rain_confirmation?: components["schemas"]["RainConfirmationModel"] | null;
         };
         /** PlanBStateResponse */
         PlanBStateResponse: {
@@ -783,6 +816,13 @@ export interface components {
             start: string;
             /** Rows */
             rows: components["schemas"]["PlanningRow"][];
+            /**
+             * Rain Confirmations
+             * @description Lluvia de la temporada frente a lo normal (CHIRPS), por zona; solo las zonas con dato. Informativa: no cambia `risk` ni las metas. Una zona con `confirmed: true` tiene impacto confirmado por lluvia: contactar primero a sus clientes. Vacío si no hay dato de la temporada
+             */
+            rain_confirmations?: {
+                [key: string]: components["schemas"]["RainConfirmationModel"];
+            };
             /** Notices */
             notices: string[];
         };
@@ -853,6 +893,11 @@ export interface components {
              * @description Monto en soles
              */
             total_lender_pv: number;
+            /**
+             * Pct Payment Pressure
+             * @description Presión de pago media de los clientes: probabilidad de que alguna cuota supere el excedente de ese mes, sin ahorro previo (riesgo de tener que ruletear)
+             */
+            pct_payment_pressure: number;
         };
         /** PortfolioSimulationRequest */
         PortfolioSimulationRequest: {
@@ -864,7 +909,7 @@ export interface components {
             scenario: "normal" | "heavy_rains" | "strong_nino" | "extreme_nino";
             /**
              * Zones
-             * @description Sin filtro: toda la cartera
+             * @description Zonas de `/catalogs/zones`, sin repetir (hasta 200); sin filtro: toda la cartera
              */
             zones?: string[] | null;
         };
@@ -886,7 +931,7 @@ export interface components {
         ProfileRequest: {
             /**
              * Conversation
-             * @description Conversación del asesor con el cliente, sin nombres ni documentos
+             * @description Conversación del asesor con el cliente, sin nombres ni documentos (de 20 a 20,000 caracteres, al menos 20 que no sean espacios)
              */
             conversation: string;
             /**
@@ -905,6 +950,63 @@ export interface components {
             origin: "llm" | "demo";
             /** Notices */
             notices: string[];
+        };
+        /**
+         * RainConfirmationModel
+         * @description Lluvia de la temporada en una zona frente a lo normal (CHIRPS v3.0, 1991-2020).
+         *
+         *     Es solo informativa: no cambia las cuotas ni la oferta del plan B. El disparador sigue
+         *     siendo la alerta del ENFEN o la emergencia en la zona, y el plan B se aplica solo si el
+         *     cliente lo acepta.
+         */
+        RainConfirmationModel: {
+            /**
+             * Season
+             * @description Temporada de noviembre a abril, p. ej. `2026-2027`
+             */
+            season: string;
+            /**
+             * Last Month
+             * @description Último mes con dato de lluvia
+             * @example 2027-01
+             */
+            last_month: string;
+            /**
+             * Season Ratio To Date
+             * @description Lluvia desde noviembre ÷ lo normal del mismo período (1.0 = normal)
+             */
+            season_ratio_to_date: number;
+            /**
+             * Cumulative Ratio
+             * @description Lo mismo desde enero (la medida del umbral); null antes de enero
+             */
+            cumulative_ratio: number | null;
+            /**
+             * Threshold
+             * @description Veces lo normal que confirman el impacto: 2.0 costa árida, 1.75 resto
+             */
+            threshold: number;
+            /**
+             * Confirmed
+             * @description `true` si al cierre de febrero, marzo o abril el acumulado desde enero llegó al umbral: impacto confirmado por lluvia
+             */
+            confirmed: boolean;
+            /**
+             * Confirmed Month
+             * @description Primer cierre que llegó al umbral
+             */
+            confirmed_month: string | null;
+            /**
+             * Product
+             * @description CHIRPS del último mes: `final` o `preliminary` (puede cambiar un poco)
+             * @enum {string}
+             */
+            product: "final" | "preliminary";
+            /**
+             * Arid Coast
+             * @description Costa árida: CHIRPS subestima el cociente, así que es una señal relativa
+             */
+            arid_coast: boolean;
         };
         /**
          * RestructuringOptionModel
@@ -974,7 +1076,7 @@ export interface components {
             refinance_term_months: number;
             /**
              * Start Month
-             * @description Mes en formato YYYY-MM
+             * @description Mes en formato YYYY-MM, del 2000-01 al 2099-12
              * @example 2027-01
              */
             start_month: string;
@@ -1041,6 +1143,19 @@ export interface components {
             };
             /** P Late Weighted */
             p_late_weighted: number;
+            /**
+             * P Payment Pressure
+             * @description Presión de pago por escenario: probabilidad de que alguna cuota supere el excedente de ese mes, sin ahorro previo (riesgo de tener que pedir prestado en otra entidad para pagarla). Se muestra junto a p_late, que cuenta la caja acumulada
+             */
+            p_payment_pressure?: {
+                [key: string]: number;
+            };
+            /**
+             * P Payment Pressure Weighted
+             * @description Presión de pago ponderada por la probabilidad de cada escenario
+             * @default 0
+             */
+            p_payment_pressure_weighted: number;
             /** @description Oferta de plan B; null si la zona no tiene riesgo o el plan B no reduce el atraso */
             plan_b: components["schemas"]["PlanBModel"] | null;
             /**
@@ -1053,11 +1168,13 @@ export interface components {
         ScheduleRequest: {
             /**
              * Business Type
+             * @description Id de `/catalogs`: minúsculas, dígitos y _ (hasta 64 caracteres)
              * @example footwear
              */
             business_type: string;
             /**
              * Zone
+             * @description Id de `/catalogs`: minúsculas, dígitos y _ (hasta 64 caracteres)
              * @example el_porvenir
              */
             zone: string;
@@ -1075,7 +1192,7 @@ export interface components {
             annual_rate: number;
             /**
              * Start Month
-             * @description Mes en formato YYYY-MM
+             * @description Mes en formato YYYY-MM, del 2000-01 al 2099-12
              * @example 2027-01
              */
             start_month: string;
@@ -1110,6 +1227,17 @@ export interface components {
             /** @description Ciclo del negocio desde hoy: la fase actual y los próximos 12 meses */
             cycle?: components["schemas"]["BusinessCycleModel"] | null;
         };
+        /**
+         * UnprocessableResponse
+         * @description 422: el cuerpo no pasa la validación (lista) o el motor lo rechaza (texto en español).
+         */
+        UnprocessableResponse: {
+            /**
+             * Detail
+             * @description Lista de errores de validación del cuerpo o de los parámetros, o el mensaje del motor en español (p. ej. giro o zona fuera del catálogo)
+             */
+            detail: string | components["schemas"]["ValidationErrorItem"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1122,6 +1250,18 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * ValidationErrorItem
+         * @description Un error de validación de FastAPI: dónde está y qué falla.
+         */
+        ValidationErrorItem: {
+            /** Loc */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
+            /** Type */
+            type: string;
         };
         /** Zone */
         Zone: {
@@ -1200,6 +1340,42 @@ export interface operations {
                     "application/json": components["schemas"]["EnfenStatusResponse"];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     update_status_api_v1_enfen_status_put: {
@@ -1224,6 +1400,42 @@ export interface operations {
                     "application/json": components["schemas"]["EnfenStatusResponse"];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El rol del usuario no tiene acceso: es para supervisores y gerentes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1231,6 +1443,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1253,6 +1474,42 @@ export interface operations {
                     "application/json": components["schemas"]["ScenariosResponse"];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     list_business_types_api_v1_catalogs_business_types_get: {
@@ -1273,6 +1530,42 @@ export interface operations {
                     "application/json": components["schemas"]["BusinessType"][];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     list_zones_api_v1_catalogs_zones_get: {
@@ -1291,6 +1584,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Zone"][];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1317,6 +1646,33 @@ export interface operations {
                     "application/json": components["schemas"]["ProfileResponse"];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1331,7 +1687,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
@@ -1357,13 +1715,49 @@ export interface operations {
                     "application/json": components["schemas"]["SchedulesResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1390,13 +1784,49 @@ export interface operations {
                     "application/json": components["schemas"]["ExplanationResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1423,13 +1853,49 @@ export interface operations {
                     "application/json": components["schemas"]["CommitteeReportResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1454,6 +1920,51 @@ export interface operations {
                     "application/json": components["schemas"]["PlanBStateResponse"];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No existe la evaluación o es de otro asesor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La acción no es válida desde el estado actual */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1461,6 +1972,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1489,6 +2009,51 @@ export interface operations {
                     "application/json": components["schemas"]["PlanBStateResponse"];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No existe la evaluación o es de otro asesor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La acción no es válida desde el estado actual */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1496,6 +2061,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1522,13 +2096,49 @@ export interface operations {
                     "application/json": components["schemas"]["RestructuringResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1555,13 +2165,58 @@ export interface operations {
                     "application/json": components["schemas"]["PortfolioSimulationResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El rol del usuario no tiene acceso: es para supervisores y gerentes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1590,6 +2245,51 @@ export interface operations {
                     "application/json": components["schemas"]["PlanningResponse"];
                 };
             };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El rol del usuario no tiene acceso: es para supervisores y gerentes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Zona desconocida */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1597,6 +2297,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1617,6 +2326,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExposureCollection"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
