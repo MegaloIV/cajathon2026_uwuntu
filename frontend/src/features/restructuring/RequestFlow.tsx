@@ -1,10 +1,13 @@
-import { MapPin, ShieldCheck } from "lucide-react";
+import { MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { useCallback, useState } from "react";
 import { api } from "@/api/endpoints";
 import { useToast } from "@/components/toast/useToast";
 import { Notice } from "@/components/ui/Notice";
 import { StatusPill } from "@/components/ui/StatusPill";
+import { isManager } from "@/features/auth/roleLabel";
+import { useAuth } from "@/features/auth/useAuth";
 import { useApiResource } from "@/hooks/useApiResource";
+import { advisorLabel } from "@/lib/advisor";
 import { cx } from "@/lib/cx";
 import { errorMessage } from "@/lib/errorMessage";
 import { formatSoles } from "@/lib/format";
@@ -18,6 +21,7 @@ type RequestFlowProps = { requestId: string; onChange?: () => void };
 /** Estado de una solicitud: acciones (ofrecer, aceptó, rechazó, confirmar), historial y contrato. */
 export function RequestFlow({ requestId, onChange }: RequestFlowProps) {
   const { notify } = useToast();
+  const manager = isManager(useAuth().user?.role);
   const load = useCallback(() => api.restructuringRequest(requestId), [requestId]);
   const { data, error, loading, reload } = useApiResource(load);
   const [current, setCurrent] = useState<RestructuringDetail | null>(null);
@@ -76,6 +80,8 @@ export function RequestFlow({ requestId, onChange }: RequestFlowProps) {
 
   const status = REQUEST_STATUS[detail.status];
   const needsCheck = detail.allowed_actions.includes("confirm");
+  // El gerente ve quién registró la solicitud; el asesor solo ve las suyas.
+  const advisor = manager ? advisorLabel(detail.advisor_name, detail.advisor_id) : null;
   return (
     <div className="mt-5 rounded-[28px] bg-sunken p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -92,6 +98,13 @@ export function RequestFlow({ requestId, onChange }: RequestFlowProps) {
           ? `${detail.zone_name}${detail.region ? `, ${detail.region}` : ""}`
           : "Sin zona registrada (solicitud anterior)"}
       </p>
+      {advisor && (
+        <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
+          <UserRound size={14} className="shrink-0" />
+          {advisor}
+          {detail.advisor_agency ? ` · ${detail.advisor_agency}` : ""}
+        </p>
+      )}
       {detail.over_indebtedness_reminder && (
         <p className="mt-3 rounded-[20px] bg-warn-soft px-4 py-3 text-[13px] font-medium text-warn">
           {detail.over_indebtedness_reminder}

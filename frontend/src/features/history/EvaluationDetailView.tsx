@@ -17,6 +17,7 @@ import { PlanBSection } from "@/features/evaluation/PlanBSection";
 import { RiskCard } from "@/features/evaluation/RiskCard";
 import { SchedulesSection } from "@/features/evaluation/SchedulesSection";
 import { useApiResource } from "@/hooks/useApiResource";
+import { advisorLabel } from "@/lib/advisor";
 import { formatMonthLong, formatPercent, formatSoles } from "@/lib/format";
 import { formatDateTime } from "./format";
 import { RequestContext } from "./RequestContext";
@@ -33,6 +34,11 @@ export function EvaluationDetailView({ evaluationId, onBack }: EvaluationDetailV
   const [view, setView] = useState<ResultsView>(() => (isManager(user?.role) ? "full" : "simple"));
 
   const summary = data?.summary;
+  // El gerente ve quién la hizo; el asesor solo ve las suyas.
+  const advisor =
+    summary && isManager(user?.role)
+      ? advisorLabel(summary.advisor_name, summary.advisor_id)
+      : null;
   const request = data?.request ?? null;
   const response = data?.response ?? null;
   const kind = chosenKind ?? summary?.recommended_kind ?? "seasonal";
@@ -75,6 +81,8 @@ export function EvaluationDetailView({ evaluationId, onBack }: EvaluationDetailV
           <Card className="p-5 sm:p-7">
             <p className="text-[13px] font-medium text-muted">
               {formatDateTime(summary.created_at)} · {summary.region}
+              {advisor &&
+                ` · ${advisor}${summary.advisor_agency ? ` (${summary.advisor_agency})` : ""}`}
               {summary.demo_data && " · con datos de demostración"}
             </p>
             <h2 className="mt-1 font-display text-[22px] font-bold tracking-[-0.015em] sm:text-[24px]">

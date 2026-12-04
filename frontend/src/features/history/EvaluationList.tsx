@@ -9,12 +9,15 @@ import { isManager } from "@/features/auth/roleLabel";
 import { useAuth } from "@/features/auth/useAuth";
 import { useCatalogs } from "@/features/evaluation/useCatalogs";
 import { useApiResource } from "@/hooks/useApiResource";
+import { advisorLabel } from "@/lib/advisor";
+import { cx } from "@/lib/cx";
 import { errorMessage } from "@/lib/errorMessage";
 import { EvaluationRow } from "./EvaluationRow";
 
 const PAGE = 20;
 
-export type HistoryFilters = { zone: string; businessType: string };
+/** `advisor`: id del asesor; solo lo usa el gerente ("" = todos). */
+export type HistoryFilters = { zone: string; businessType: string; advisor: string };
 
 type EvaluationListProps = {
   filters: HistoryFilters;
@@ -29,14 +32,27 @@ export function EvaluationList({ filters, onFiltersChange, onOpen }: EvaluationL
   const manager = isManager(user?.role);
   const catalogs = useCatalogs();
   const { zone, businessType } = filters;
+  const advisor = manager ? filters.advisor : "";
   const load = useCallback(
-    () => api.evaluations({ limit: PAGE, zone_id: zone, business_type_id: businessType }),
-    [zone, businessType],
+    () =>
+      api.evaluations({
+        limit: PAGE,
+        zone_id: zone,
+        business_type_id: businessType,
+        advisor_id: advisor,
+      }),
+    [zone, businessType, advisor],
   );
   const first = useApiResource(load);
+  // Solo el gerente filtra por asesor: los que tienen evaluaciones a su vista.
+  const loadAdvisors = useCallback(
+    () => (manager ? api.evaluationAdvisors() : Promise.resolve(null)),
+    [manager],
+  );
+  const advisors = useApiResource(loadAdvisors);
 
   // Las páginas que se cargan con "Ver más", válidas solo para los filtros con que se pidieron.
-  const key = `${zone}|${businessType}`;
+  const key = `${zone}|${businessType}|${advisor}`;
   const [more, setMore] = useState<MorePages | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
@@ -57,6 +73,7 @@ export function EvaluationList({ filters, onFiltersChange, onOpen }: EvaluationL
         offset: next,
         zone_id: zone,
         business_type_id: businessType,
+        advisor_id: advisor,
       });
       setMore({ key, items: [...(extra?.items ?? []), ...page.items], next: page.next_offset });
     } catch (e) {
@@ -84,7 +101,7 @@ export function EvaluationList({ filters, onFiltersChange, onOpen }: EvaluationL
     () => [...catalogs.businessTypes].sort((a, b) => a.name.localeCompare(b.name)),
     [catalogs.businessTypes],
   );
-  const filtered = Boolean(zone || businessType);
+  const filtered = Boolean(zone || businessType || advisor);
 
   return (
     <div className="space-y-5">
@@ -98,7 +115,12 @@ export function EvaluationList({ filters, onFiltersChange, onOpen }: EvaluationL
               ? "Las evaluaciones guardadas de los asesores, de la más reciente a la más antigua. Ábrelas para ver los cronogramas y seguir el plan B."
               : "Tus evaluaciones guardadas, de la más reciente a la más antigua. Ábrelas para ver los cronogramas y seguir el plan B con el cliente."}
           </p>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            className={cx(
+              "mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2",
+              manager && "lg:grid-cols-3",
+            )}
+          >
             <SelectField
               label="Zona"
               value={zone}
@@ -125,6 +147,22 @@ export function EvaluationList({ filters, onFiltersChange, onOpen }: EvaluationL
                 </option>
               ))}
             </SelectField>
+            {manager && (
+              <SelectField
+                label="Asesor"
+                value={advisor}
+                onChange={(value) => onFiltersChange({ ...filters, advisor: value })}
+                disabled={advisors.loading || Boolean(advisors.error)}
+                hint={advisors.error ? "No se pudo cargar la lista de asesores." : undefined}
+              >
+                <option value="">Todos</option>
+                {advisors.data?.advisors.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {`${advisorLabel(a.name, a.id)}${a.agency ? ` · ${a.agency}` : ""} (${a.evaluations})`}
+                  </option>
+                ))}
+              </SelectField>
+            )}
           </div>
         </Card>
       </Reveal>

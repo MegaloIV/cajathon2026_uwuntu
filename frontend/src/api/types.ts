@@ -24,6 +24,7 @@ export type PlanBStatus = PlanBState["status"];
 export type EvaluationSummary = Schemas["EvaluationSummaryModel"];
 export type EvaluationList = Schemas["EvaluationListResponse"];
 export type EvaluationDetail = Schemas["EvaluationDetailResponse"];
+export type EvaluationAdvisorList = Schemas["EvaluationAdvisorList"];
 export type EnfenStatus = Schemas["EnfenStatusResponse"];
 export type EnfenStatusUpdate = Schemas["EnfenStatusUpdate"];
 export type ExplanationRequest = Schemas["ExplanationRequest"];

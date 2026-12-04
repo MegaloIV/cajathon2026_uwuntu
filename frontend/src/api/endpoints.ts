@@ -6,6 +6,7 @@ import type {
   CommitteeReport,
   EnfenStatus,
   EnfenStatusUpdate,
+  EvaluationAdvisorList,
   EvaluationDetail,
   EvaluationList,
   ExplanationRequest,
@@ -34,6 +35,8 @@ export type EvaluationFilters = {
   offset?: number;
   zone_id?: string;
   business_type_id?: string;
+  /** Solo gerentes: un asesor (ids de `evaluationAdvisors`). */
+  advisor_id?: string;
 };
 
 export const api = {
@@ -65,6 +68,8 @@ export const api = {
     const query = params.toString();
     return request<EvaluationList>(`/evaluations${query ? `?${query}` : ""}`);
   },
+  /** Solo gerentes: asesores con evaluaciones (el regional, los de su región), para filtrar. */
+  evaluationAdvisors: () => request<EvaluationAdvisorList>("/evaluations/advisors"),
   evaluation: (evaluationId: string) =>
     request<EvaluationDetail>(`/evaluations/${encodeURIComponent(evaluationId)}`),
   planB: (evaluationId: string) => request<PlanBState>(`/evaluations/${evaluationId}/plan-b`),

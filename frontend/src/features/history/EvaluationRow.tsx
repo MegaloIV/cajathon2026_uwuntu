@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { EvaluationSummary } from "@/api/types";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { PLAN_B_STATUS, SCHEDULE_LABEL } from "@/features/evaluation/labels";
+import { advisorLabel } from "@/lib/advisor";
 import { formatPercent, formatSoles } from "@/lib/format";
 import { formatDateTime } from "./format";
 
@@ -14,6 +15,7 @@ type EvaluationRowProps = {
 export function EvaluationRow({ evaluation: e, showAdvisor, onOpen }: EvaluationRowProps) {
   const planB = PLAN_B_STATUS[e.plan_b_status];
   const showPlanB = e.has_plan_b_offer || e.plan_b_status !== "not_offered";
+  const advisor = showAdvisor ? advisorLabel(e.advisor_name, e.advisor_id) : null;
   return (
     <li>
       <button
@@ -27,7 +29,7 @@ export function EvaluationRow({ evaluation: e, showAdvisor, onOpen }: Evaluation
           </span>
           <span className="mt-0.5 block text-[12.5px] text-muted">
             {formatDateTime(e.created_at)}
-            {showAdvisor && e.advisor_id && ` · Asesor ${e.advisor_id.slice(0, 6)}`}
+            {advisor && ` · ${advisor}`}
             {showAdvisor && ` · ${e.region}`}
           </span>
         </span>

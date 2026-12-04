@@ -204,11 +204,34 @@ export interface paths {
          * @description Historial de evaluaciones, de la más reciente a la más antigua.
          *
          *     El asesor ve solo las suyas; el gerente, todas, o solo las de su región si es gerente
-         *     regional. Cada fila trae la probabilidad de atraso del cronograma recomendado, su semáforo
-         *     (`light`, con los umbrales de la API) y el estado del plan B; el detalle está en
-         *     `GET /evaluations/{id}`.
+         *     regional, y puede filtrar un asesor con `advisor_id`. Cada fila trae el nombre y la
+         *     agencia del asesor (`advisor_name`, `advisor_agency`, de su perfil), la probabilidad de
+         *     atraso del cronograma recomendado, su semáforo (`light`, con los umbrales de la API) y el
+         *     estado del plan B; el detalle está en `GET /evaluations/{id}`.
          */
         get: operations["list_evaluations_api_v1_evaluations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/advisors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Advisors
+         * @description Solo gerentes: asesores con evaluaciones guardadas, para filtrar el historial.
+         *
+         *     El gerente regional ve solo los que tienen evaluaciones en su región (y cuántas).
+         */
+        get: operations["list_advisors_api_v1_evaluations_advisors_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -460,8 +483,8 @@ export interface paths {
          *     Compara la cuota de cada crédito con el excedente esperado del hogar en el mes (escenarios
          *     climáticos ponderados por el estado ENFEN) y sugiere una acción: llamar antes del
          *     vencimiento, visitar u ofrecer el plan B (solo en meses de riesgo de la zona; se aplica
-         *     solo si el cliente acepta). Sin nombres, DNI ni RUC: cada crédito va con una referencia
-         *     anónima.
+         *     solo si el cliente acepta). Sin nombres, DNI ni RUC: cada crédito va con su id en la
+         *     cartera (`loan_id`, el uuid de `portfolio_loans`) y una referencia corta (`loan_ref`).
          */
         get: operations["collection_priorities_api_v1_planning_collection_get"];
         put?: never;
@@ -681,8 +704,13 @@ export interface components {
          */
         CollectionLoanModel: {
             /**
+             * Loan Id
+             * @description Id del crédito en la cartera: el uuid de `portfolio_loans` (o de la copia local); si la cartera no trae ids, uno estable derivado de sus datos. No es el DNI ni el RUC
+             */
+            loan_id: string;
+            /**
              * Loan Ref
-             * @description Referencia anónima y estable del crédito (no es el DNI ni el RUC)
+             * @description Referencia corta y legible del crédito, sacada de `loan_id` (`CR-` y sus 8 primeros caracteres; `-2`, `-3`… si se repite en la lista)
              */
             loan_ref: string;
             /** Business Type */
@@ -964,6 +992,45 @@ export interface components {
             detail: string;
         };
         /**
+         * EvaluationAdvisorList
+         * @description Asesores con evaluaciones, por nombre (los sin nombre al final).
+         */
+        EvaluationAdvisorList: {
+            /** Advisors */
+            advisors: components["schemas"]["EvaluationAdvisorModel"][];
+            /**
+             * Region
+             * @description Región a la que se limita la lista (gerente regional); null si no se limita
+             */
+            region: string | null;
+        };
+        /**
+         * EvaluationAdvisorModel
+         * @description Un asesor con evaluaciones a la vista del gerente (para filtrar el historial).
+         */
+        EvaluationAdvisorModel: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description perfiles.nombre; null si no tiene (usar el id corto)
+             */
+            name: string | null;
+            /**
+             * Agency
+             * @description perfiles.agencia; null si no la tiene
+             */
+            agency: string | null;
+            /**
+             * Evaluations
+             * @description Evaluaciones guardadas a la vista del gerente
+             */
+            evaluations: number;
+        };
+        /**
          * EvaluationDetailResponse
          * @description La evaluación guardada: la solicitud y la respuesta de `POST /schedules`.
          */
@@ -1018,6 +1085,16 @@ export interface components {
              * @description Asesor que la hizo; null solo con AUTH_REQUIRED=false
              */
             advisor_id: string | null;
+            /**
+             * Advisor Name
+             * @description Nombre del asesor (perfiles.nombre), para el gerente; null si su perfil no tiene nombre (mostrar el id corto). Es dato del personal de la Caja: nunca va al LLM
+             */
+            advisor_name: string | null;
+            /**
+             * Advisor Agency
+             * @description Agencia del asesor (perfiles.agencia); null si no la tiene
+             */
+            advisor_agency: string | null;
             /**
              * Business Type
              * @description Id del giro
@@ -1852,6 +1929,16 @@ export interface components {
             /** Advisor Id */
             advisor_id: string | null;
             /**
+             * Advisor Name
+             * @description Nombre del asesor (perfiles.nombre), para el gerente; null si su perfil no tiene nombre (mostrar el id corto). Es dato del personal de la Caja: nunca va al LLM
+             */
+            advisor_name: string | null;
+            /**
+             * Advisor Agency
+             * @description Agencia del asesor (perfiles.agencia); null si no la tiene
+             */
+            advisor_agency: string | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -1940,6 +2027,16 @@ export interface components {
             id: string;
             /** Advisor Id */
             advisor_id: string | null;
+            /**
+             * Advisor Name
+             * @description Nombre del asesor (perfiles.nombre), para el gerente; null si su perfil no tiene nombre (mostrar el id corto). Es dato del personal de la Caja: nunca va al LLM
+             */
+            advisor_name: string | null;
+            /**
+             * Advisor Agency
+             * @description Agencia del asesor (perfiles.agencia); null si no la tiene
+             */
+            advisor_agency: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2049,6 +2146,11 @@ export interface components {
              * @description Mes en que la Caja recupera la mitad de lo prestado en valor presente (indicador del punto medio del experto); null si no lo alcanza en el plazo
              */
             recovery_time_months: number | null;
+            /**
+             * Light
+             * @description Semáforo de este cronograma solo por p_late_weighted, con los umbrales de la API (POLICY_AMBER_P_LATE y POLICY_RED_P_LATE): green, amber o red (rojo = probabilidad de atraso alta). null en evaluaciones guardadas antes de este campo
+             */
+            light?: ("green" | "amber" | "red") | null;
         };
         /** ScheduleRequest */
         ScheduleRequest: {
@@ -2804,6 +2906,8 @@ export interface operations {
                 zone_id?: string | null;
                 /** @description Filtrar un giro */
                 business_type_id?: string | null;
+                /** @description Filtrar un asesor (solo gerentes; ver GET /evaluations/advisors). Al asesor no le cambia nada: siempre ve solo las suyas */
+                advisor_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -2872,6 +2976,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_advisors_api_v1_evaluations_advisors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationAdvisorList"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El rol del usuario no tiene acceso: es para gerentes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No existe la evaluación o es de otro asesor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La acción no es válida desde el estado actual */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */

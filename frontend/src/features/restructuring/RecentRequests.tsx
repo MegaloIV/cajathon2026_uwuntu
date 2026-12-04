@@ -1,6 +1,9 @@
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { StatusPill } from "@/components/ui/StatusPill";
+import { isManager } from "@/features/auth/roleLabel";
+import { useAuth } from "@/features/auth/useAuth";
+import { advisorLabel } from "@/lib/advisor";
 import { cx } from "@/lib/cx";
 import { formatSoles } from "@/lib/format";
 import { OPTION_TEXT, REQUEST_STATUS } from "./labels";
@@ -15,6 +18,8 @@ type RecentRequestsProps = {
 
 /** Solicitudes recientes: el asesor ve las suyas; el gerente, todas (el regional, las de su región). */
 export function RecentRequests({ requests, error, selectedId, onSelect }: RecentRequestsProps) {
+  // El gerente ve quién registró cada una; el asesor solo ve las suyas.
+  const manager = isManager(useAuth().user?.role);
   return (
     <Card>
       <p className="text-[14px] font-semibold">Solicitudes recientes</p>
@@ -30,6 +35,7 @@ export function RecentRequests({ requests, error, selectedId, onSelect }: Recent
       <ul className="mt-2 space-y-2">
         {requests?.map((r) => {
           const status = REQUEST_STATUS[r.status];
+          const advisor = manager ? advisorLabel(r.advisor_name, r.advisor_id) : null;
           return (
             <li key={r.id}>
               <button
@@ -55,6 +61,7 @@ export function RecentRequests({ requests, error, selectedId, onSelect }: Recent
                   })}{" "}
                   · {r.term_months} meses
                   {r.zone_name ? ` · ${r.zone_name}` : ""}
+                  {advisor ? ` · ${advisor}` : ""}
                   {r.contract_number ? ` · ${r.contract_number}` : ""}
                 </p>
               </button>

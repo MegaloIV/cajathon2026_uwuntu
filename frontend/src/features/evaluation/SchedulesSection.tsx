@@ -73,7 +73,7 @@ export function SchedulesSection({ schedules, kind, onKindChange, amount }: Sche
               label="Probabilidad de atraso"
               value={formatPercent(selected.p_late_weighted)}
               detail="Ponderada por los escenarios del ENFEN"
-              warning={selected.p_late_weighted >= 0.4}
+              warning={selected.light === "red"}
             />
           </div>
           <div className="print:hidden">

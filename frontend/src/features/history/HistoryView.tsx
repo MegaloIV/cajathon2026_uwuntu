@@ -6,7 +6,11 @@ import { evaluationFromUrl, setEvaluationInUrl } from "./evaluationUrl";
 /** Historial de evaluaciones: la lista con filtros y, al abrir una, su resultado guardado. */
 export function HistoryView() {
   const [selected, setSelected] = useState<string | null>(evaluationFromUrl);
-  const [filters, setFilters] = useState<HistoryFilters>({ zone: "", businessType: "" });
+  const [filters, setFilters] = useState<HistoryFilters>({
+    zone: "",
+    businessType: "",
+    advisor: "",
+  });
 
   const select = (id: string | null) => {
     setSelected(id);

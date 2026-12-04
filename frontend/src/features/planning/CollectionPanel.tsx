@@ -1,9 +1,11 @@
+import { Copy } from "lucide-react";
 import { useCallback } from "react";
 import { api } from "@/api/endpoints";
 import type { CollectionLoan } from "@/api/types";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { StatusPill } from "@/components/ui/StatusPill";
+import { useToast } from "@/components/toast/useToast";
 import { useEnfen } from "@/features/enfen/useEnfen";
 import { useApiResource } from "@/hooks/useApiResource";
 import { formatMonthLong, formatPercent, formatSoles } from "@/lib/format";
@@ -19,6 +21,33 @@ type CollectionPanelProps = {
 // Presión de pago: qué parte del excedente esperado del mes se lleva la cuota.
 const pressureText = (loan: CollectionLoan) =>
   loan.payment_pressure >= 10 ? "Sin excedente" : formatPercent(loan.payment_pressure);
+
+// Referencia corta del crédito y botón para copiar su id completo (para buscarlo en el sistema).
+function LoanRef({ loan }: { loan: CollectionLoan }) {
+  const { notify } = useToast();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(loan.loan_id);
+      notify({ title: "Id del crédito copiado", detail: loan.loan_id, tone: "info" });
+    } catch {
+      notify({ title: "No se pudo copiar el id del crédito", tone: "alert" });
+    }
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span title={loan.loan_id}>{loan.loan_ref}</span>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        title="Copiar el id completo"
+        aria-label={`Copiar el id completo del crédito ${loan.loan_ref}`}
+        className="pressable rounded-full p-1 text-muted hover:text-ink"
+      >
+        <Copy size={14} />
+      </button>
+    </span>
+  );
+}
 
 export function CollectionPanel({ zone, month, zoneName, businessTypeName }: CollectionPanelProps) {
   const load = useCallback(() => api.planningCollection(zone, month), [zone, month]);
@@ -102,8 +131,10 @@ export function CollectionPanel({ zone, month, zoneName, businessTypeName }: Col
                   </thead>
                   <tbody>
                     {data.loans.map((loan) => (
-                      <tr key={loan.loan_ref} className="border-t border-sep align-top">
-                        <td className="px-4 py-2.5 font-semibold">{loan.loan_ref}</td>
+                      <tr key={loan.loan_id} className="border-t border-sep align-top">
+                        <td className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                          <LoanRef loan={loan} />
+                        </td>
                         <td className="px-4 py-2.5">{businessTypeName(loan.business_type)}</td>
                         <td className="px-4 py-2.5">{formatSoles(loan.balance)}</td>
                         <td className="px-4 py-2.5">{formatSoles(loan.installment)}</td>
@@ -123,10 +154,12 @@ export function CollectionPanel({ zone, month, zoneName, businessTypeName }: Col
 
               <ul className="mt-4 space-y-2.5 md:hidden">
                 {data.loans.map((loan) => (
-                  <li key={loan.loan_ref} className="rounded-[24px] bg-sunken p-4">
+                  <li key={loan.loan_id} className="rounded-[24px] bg-sunken p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[14px] font-semibold">{loan.loan_ref}</p>
+                        <p className="text-[14px] font-semibold">
+                          <LoanRef loan={loan} />
+                        </p>
                         <p className="truncate text-[12.5px] text-muted">
                           {businessTypeName(loan.business_type)}
                         </p>
