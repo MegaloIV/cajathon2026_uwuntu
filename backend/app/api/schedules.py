@@ -2,17 +2,21 @@
 
 import copy
 import json
+from collections.abc import Callable, Hashable, Iterator
 from dataclasses import asdict
+from datetime import date
 from time import perf_counter
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi.responses import StreamingResponse
 
-from app.agent.committee import CommitteeFacts, build_facts, committee_report
+from app.agent.committee import CommitteeFacts, ReportOrigin, build_facts, committee_report
 from app.agent.cycle import BusinessCycle, business_cycle, evaluation_date, phases, today_in_lima
 from app.agent.deps import LLMDep
 from app.agent.explanation import PlanBOffer, ScheduleToExplain, explain_for_client
 from app.agent.llm import LLM
+from app.agent.streaming import TextDone, TextEvent, committee_events, explanation_events
 from app.api.auth import CurrentUserDep
 from app.api.cache import ResultCache
 from app.api.credit_assessment import assess, bureau_for_committee, events_for_committee
@@ -32,9 +36,16 @@ from app.api.deps import (
 from app.api.evaluations import record_evaluation
 from app.api.rain import rain_model, rain_notice, rain_summary
 from app.api.responses import UNPROCESSABLE
+from app.api.sse import (
+    EVENT_STREAM_RESPONSES,
+    event_stream,
+    sse,
+    text_sse,
+)
 from app.datasets.context import LoadedData
 from app.datasets.zone_activity import ZoneActivity
 from app.datasets.zone_rainfall_current import RainConfirmation, rain_for
+from app.db.enfen import CurrentEnfenStatus
 from app.domain.cash_flow import expected_surplus
 from app.domain.contract import (
     SCENARIOS,
@@ -167,9 +178,37 @@ def explain_schedule(payload: ExplanationRequest, llm: LLMDep) -> ExplanationRes
     Con el LLM configurado, `origin: "llm"`; sin LLM o si falla, la plantilla
     (`origin: "template"`). Nunca falla por el LLM.
     """
+    try:
+        text, origin = explain_for_client(llm, _schedule_to_explain(payload))
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
+    return ExplanationResponse(text=text, origin=origin)
+
+
+@router.post(
+    "/explanation/stream",
+    response_class=StreamingResponse,
+    responses=EVENT_STREAM_RESPONSES,
+)
+def explain_schedule_stream(payload: ExplanationRequest, llm: LLMDep) -> StreamingResponse:
+    """La misma explicación de `POST /schedules/explanation`, a medida que el LLM la escribe.
+
+    Eventos SSE: `delta` (un trozo más), `replace` (la plantilla reemplaza todo lo recibido:
+    sin LLM, si falla o si su texto presenta el plan B como automático) y `done` con el texto
+    definitivo y `origin`. Un cronograma inválido responde 422 antes de abrir el stream.
+    """
+    try:
+        events = explanation_events(llm, _schedule_to_explain(payload))
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
+    return event_stream(text_sse(events))
+
+
+def _schedule_to_explain(payload: ExplanationRequest) -> ScheduleToExplain:
+    """El cronograma del cuerpo, con solo lo que necesita la explicación."""
     c = payload.schedule
     p = c.plan_b
-    schedule = ScheduleToExplain(
+    return ScheduleToExplain(
         kind=c.kind,
         installments=[(q.month, q.amount, q.interest_only) for q in c.installments],
         client_total_cost=c.client_total_cost,
@@ -185,11 +224,6 @@ def explain_schedule(payload: ExplanationRequest, llm: LLMDep) -> ExplanationRes
         if p
         else None,
     )
-    try:
-        text, origin = explain_for_client(llm, schedule)
-    except ValueError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
-    return ExplanationResponse(text=text, origin=origin)
 
 
 def _zone_main_activity(
@@ -264,6 +298,13 @@ def _committee_response(
     """Junta las cifras del motor y redacta el sustento (LLM o plantilla)."""
     facts = _committee_facts(payload, ctx, catalog, zone_activity, source, result, p, signal)
     text, origin = committee_report(llm, facts)
+    return _report_response(facts, text, origin)
+
+
+def _report_response(
+    facts: CommitteeFacts, text: str, origin: ReportOrigin
+) -> CommitteeReportResponse:
+    """El sustento con sus cifras, listo para responder o guardar en la caché."""
     return CommitteeReportResponse(
         text=text,
         origin=origin,
@@ -303,20 +344,8 @@ def committee_report_for(
         request = payload.to_domain()
         today = today_in_lima()
         signal = rain_for(rain, payload.zone, today)
-        # Llave: todo lo que cambia el sustento (el contexto y los catálogos no cambian tras el
-        # arranque, y los de la zona entran por lo que muestran).
-        key = (
-            _request_key(request),
-            payload.chosen_schedule,
-            current,
-            version,
-            p,
-            today,
-            signal,
-            _zone_main_activity(request.zone, zone_activity, catalog),
-            # Lo que no entra al motor pero sí al sustento: el récord (los eventos ya van en
-            # `request` como `income_adjustments`).
-            bureau_for_committee(payload.credit_bureau),
+        key = _report_key(
+            payload, request, current, version, p, today, signal, zone_activity, catalog
         )
 
         def compute() -> CommitteeReportResponse:
@@ -332,3 +361,113 @@ def committee_report_for(
         )
     except ValueError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
+
+
+@router.post(
+    "/committee-report/stream",
+    response_class=StreamingResponse,
+    responses=EVENT_STREAM_RESPONSES,
+)
+def committee_report_stream(
+    payload: CommitteeReportRequest,
+    ctx: ContextDep,
+    catalog: CatalogDep,
+    zone_activity: ZoneActivityDep,
+    rain: RainConfirmationsDep,
+    enfen: EnfenDep,
+    p: ParametersDep,
+    llm: LLMDep,
+    engine_cache: EngineCacheDep,
+    report_cache: ReportCacheDep,
+) -> StreamingResponse:
+    """El sustento de `POST /schedules/committee-report`, a medida que el LLM lo escribe.
+
+    Eventos SSE: primero `facts` (todo lo del sustento menos `text` y `origin`), después
+    `delta` (un trozo más del texto), `replace` (la plantilla reemplaza todo lo recibido: sin
+    LLM, si falla o si presenta el plan B como automático) y al final `done` con el texto
+    definitivo y `origin`. Comparte la caché con el endpoint sin streaming: si el sustento ya
+    estaba guardado, el texto llega en un solo `delta`. Datos inválidos responden 422 antes de
+    abrir el stream.
+    """
+    current, version = enfen.current_with_version()
+    try:
+        request = payload.to_domain()
+        today = today_in_lima()
+        signal = rain_for(rain, payload.zone, today)
+        key = _report_key(
+            payload, request, current, version, p, today, signal, zone_activity, catalog
+        )
+        cached = report_cache.get(key)
+        if cached is not None:
+            return event_stream(_cached_report_sse(cached))
+        result = assess(
+            payload, _cached_schedules(engine_cache, request, current.status, version, ctx, p)
+        ).result
+        facts = _committee_facts(
+            payload, ctx, catalog, zone_activity, current.source, result, p, signal
+        )
+        events = committee_events(llm, facts)
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
+
+    def store(done: TextDone) -> None:
+        # Como en el endpoint sin streaming: la plantilla por una falla del LLM no se guarda.
+        if llm is None or done.origin == "llm":
+            report_cache.put(key, _report_response(facts, done.text, done.origin))
+
+    return event_stream(_report_sse(_report_response(facts, "", "template"), events, store))
+
+
+def _report_key(
+    payload: CommitteeReportRequest,
+    request: LoanRequest,
+    current: CurrentEnfenStatus,
+    version: int,
+    p: Parameters,
+    today: date,
+    signal: RainConfirmation | None,
+    zone_activity: dict[str, ZoneActivity],
+    catalog: LoadedData,
+) -> Hashable:
+    """Llave del sustento en la caché: todo lo que lo cambia.
+
+    El contexto y los catálogos no cambian tras el arranque, y los de la zona entran por lo
+    que muestran. El récord no entra al motor pero sí al sustento (los eventos ya van en
+    `request` como `income_adjustments`).
+    """
+    return (
+        _request_key(request),
+        payload.chosen_schedule,
+        current,
+        version,
+        p,
+        today,
+        signal,
+        _zone_main_activity(request.zone, zone_activity, catalog),
+        bureau_for_committee(payload.credit_bureau),
+    )
+
+
+def _report_facts_sse(report: CommitteeReportResponse) -> bytes:
+    """El evento `facts`: todo el sustento menos el texto y su origen."""
+    return sse("facts", report.model_dump(mode="json", exclude={"text", "origin"}))
+
+
+def _cached_report_sse(report: CommitteeReportResponse) -> Iterator[bytes]:
+    """Un sustento ya guardado: las cifras y el texto de una sola vez."""
+    yield _report_facts_sse(report)
+    yield sse("delta", {"text": report.text})
+    yield sse("done", {"text": report.text, "origin": report.origin})
+
+
+def _report_sse(
+    report: CommitteeReportResponse,
+    events: Iterator[TextEvent],
+    on_done: Callable[[TextDone], None],
+) -> Iterator[bytes]:
+    """Las cifras primero y después el texto a trozos; al terminar, `on_done` lo guarda."""
+    yield _report_facts_sse(report)
+    for event in events:
+        if isinstance(event, TextDone):
+            on_done(event)
+        yield from text_sse([event])

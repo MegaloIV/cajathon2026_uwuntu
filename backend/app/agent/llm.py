@@ -12,6 +12,7 @@ respaldos: perfil de ejemplo y explicación por plantilla. La demo no depende de
 
 import json
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -144,6 +145,98 @@ def compat_complete(llm: LLM, system_prompt: str, user_message: str, max_tokens:
     if not text:
         raise LLMError("el LLM no devolvió texto")
     return text
+
+
+def compat_stream(
+    llm: LLM, system_prompt: str, user_message: str, max_tokens: int
+) -> Iterator[str]:
+    """Trozos de texto del proveedor compatible con OpenAI, a medida que llegan.
+
+    Pide `"stream": true` y lee el SSE de Chat Completions: líneas `data: {json}` con
+    `choices[0].delta.content` y el cierre `data: [DONE]`. Lanza `LLMTimeoutError`,
+    `LLMUnavailableError` o `LLMError` (respuesta cortada), también a mitad del texto.
+    """
+    if llm.compat is None:
+        raise LLMError("el LLM no es compatible con OpenAI")
+    body: dict[str, Any] = {
+        "model": llm.model,
+        "max_tokens": max_tokens,
+        "stream": True,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ],
+    }
+    try:
+        with llm.compat.stream("POST", "/chat/completions", json=body) as response:
+            if response.status_code >= 400:
+                # Como en `compat_complete`: el cuerpo de error no se lee ni se registra.
+                raise LLMUnavailableError(f"el LLM respondió con error {response.status_code}")
+            finished = False
+            for line in response.iter_lines():
+                chunk = _sse_data(line)
+                if chunk is None:
+                    continue
+                if chunk == "[DONE]":
+                    finished = True
+                    break
+                text, finish_reason = _stream_chunk(chunk)
+                if text:
+                    yield text
+                if finish_reason is not None:
+                    if finish_reason != "stop":
+                        raise LLMError(
+                            f"respuesta incompleta del LLM (finish_reason={finish_reason})"
+                        )
+                    finished = True
+            if not finished:
+                raise LLMError("el LLM cortó la respuesta antes de terminar")
+    except httpx.TimeoutException as e:
+        raise LLMTimeoutError("el LLM se pasó del tiempo") from e
+    except httpx.HTTPError as e:
+        raise LLMUnavailableError("sin conexión con el LLM") from e
+
+
+def _sse_data(line: str) -> str | None:
+    """El contenido de una línea `data:` del SSE; `None` para el resto (comentarios, eventos)."""
+    if not line.startswith("data:"):
+        return None
+    return line[len("data:") :].strip() or None
+
+
+def _stream_chunk(data: str) -> tuple[str, str | None]:
+    """Texto y `finish_reason` de un trozo del stream de Chat Completions."""
+    try:
+        chunk = json.loads(data)
+    except ValueError as e:
+        raise LLMError("trozo del LLM con un formato inesperado") from e
+    if not isinstance(chunk, dict):
+        raise LLMError("trozo del LLM con un formato inesperado")
+    if "error" in chunk:
+        # Igual que con los errores HTTP: el detalle no se registra.
+        raise LLMUnavailableError("el LLM respondió con un error a mitad del texto")
+    choices = chunk.get("choices") or []
+    if not choices:  # p. ej. el trozo final con `usage`
+        return "", None
+    try:
+        choice = choices[0]
+        delta = choice.get("delta") or {}
+        return _delta_text(delta.get("content")), choice.get("finish_reason")
+    except (AttributeError, TypeError) as e:
+        raise LLMError("trozo del LLM con un formato inesperado") from e
+
+
+def _delta_text(content: object) -> str:
+    """El texto de un trozo, sin recortar espacios: se pega con el anterior."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(
+            str(part.get("text", ""))
+            for part in content
+            if isinstance(part, dict) and part.get("type") == "text"
+        )
+    return ""
 
 
 def compat_parse[T: BaseModel](

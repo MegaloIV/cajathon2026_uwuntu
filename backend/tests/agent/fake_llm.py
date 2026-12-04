@@ -1,6 +1,7 @@
 """Cliente falso del SDK `anthropic` para los tests: nunca se llama a la API real."""
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any, cast
@@ -47,6 +48,7 @@ class FakeMessages:
     text: str = "Pagarás 12 cuotas."
     stop_reason: str = "end_turn"
     error: Exception | None = None
+    stream_error: Exception | None = None  # se lanza a mitad del texto, tras el primer trozo
     calls: list[dict[str, Any]] = field(default_factory=list)
 
     def parse(self, **kwargs: Any) -> SimpleNamespace:
@@ -66,10 +68,45 @@ class FakeMessages:
         ]
         return SimpleNamespace(stop_reason=self.stop_reason, content=content)
 
+    def stream(self, **kwargs: Any) -> "FakeStream":
+        """Imita `client.beta.messages.stream`: entrega `text` en trozos de una palabra."""
+        self.calls.append(kwargs)
+        if self.error is not None:
+            raise self.error
+        words = self.text.split(" ")
+        chunks = [w + " " for w in words[:-1]] + [words[-1]]
+        return FakeStream(chunks, self.stop_reason, self.stream_error)
+
     def sent_text(self) -> str:
         """Todo el texto enviado al LLM (prompt del sistema y mensajes)."""
         call = self.calls[-1]
         return call["system"] + "".join(m["content"] for m in call["messages"])
+
+
+class FakeStream:
+    """Imita el `BetaMessageStream` del SDK: `text_stream` y `get_final_message()`."""
+
+    def __init__(self, chunks: list[str], stop_reason: str, error: Exception | None) -> None:
+        self._chunks = chunks
+        self._stop_reason = stop_reason
+        self._error = error
+        self.closed = False
+        self.text_stream = self._text()
+
+    def __enter__(self) -> "FakeStream":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.closed = True
+
+    def _text(self) -> Iterator[str]:
+        for i, chunk in enumerate(self._chunks):
+            if i == 1 and self._error is not None:
+                raise self._error
+            yield chunk
+
+    def get_final_message(self) -> SimpleNamespace:
+        return SimpleNamespace(stop_reason=self._stop_reason)
 
 
 def fake_llm(**kwargs: Any) -> tuple[LLM, FakeMessages]:

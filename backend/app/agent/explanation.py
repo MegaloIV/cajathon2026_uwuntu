@@ -7,7 +7,7 @@ Si no hay LLM o falla, la explicación sale de la plantilla de `template.py`.
 
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -15,7 +15,7 @@ import anthropic
 
 from app.agent import template
 from app.agent.anonymize import anonymize
-from app.agent.llm import FALLBACK_BETA, LLM, LLMError, compat_complete
+from app.agent.llm import FALLBACK_BETA, LLM, LLMError, compat_complete, compat_stream
 from app.domain.contract import GraceType, ScheduleType
 
 logger = logging.getLogger(__name__)
@@ -120,13 +120,7 @@ def explain_for_client(
 
     `ValueError` si el cronograma no tiene cuotas.
     """
-    fallback = template.explain(
-        kind=schedule.kind,
-        installments=[(month, amount) for month, amount, _ in schedule.installments],
-        grace_months=schedule.grace_months,
-        partial_grace=schedule.grace_kind == "partial",
-        plan_b_months=schedule.plan_b.activatable_months if schedule.plan_b else [],
-    )
+    fallback = template_explanation(schedule)
     if llm is None:
         return fallback, "template"
     try:
@@ -134,6 +128,17 @@ def explain_for_client(
     except LLMError as e:
         logger.warning("Explicación por plantilla: %s", e)
     return fallback, "template"
+
+
+def template_explanation(schedule: ScheduleToExplain) -> str:
+    """Explicación de la plantilla; `ValueError` si el cronograma no tiene cuotas."""
+    return template.explain(
+        kind=schedule.kind,
+        installments=[(month, amount) for month, amount, _ in schedule.installments],
+        grace_months=schedule.grace_months,
+        partial_grace=schedule.grace_kind == "partial",
+        plan_b_months=schedule.plan_b.activatable_months if schedule.plan_b else [],
+    )
 
 
 def _llm_explanation(llm: LLM, schedule: ScheduleToExplain) -> str:
@@ -160,14 +165,8 @@ def complete_text(llm: LLM, system_prompt: str, user_message: str) -> str:
             betas=[FALLBACK_BETA],
             fallbacks="default",
         )
-    except anthropic.APITimeoutError as e:
-        raise LLMError("el LLM se pasó del tiempo") from e
-    except anthropic.APIConnectionError as e:
-        raise LLMError("sin conexión con el LLM") from e
-    except anthropic.APIStatusError as e:
-        raise LLMError(f"el LLM respondió con error {e.status_code}") from e
     except anthropic.AnthropicError as e:
-        raise LLMError(f"error del SDK del LLM ({type(e).__name__})") from e
+        raise _sdk_error(e) from e
 
     if response.stop_reason != "end_turn":
         raise LLMError(f"respuesta incompleta del LLM (stop_reason={response.stop_reason})")
@@ -175,6 +174,46 @@ def complete_text(llm: LLM, system_prompt: str, user_message: str) -> str:
     if not text:
         raise LLMError("el LLM no devolvió texto")
     return text
+
+
+def stream_text(llm: LLM, system_prompt: str, user_message: str) -> Iterator[str]:
+    """Como `complete_text`, pero entrega el texto a trozos a medida que el LLM lo escribe.
+
+    Los mismos parámetros que `complete_text`. `LLMError` puede llegar a mitad del texto
+    (corte, error o `stop_reason` distinto de `end_turn`): quien lo consume decide qué hacer
+    con lo que ya mostró. Si el servidor cambia al modelo de respaldo a mitad de la
+    respuesta, lo ya escrito se conserva y el respaldo continúa desde ahí.
+    """
+    if llm.client is None:  # proveedor compatible con OpenAI
+        yield from compat_stream(llm, system_prompt, user_message, MAX_TOKENS)
+        return
+    try:
+        with llm.client.beta.messages.stream(
+            model=llm.model,
+            max_tokens=MAX_TOKENS,
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_message}],
+            output_config={"effort": "low"},
+            betas=[FALLBACK_BETA],
+            fallbacks="default",
+        ) as stream:
+            yield from stream.text_stream
+            stop_reason = stream.get_final_message().stop_reason
+    except anthropic.AnthropicError as e:
+        raise _sdk_error(e) from e
+    if stop_reason != "end_turn":
+        raise LLMError(f"respuesta incompleta del LLM (stop_reason={stop_reason})")
+
+
+def _sdk_error(e: anthropic.AnthropicError) -> LLMError:
+    """El error del SDK de Claude como `LLMError`, con un mensaje en español."""
+    if isinstance(e, anthropic.APITimeoutError):
+        return LLMError("el LLM se pasó del tiempo")
+    if isinstance(e, anthropic.APIConnectionError):
+        return LLMError("sin conexión con el LLM")
+    if isinstance(e, anthropic.APIStatusError):
+        return LLMError(f"el LLM respondió con error {e.status_code}")
+    return LLMError(f"error del SDK del LLM ({type(e).__name__})")
 
 
 def build_user_message(schedule: ScheduleToExplain) -> str:

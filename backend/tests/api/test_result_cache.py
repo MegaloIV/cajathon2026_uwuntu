@@ -18,6 +18,18 @@ ENFEN = "/api/v1/enfen/status"
 # ---- ResultCache -------------------------------------------------------------------
 
 
+def test_put_and_get_share_entries_with_get_or_compute_and_keep_the_limit():
+    cache: ResultCache[int] = ResultCache(2)
+    assert cache.get("a") is None
+    cache.put("a", 1)
+    assert cache.get("a") == 1
+    assert cache.get_or_compute("a", lambda: 99) == 1
+    cache.put("b", 2)
+    cache.put("c", 3)
+    assert cache.get("a") is None  # la más antigua sale al pasar el tope
+    assert len(cache) == 2
+
+
 def test_cache_computes_once_per_key():
     cache: ResultCache[int] = ResultCache(4)
     calls = []

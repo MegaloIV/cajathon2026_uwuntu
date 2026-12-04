@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [La explicación y el sustento llegan a trozos (streaming)](#2026-12-04-la-explicación-y-el-sustento-llegan-a-trozos-streaming) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Id real del crédito en la cobranza prioritaria](#2026-12-04-id-real-del-crédito-en-la-cobranza-prioritaria) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Nombre del asesor en el historial y en la reprogramación](#2026-12-04-nombre-del-asesor-en-el-historial-y-en-la-reprogramación) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Semáforo de cada cronograma en `POST /schedules`](#2026-12-04-semáforo-de-cada-cronograma-en-post-schedules) | Nuevo (frontend ya adaptado) |
@@ -49,6 +50,20 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 ---
 
+
+## 2026-12-04: La explicación y el sustento llegan a trozos (streaming)
+
+**Nuevo: el frontend ya está adaptado** (`src/api/client.ts` → `streamPost`, `src/api/endpoints.ts`, `src/features/evaluation/aiTexts.ts`, `liveText.ts`, `ClientExplanation.tsx`, `CommitteeNote.tsx` y `EvaluationView.tsx`). El sustento tardaba ~25 s en aparecer de golpe; ahora el primer texto se ve a los ~5-9 s y se va completando. Los endpoints de siempre no cambian.
+
+- **Endpoints nuevos**, con el mismo cuerpo, la misma sesión y los mismos roles que los de siempre (asesor y gerente): `POST /schedules/explanation/stream` y `POST /schedules/committee-report/stream`. Responden `text/event-stream` (SSE). Los errores siguen siendo JSON y llegan **antes** de abrir el stream: 401, 422 (cronograma sin cuotas, giro o zona fuera del catálogo…), etc.
+- **Eventos** (cada `data:` es un JSON en una línea):
+  - `facts` (solo el sustento, primero): todo lo de `CommitteeReportResponse` menos `text` y `origin` (`chosen_schedule`, `cycle`, `capacity`, `zone_main_activity`, `sources`). Con eso ya se puede dibujar el gráfico de capacidad mientras llega el texto.
+  - `delta` `{text}`: un trozo más; se pega al final de lo recibido.
+  - `replace` `{text}`: reemplaza **todo** lo recibido por la plantilla. Llega sin LLM, si el LLM falla o se corta a mitad, o si el texto terminado presenta el plan B como automático (la misma revisión de siempre, que solo se puede hacer al final).
+  - `done` `{text, origin}`: el texto definitivo (`origin`: `llm` o `template`). Usar este `text` como el final.
+- **Caché:** el stream del sustento comparte la caché con `POST /schedules/committee-report`. Si ya estaba guardado, llega `facts`, un solo `delta` con todo el texto y `done`.
+- **En el frontend:** `streamPost(path, body, onEvent, signal)` lee el stream con `fetch` + `ReadableStream` y la misma sesión que `request`. Si el stream falla (sin conexión, 5xx, se corta antes de `done`), se pide al endpoint de siempre sin streaming; con 400, 401, 403, 413 o 422 se muestra el error. Mientras llega el texto se ve "Escribiendo…"; compartir, copiar e imprimir aparecen al terminar.
+- **Precarga:** apenas `POST /schedules` responde, `EvaluationView` arranca en segundo plano el sustento y la explicación del cronograma que se muestra primero (`preloadTexts`). Al abrirlos ya están avanzados o listos, sin pedirlos dos veces (`LiveTexts` recuerda por llave). Si se calcula otra solicitud o se sale de la pantalla, lo que siga en camino se cancela con `AbortController`.
 
 ## 2026-12-04: Id real del crédito en la cobranza prioritaria
 

@@ -40,6 +40,22 @@ class ResultCache[V]:
         with self._lock:
             self._entries.clear()
 
+    def get(self, key: Hashable) -> V | None:
+        """El valor guardado para `key`, o `None` si no hay (no espera cálculos en curso)."""
+        with self._lock:
+            if key not in self._entries:
+                return None
+            self._entries.move_to_end(key)
+            return self._entries[key]
+
+    def put(self, key: Hashable, value: V) -> None:
+        """Guarda `value` (p. ej. lo que se armó a trozos con streaming) y respeta el tope."""
+        with self._lock:
+            self._entries[key] = value
+            self._entries.move_to_end(key)
+            while len(self._entries) > self._max:
+                self._entries.popitem(last=False)
+
     def get_or_compute(
         self,
         key: Hashable,
