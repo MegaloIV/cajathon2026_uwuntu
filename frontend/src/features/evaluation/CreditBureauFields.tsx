@@ -1,6 +1,8 @@
 import type { SbsRating } from "@/api/types";
 import { Segmented } from "@/components/ui/Segmented";
+import { FillDemoButton } from "@/components/ui/FillDemoButton";
 import { SelectField } from "@/components/ui/SelectField";
+import { randomCreditBureau } from "@/lib/demoData";
 import type { CreditBureauState } from "./advisorInputs";
 
 const RATINGS: { value: SbsRating; label: string }[] = [
@@ -20,11 +22,16 @@ type CreditBureauFieldsProps = {
 export function CreditBureauFields({ value, onChange }: CreditBureauFieldsProps) {
   return (
     <div className="mt-6">
-      <p className="text-[13.5px] font-semibold">Centrales de riesgo</p>
-      <p className="mb-3 text-[12.5px] text-muted">
-        Lo que viste en Sentinel o Equifax. CPP o peor sube la alerta; dudoso o pérdida: no otorgar
-        o derivar a comité.
-      </p>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-semibold">Centrales de riesgo</p>
+          <p className="text-[12.5px] text-muted">
+            Lo que viste en Sentinel o Equifax. CPP o peor sube la alerta; dudoso o pérdida: no
+            otorgar o derivar a comité.
+          </p>
+        </div>
+        <FillDemoButton onFill={() => onChange(randomCreditBureau())} />
+      </div>
       <div className="grid items-end gap-4 sm:grid-cols-2">
         <SelectField
           label="Calificación SBS"

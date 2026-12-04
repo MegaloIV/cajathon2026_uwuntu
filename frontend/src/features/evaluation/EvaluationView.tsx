@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { ProfileResponse, Schedule, ScheduleRequest, SchedulesResponse } from "@/api/types";
 import { useToast } from "@/components/toast/useToast";
+import { FillDemoButton } from "@/components/ui/FillDemoButton";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Notice } from "@/components/ui/Notice";
 import { NumberField } from "@/components/ui/NumberField";
@@ -13,6 +14,14 @@ import { Step } from "@/components/ui/Step";
 import { isManager } from "@/features/auth/roleLabel";
 import { useAuth } from "@/features/auth/useAuth";
 import { setEvaluationInUrl } from "@/features/history/evaluationUrl";
+import {
+  pickOtherId,
+  randomCashFlow,
+  randomCreditBureau,
+  randomEvents,
+  randomLoan,
+  randomSeason,
+} from "@/lib/demoData";
 import { errorMessage } from "@/lib/errorMessage";
 import { addMonths, formatDateLong, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
 import { AdvisorSummaryCard, type ResultsView } from "./AdvisorSummaryCard";
@@ -99,6 +108,7 @@ export function EvaluationView() {
   };
 
   const selectedBusiness = businessType || catalogs.businessTypes[0]?.id || "";
+  const businessInfo = catalogs.businessTypes.find((b) => b.id === selectedBusiness);
   const selectedZone =
     zone || catalogs.zones.find((z) => z.id === DEFAULT_ZONE)?.id || catalogs.zones[0]?.id || "";
   const zoneInfo = catalogs.zones.find((z) => z.id === selectedZone);
@@ -124,6 +134,21 @@ export function EvaluationView() {
     setCashFlow((current) => ({ ...current, [key]: value }));
   const setLoanField = (key: "amount" | "termMonths" | "ratePercent") => (value: number) =>
     setLoan((current) => ({ ...current, [key]: value }));
+
+  // Datos de prueba (botón de dados de cada sección): distintos en cada clic.
+  const fillBusinessDemo = () => {
+    setBusinessType(pickOtherId(catalogs.businessTypes, selectedBusiness));
+    setZone(pickOtherId(catalogs.zones, selectedZone));
+  };
+  const fillCashFlowDemo = () => {
+    setCashFlow(randomCashFlow({ businessId: selectedBusiness }));
+    setCreditBureau(randomCreditBureau());
+  };
+  const fillSeasonDemo = () => {
+    setSeason(randomSeason(selectedBusiness, businessInfo?.sector));
+    setEvents(Math.random() < 0.5 ? randomEvents(termMonths) : []);
+  };
+  const fillLoanDemo = () => setLoan(randomLoan(netBalance, startOptions));
 
   const applyProfile = ({ profile, origin, notices }: ProfileResponse) => {
     setCashFlow({
@@ -308,6 +333,12 @@ export function EvaluationView() {
             <Step
               title="Negocio y zona"
               detail="Cualquier actividad del cliente, del catálogo de giros, y la zona donde trabaja."
+              action={
+                <FillDemoButton
+                  onFill={fillBusinessDemo}
+                  disabled={catalogs.loading || catalogs.businessTypes.length === 0}
+                />
+              }
             >
               <div className="grid gap-4 md:grid-cols-3">
                 <SelectField
@@ -359,8 +390,13 @@ export function EvaluationView() {
             <Step
               title="Flujo de caja de un mes típico"
               detail="Ingresos menos todo lo que sale: negocio, hogar y cuotas en otras entidades."
+              action={<FillDemoButton onFill={fillCashFlowDemo} />}
             >
-              <ConversationImport businessType={selectedBusiness} onProfile={applyProfile} />
+              <ConversationImport
+                businessType={selectedBusiness}
+                business={businessInfo}
+                onProfile={applyProfile}
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <MoneyField
                   label="Ventas o ingresos del negocio"
@@ -404,6 +440,7 @@ export function EvaluationView() {
             <Step
               title="Temporada del negocio"
               detail="Lo que contó el cliente: en qué meses vende más, menos o no tiene ingreso del negocio."
+              action={<FillDemoButton onFill={fillSeasonDemo} />}
             >
               <SeasonPicker season={season} onToggle={(i) => setSeason((s) => cycleMonth(s, i))} />
               <ExpectedEventsEditor events={events} onChange={setEvents} months={termMonths} />
@@ -411,7 +448,11 @@ export function EvaluationView() {
           </Reveal>
 
           <Reveal index={3}>
-            <Step title="Crédito" detail="Monto, plazo y tasa del préstamo que se evalúa.">
+            <Step
+              title="Crédito"
+              detail="Monto, plazo y tasa del préstamo que se evalúa."
+              action={<FillDemoButton onFill={fillLoanDemo} />}
+            >
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <MoneyField label="Monto" value={loan.amount} onChange={setLoanField("amount")} />
                 <NumberField

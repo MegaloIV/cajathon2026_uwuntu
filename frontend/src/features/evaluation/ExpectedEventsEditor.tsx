@@ -1,6 +1,8 @@
 import { Plus, X } from "lucide-react";
+import { FillDemoButton } from "@/components/ui/FillDemoButton";
 import { NumberField } from "@/components/ui/NumberField";
 import { SelectField } from "@/components/ui/SelectField";
+import { randomEvents } from "@/lib/demoData";
 import { formatMonthLong } from "@/lib/format";
 import type { EventDraft } from "./advisorInputs";
 
@@ -31,12 +33,17 @@ export function ExpectedEventsEditor({ events, onChange, months }: ExpectedEvent
 
   return (
     <div className="mt-6">
-      <p className="text-[13.5px] font-semibold">Eventos que afectarán el negocio</p>
-      <p className="mb-3 text-[12.5px] text-muted">
-        Lo que los números todavía no muestran: un embarazo, una obra frente al negocio. Baja el
-        ingreso de esos meses antes de calcular. La descripción no sale de la Caja: al sustento solo
-        va la cifra.
-      </p>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-semibold">Eventos que afectarán el negocio</p>
+          <p className="text-[12.5px] text-muted">
+            Lo que los números todavía no muestran: un embarazo, una obra frente al negocio. Baja el
+            ingreso de esos meses antes de calcular. La descripción no sale de la Caja: al sustento
+            solo va la cifra.
+          </p>
+        </div>
+        <FillDemoButton onFill={() => onChange(randomEvents(months))} />
+      </div>
       <div className="space-y-3">
         {events.map((e) => {
           const options = months.includes(e.startMonth) ? months : [e.startMonth, ...months];

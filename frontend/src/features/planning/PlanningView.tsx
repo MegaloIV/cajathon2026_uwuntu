@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { api } from "@/api/endpoints";
 import { Card } from "@/components/ui/Card";
+import { FillDemoButton } from "@/components/ui/FillDemoButton";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Notice } from "@/components/ui/Notice";
 import { Reveal } from "@/components/ui/Reveal";
@@ -9,6 +10,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { Stat } from "@/components/ui/Stat";
 import { useEnfen } from "@/features/enfen/useEnfen";
 import { useApiResource } from "@/hooks/useApiResource";
+import { randomLendingBase } from "@/lib/demoData";
 import { addMonths, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
 import { CollectionPanel } from "./CollectionPanel";
 import { riskLevel, suggestedTarget } from "./labels";
@@ -195,9 +197,13 @@ export function PlanningView() {
 
       <Reveal index={0}>
         <Card className="p-5 sm:p-7">
-          <h2 className="font-display text-[22px] font-bold tracking-[-0.015em] sm:text-[24px]">
-            Riesgo por zona y mes
-          </h2>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="min-w-0 font-display text-[22px] font-bold tracking-[-0.015em] sm:text-[24px]">
+              Riesgo por zona y mes
+            </h2>
+            {/* Solo llena la meta base: los filtros no son datos que se ingresan. */}
+            {missingBase && <FillDemoButton onFill={() => setManualBase(randomLendingBase())} />}
+          </div>
           <p className="mt-1 max-w-[62ch] text-[14px] text-muted">
             Dónde y cuándo el clima puede pegar a la cartera, y cómo ajustar las metas y la
             cobranza. En campañas comerciales (Navidad, Fiestas Patrias, Día de la Madre, campaña

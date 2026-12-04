@@ -8,6 +8,7 @@ import { PrintArea } from "@/components/PrintArea";
 import { ShareActions } from "@/components/ShareActions";
 import { useToast } from "@/components/toast/useToast";
 import { Card } from "@/components/ui/Card";
+import { FillDemoButton } from "@/components/ui/FillDemoButton";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Notice } from "@/components/ui/Notice";
 import { NumberField } from "@/components/ui/NumberField";
@@ -18,6 +19,12 @@ import { SelectField } from "@/components/ui/SelectField";
 import { Step } from "@/components/ui/Step";
 import { useApiResource } from "@/hooks/useApiResource";
 import { cx } from "@/lib/cx";
+import {
+  pickOtherId,
+  randomCashFlow,
+  randomNoIncomeMonths,
+  randomRestructuringLoan,
+} from "@/lib/demoData";
 import { errorMessage } from "@/lib/errorMessage";
 import {
   addMonths,
@@ -118,6 +125,26 @@ export function RestructuringView() {
         : [...current, month].sort((a, b) => a - b),
     );
 
+  // Datos de prueba (botón de dados de cada sección): distintos en cada clic.
+  const fillRequestDemo = () => {
+    setClientRequested(true);
+    setZone(pickOtherId(zones.data ?? [], zone));
+  };
+  const fillCashFlowDemo = () => {
+    setCashFlow(randomCashFlow({ scale: 0.7 }));
+    setNoIncomeMonths(randomNoIncomeMonths());
+  };
+  const fillLoanDemo = () => {
+    const demo = randomRestructuringLoan(cashFlow.income, startOptions);
+    setPrincipal(demo.principal);
+    setTotalDebt(demo.totalDebt);
+    setRatePercent(demo.ratePercent);
+    setTerm(demo.term);
+    setGrace(demo.grace);
+    setGraceKind(demo.graceKind);
+    setStartMonth(demo.startMonth);
+  };
+
   const simulate = async () => {
     setBusy(true);
     setError(null);
@@ -187,6 +214,12 @@ export function RestructuringView() {
             <Step
               title="El cliente lo solicita"
               detail="Solo se reprograma a pedido del cliente: nunca de oficio."
+              action={
+                <FillDemoButton
+                  onFill={fillRequestDemo}
+                  disabled={zones.loading || !zones.data?.length}
+                />
+              }
             >
               <CheckField checked={clientRequested} onChange={setClientRequested}>
                 El cliente solicitó reprogramar o refinanciar su crédito.
@@ -236,6 +269,7 @@ export function RestructuringView() {
             <Step
               title="Nueva evaluación: flujo de caja"
               detail="La cuota que puede pagar sale de su flujo de hoy, no de la cuota de antes."
+              action={<FillDemoButton onFill={fillCashFlowDemo} />}
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <MoneyField
@@ -304,6 +338,7 @@ export function RestructuringView() {
             <Step
               title="Crédito actual y condiciones"
               detail="Saldo y deuda de hoy; plazo y gracia si se refinancia."
+              action={<FillDemoButton onFill={fillLoanDemo} />}
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <MoneyField label="Saldo de capital" value={principal} onChange={setPrincipal} />
