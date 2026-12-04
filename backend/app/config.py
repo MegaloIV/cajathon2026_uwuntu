@@ -118,23 +118,36 @@ class Settings(BaseSettings):
     @field_validator("frontend_origin", mode="before")
     @classmethod
     def _frontend_origin(cls, value: object) -> object:
-        """Origen exacto del frontend para CORS: esquema, dominio y puerto, sin ruta."""
+        """Orígenes exactos del frontend para CORS, separados por coma.
+
+        Cada uno es esquema, dominio y puerto, sin ruta. Se aceptan varios para servir el
+        mismo frontend desde más de un dominio (p. ej. Cloud Run y Cloudflare Pages).
+        """
         if not isinstance(value, str):
             return value
-        origin = value.strip().rstrip("/")  # con "/" al final, CORS nunca coincidiría
-        parts = urlsplit(origin)
-        if parts.scheme not in ("https", "http") or not parts.hostname:
-            raise ValueError(
-                "FRONTEND_ORIGIN debe ser un origen http(s), p. ej. http://localhost:5173 "
-                "(tampoco se acepta '*')"
-            )
-        if parts.path or parts.query or parts.fragment or parts.username or parts.password:
-            raise ValueError("FRONTEND_ORIGIN es solo esquema, dominio y puerto, sin ruta")
-        try:
-            parts.port  # noqa: B018  # valida el puerto (lanza ValueError si no es un número)
-        except ValueError as e:
-            raise ValueError("FRONTEND_ORIGIN tiene un puerto inválido") from e
-        return origin
+        origins: list[str] = []
+        for item in value.split(","):
+            origin = item.strip().rstrip("/")  # con "/" al final, CORS nunca coincidiría
+            parts = urlsplit(origin)
+            if parts.scheme not in ("https", "http") or not parts.hostname:
+                raise ValueError(
+                    "FRONTEND_ORIGIN debe ser uno o más orígenes http(s) separados por coma, "
+                    "p. ej. http://localhost:5173 (tampoco se acepta '*')"
+                )
+            if parts.path or parts.query or parts.fragment or parts.username or parts.password:
+                raise ValueError("FRONTEND_ORIGIN es solo esquema, dominio y puerto, sin ruta")
+            try:
+                parts.port  # noqa: B018  # valida el puerto (lanza ValueError si no es un número)
+            except ValueError as e:
+                raise ValueError("FRONTEND_ORIGIN tiene un puerto inválido") from e
+            if origin not in origins:
+                origins.append(origin)
+        return ",".join(origins)
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        """Lista de orígenes permitidos por CORS (`FRONTEND_ORIGIN` separado por coma)."""
+        return self.frontend_origin.split(",")
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:

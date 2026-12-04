@@ -1,3 +1,10 @@
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from tests.api.conftest import offline_settings
+
+
 def test_health_returns_ok(client):
     response = client.get("/health")
     assert response.status_code == 200
@@ -35,3 +42,20 @@ def test_cors_rejects_other_origin(client):
         headers={"Origin": "https://otro.example", "Access-Control-Request-Method": "GET"},
     )
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_allows_each_configured_origin():
+    settings = Settings(
+        **{
+            **offline_settings().model_dump(),
+            "frontend_origin": "https://web.example, https://crediflow.example",
+        },
+        _env_file=None,  # pyright: ignore[reportCallIssue]
+    )
+    with TestClient(create_app(settings)) as client:
+        for origin in ("https://web.example", "https://crediflow.example"):
+            response = client.options(
+                "/api/v1/catalogs/business-types",
+                headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+            )
+            assert response.headers["access-control-allow-origin"] == origin

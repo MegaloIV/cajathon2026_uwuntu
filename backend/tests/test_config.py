@@ -132,10 +132,20 @@ def test_invalid_supabase_url_is_rejected(value):
         ("http://localhost:5173", "http://localhost:5173"),
         ("http://localhost:5173/", "http://localhost:5173"),
         ("https://uwuntu.example", "https://uwuntu.example"),
+        (
+            "https://a.example/, https://b.example:8443",
+            "https://a.example,https://b.example:8443",
+        ),
+        ("https://a.example,https://a.example/", "https://a.example"),
     ],
 )
 def test_frontend_origin_is_normalized(value, expected):
     assert _settings(frontend_origin=value).frontend_origin == expected
+
+
+def test_frontend_origins_lists_each_origin():
+    settings = _settings(frontend_origin="https://a.example, https://b.example")
+    assert settings.frontend_origins == ["https://a.example", "https://b.example"]
 
 
 @pytest.mark.parametrize(
@@ -149,6 +159,9 @@ def test_frontend_origin_is_normalized(value, expected):
         "http://localhost:puerto",
         "ws://localhost:5173",
         "null",
+        "https://a.example,",
+        "https://a.example,*",
+        "https://a.example,https://b.example/app",
     ],
 )
 def test_invalid_frontend_origin_is_rejected(value):
