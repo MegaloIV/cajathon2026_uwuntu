@@ -121,7 +121,7 @@ def build_observations(series: pd.DataFrame) -> Observations:
                 for s, y in zip(data["sector"], data["year"], strict=True)
             ]
         ),
-        year_group_sector=pairs["sector"].to_numpy(dtype=int),
+        year_group_sector=np.asarray(pairs["sector"], dtype=int),
         log_ratio=data["log_ratio"].to_numpy(dtype=float),
     )
 
