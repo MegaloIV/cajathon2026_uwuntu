@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from app.config import get_settings
-from app.datasets.context import DEFAULT_EXPOSURE, load_data
+from app.datasets.context import DEFAULT_EXPOSURE, DEFAULT_SHOCK, load_data
 from app.domain.contract import SCENARIOS, ClientProfile, LoanRequest, Parameters
 from app.domain.engine import generate_schedules
 from app.domain.simulation import SIGMA_MONTH, SIGMA_YEAR
@@ -127,6 +127,47 @@ def test_reads_each_etl_table(tmp_path):
     assert ctx.enfen_adjustment["alert"]["normal"] == 1.0
     assert ctx.zone_exposure == {"el_porvenir": 0.8, "huanchaco": DEFAULT_EXPOSURE}
     assert ctx.zone_monthly_risk["el_porvenir"][1] > ctx.zone_monthly_risk["el_porvenir"][7]
+
+
+def test_non_monotone_shock_table_is_raised_and_warned(tmp_path, caplog):
+    _catalog(tmp_path)
+    rows = [
+        {"scenario": sc, "sector": "footwear", "drop": d}
+        for sc, d in [("heavy_rains", 0.2), ("strong_nino", 0.0), ("extreme_nino", 0.1)]
+    ]
+    rows.append({"scenario": "heavy_rains", "sector": "bakery", "drop": 0.1})
+    rows.append({"scenario": "extreme_nino", "sector": "bakery", "drop": 0.3})
+    _write(tmp_path, "shock", rows)
+    with caplog.at_level("WARNING"):
+        data = load_data(tmp_path)
+    shock = data.context.shock
+    assert [shock[s]["footwear"] for s in SCENARIOS] == [
+        DEFAULT_SHOCK["normal"],
+        0.2,
+        0.2,
+        0.2,
+    ]
+    assert shock["extreme_nino"]["bakery"] == 0.3  # ya crecía: no se toca
+    assert any("footwear/strong_nino" in n and "shock" in n for n in data.notices)
+    assert not any("bakery" in n for n in data.notices if "shock" in n)
+    assert "shock" in caplog.text
+
+
+def test_monotone_shock_table_raises_no_notice(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "shock",
+        [{"scenario": "strong_nino", "sector": "footwear", "drop": 0.42}],
+    )
+    assert not any("shock" in n for n in load_data(tmp_path).notices)
+
+
+def test_real_fallback_shock_never_decreases_with_severity():
+    ctx = load_data(REAL_DATA).context
+    for giro in ctx.shock["normal"]:
+        drops = [ctx.shock[s][giro] for s in SCENARIOS]
+        assert drops == sorted(drops), giro
 
 
 def test_uses_versioned_fallback_when_processed_is_missing(tmp_path):

@@ -14,7 +14,13 @@ sectores de scripts/bcrp_sectors.py:
    que su tendencia) se deja en 0: el escenario mide el golpe, y un Niño no se usa para
    proyectar más ingresos. La columna `raw_drop` guarda el valor sin recortar.
 4. `normal` = 0 por definición.
-5. Si a un sector le falta un escenario (las series de La Libertad empiezan en 2005 y la
+5. Orden monótono (máximo acumulado): las series nacionales mezclan el Niño con otras
+   crisis (la recesión y las protestas de 2023, la crisis asiática de 1998), y en 9 de
+   15 sectores la caída no crece de un escenario al siguiente. Por sector, cada escenario
+   toma el máximo entre su caída y la de los escenarios más suaves:
+   `normal ≤ heavy_rains ≤ strong_nino ≤ extreme_nino`. `raw_drop` conserva el promedio
+   de los análogos tal como salió, sin recortar ni subir; `drop` es el valor final.
+6. Si a un sector le falta un escenario (las series de La Libertad empiezan en 2005 y la
    de turismo termina en 2019): entre dos vecinos, su promedio (`normal` = 0 cuenta como
    vecino); si es el escenario más alto, el vecino de abajo × la razón entre los dos
    escenarios en los sectores que tienen ambos (nunca menor que 1). Se marca `supuesto`.
@@ -22,12 +28,16 @@ sectores de scripts/bcrp_sectors.py:
 Las series nacionales se piden desde HISTORY_START para cubrir 1998; la copia cruda queda
 en data/raw/bcrp_history_<fecha>.json.
 
+Si hay que corregir una tabla que ya existe sin volver a descargar (por ejemplo, la copia de
+data/fallback/shock.json), `--fix-fallback` le aplica solo el paso 5.
+
 Salida: data/processed/shock.parquet (`scenario`, `sector`, `drop`, `raw_drop`,
 `analog_years`, `n_analogs`, `series_id`, `geography`, `source`, `downloaded_on`).
 
 Uso (desde backend/):
     uv run python -m scripts.shock_analogs            # descarga y guarda copia en data/raw/
     uv run python -m scripts.shock_analogs --offline  # usa la última copia de data/raw/
+    uv run python -m scripts.shock_analogs --fix-fallback  # corrige data/fallback/shock.json
 """
 
 import argparse
@@ -181,6 +191,33 @@ def ordering_problems(table: pd.DataFrame) -> list[str]:
     return problems
 
 
+def enforce_monotone(table: pd.DataFrame) -> pd.DataFrame:
+    """Copia de la tabla con `drop` en máximo acumulado según `SCENARIOS` en cada sector.
+
+    Garantiza `normal ≤ heavy_rains ≤ strong_nino ≤ extreme_nino`. Es idempotente y no toca
+    `raw_drop`. En las filas que sube, `source` agrega el motivo.
+    """
+    out = table.copy()
+    out["drop"] = out["drop"].astype(float)
+    rank = {sc: i for i, sc in enumerate(SCENARIOS)}
+    for sector in out["sector"].unique():
+        rows = out.loc[out["sector"] == sector]
+        order = sorted(rows.index, key=lambda i: rank[str(out.at[i, "scenario"])])
+        top = 0.0
+        for i in order:
+            value = float(out.at[i, "drop"])
+            if value < top:
+                before = f"{value:.4f}"
+                out.at[i, "drop"] = top
+                out.at[i, "source"] = (
+                    f"{out.at[i, 'source']}; subido de {before} a {top:.4f} por el orden"
+                    " monótono (máximo acumulado)"
+                )
+            else:
+                top = value
+    return out
+
+
 def _source(sector: SectorSeries, cell: ShockCell, scenario: Scenario) -> str:
     if scenario == "normal":
         return "definición (§2.6): sin Niño no hay caída"
@@ -223,7 +260,7 @@ def build_shock(
         for scenario in SCENARIOS
         for cell in (filled[sec.sector][scenario],)
     ]
-    return pd.DataFrame(rows)
+    return enforce_monotone(pd.DataFrame(rows))
 
 
 def analog_scenarios(
@@ -241,6 +278,20 @@ def analog_scenarios(
     return {y: by_year[y] for y in years}
 
 
+def fix_fallback(path: Path) -> int:
+    """Aplica `enforce_monotone` a una copia de respaldo en JSON; devuelve las filas subidas."""
+    table = pd.DataFrame(json.loads(path.read_text(encoding="utf-8")))
+    fixed = enforce_monotone(table)
+    changed = sum(f != t for f, t in zip(fixed["drop"], table["drop"], strict=True))
+    if changed:
+        text = fixed.to_json(
+            orient="records", force_ascii=False, indent=1, date_format="iso", double_precision=15
+        )
+        path.write_text((text or "[]") + chr(10), encoding="utf-8")
+    logger.info("%s: %d filas subidas por el orden monótono", path.name, changed)
+    return changed
+
+
 def _latest_raw() -> Path:
     files = sorted((DATA_DIR / "raw").glob("bcrp_history_*.json"))
     if not files:
@@ -251,8 +302,16 @@ def _latest_raw() -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description="ETL de shock: caída por sector y escenario")
     parser.add_argument("--offline", action="store_true", help="usar la última copia de data/raw/")
+    parser.add_argument(
+        "--fix-fallback",
+        action="store_true",
+        help="solo aplicar el orden monótono a data/fallback/shock.json, sin descargar",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if args.fix_fallback:
+        fix_fallback(DATA_DIR / "fallback" / "shock.json")
+        return
 
     if args.offline:
         raw_path = _latest_raw()

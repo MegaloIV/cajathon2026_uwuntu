@@ -12,7 +12,14 @@ from zoneinfo import ZoneInfo
 from app.config import Settings
 from app.datasets.context import LoadedData, load_data
 from app.datasets.zone_activity import load_zone_activity, zone_seasons
-from app.domain.contract import ClientProfile, DataContext, LoanRequest, Parameters, ScheduleResult
+from app.domain.contract import (
+    ClientProfile,
+    DataContext,
+    LoanRequest,
+    Parameters,
+    Schedule,
+    ScheduleResult,
+)
 from app.domain.engine import generate_schedules
 from app.domain.metrics import lender_pv
 from app.domain.optimizer import minimum_installment
@@ -29,9 +36,14 @@ TABLES = (
     "shock",
     "zone_exposure",
     "zone_monthly_risk",
+    "sector_seasonality_bayes",  # temporada principal de los sectores
+    "sector_income_volatility",  # volatilidad relativa por sector
+    "supplier_business_types",  # contagio por rubro proveedor
 )
 # Actividad principal de cada zona: opcionales, sin ellas la temporada es solo la del giro.
 ZONE_TABLES = ("zone_main_activity", "zone_activity_seasonality")
+PRESSURE_STATS = ("fijo", "estacional", "plan B")  # cronogramas de la tabla de presión
+PLAN_B_NOT_OFFERED = "El plan B no se ofrece"
 PROFILES = {"holgado": 8000.0, "medio": 6000.0, "ajustado": 5000.0}
 NOTICE_TYPES = ("relajó ε", "solo capacidad", "supera capacidad", "fijo")
 GUARANTEES = (
@@ -196,9 +208,48 @@ class Summary:
     )
     no_improvement: dict[str, Counter[str]] = field(default_factory=dict)
     plan_b_zones: dict[str, Counter[str]] = field(default_factory=dict)
+    pressure: dict[str, Counter[str]] = field(
+        default_factory=lambda: {p: Counter() for p in PROFILES}
+    )
+    pressure_sums: dict[str, dict[str, float]] = field(
+        default_factory=lambda: {p: {} for p in PROFILES}
+    )
+    runs: Counter[str] = field(default_factory=Counter)
     errors: list[tuple[str, str]] = field(default_factory=list)
     maximum: float = 0.0
     slowest: str = ""
+
+
+def record_pressure(
+    summary: Summary,
+    profile: str,
+    schedules: dict[str, Schedule],
+    notices: list[str],
+) -> None:
+    """Acumula la presión de pago: estacional frente al fijo, y el plan B frente al estacional."""
+    fixed, seasonal = schedules["fixed"], schedules["seasonal"]
+    counts, sums = summary.pressure[profile], summary.pressure_sums[profile]
+    weighted = (seasonal.p_payment_pressure_weighted, fixed.p_payment_pressure_weighted)
+    counts[
+        "mejora"
+        if weighted[0] < weighted[1]
+        else "empate"
+        if weighted[0] == weighted[1]
+        else "empeora"
+    ] += 1
+    if any(PLAN_B_NOT_OFFERED in notice for notice in notices):
+        counts["plan B no ofrecido"] += 1
+    summary.runs[profile] += 1
+    reserve = schedules.get("seasonal_plan_b")
+    for label, schedule in zip(PRESSURE_STATS, (fixed, seasonal, reserve), strict=True):
+        if schedule is None:
+            continue
+        for scenario in ("normal", "strong_nino"):
+            key = f"{label}/{scenario}"
+            sums[key] = sums.get(key, 0.0) + schedule.p_payment_pressure[scenario]
+        sums[f"{label}/ponderada"] = (
+            sums.get(f"{label}/ponderada", 0.0) + schedule.p_payment_pressure_weighted
+        )
 
 
 def record_expectations(
@@ -214,6 +265,7 @@ def record_expectations(
         return
     fixed = schedules["fixed"].p_late["normal"]
     seasonal = schedules["seasonal"].p_late["normal"]
+    record_pressure(summary, profile, schedules, result.notices)
     outcome = "mejora" if seasonal < fixed else "empate" if seasonal == fixed else "empeora"
     summary.outcomes[profile][outcome] += 1
     categories = classify_notices(result.notices)
@@ -241,7 +293,8 @@ def write_report(data: LoadedData, p: Parameters, summary: Summary, total: float
         "",
         f"Fecha: {datetime.now(ZoneInfo('America/Lima')).isoformat(timespec='seconds')}.",
         "",
-        "Fuente: `backend/data/fallback/*.json` (ocho tablas; copia temporal sin Parquet), "
+        f"Fuente: `backend/data/fallback/*.json` ({len(TABLES)} tablas y las de actividad "
+        "de zona; copia temporal sin Parquet), "
         "cargadas con `app.datasets.context.load_data`, igual que la API. "
         "No se usa el contexto de demostración.",
         "",
@@ -300,6 +353,41 @@ def write_report(data: LoadedData, p: Parameters, summary: Summary, total: float
             + " | ".join(str(counts[k]) for k in (*NOTICE_TYPES, "sin aviso"))
             + " |"
         )
+    lines += [
+        "",
+        "## Presión de pago",
+        "",
+        "Presión de pago: probabilidad de que alguna cuota supere el excedente de su mes "
+        "(`p_payment_pressure`), promedio de todas las ejecuciones del perfil. "
+        "En el plan B (si no se ofrece, es el estacional) se usan las cuotas aceptadas. "
+        "Ponderada = por la probabilidad de cada escenario con el ENFEN en alerta. "
+        "El estacional se compara con el fijo por la presión ponderada; el plan B "
+        "se ofrece solo si baja la presión en `strong_nino` frente al estacional.",
+        "",
+        "| Perfil | Estacional mejora | Empate | Empeora | Plan B no ofrecido |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for profile, counts in summary.pressure.items():
+        lines.append(
+            f"| {profile} | {counts['mejora']} | {counts['empate']} | {counts['empeora']} | "
+            f"{counts['plan B no ofrecido']} |"
+        )
+    lines += [
+        "",
+        "| Perfil | Cronograma | normal | strong_nino | ponderada |",
+        "| --- | --- | ---: | ---: | ---: |",
+    ]
+    for profile, sums in summary.pressure_sums.items():
+        for label in PRESSURE_STATS:
+            runs = summary.runs[profile]
+            lines.append(
+                f"| {profile} | {label} | "
+                + " | ".join(
+                    f"{sums[f'{label}/{k}'] / runs:.3f}"
+                    for k in ("normal", "strong_nino", "ponderada")
+                )
+                + " |"
+            )
     lines += [
         "",
         "## Diez giros con más casos sin mejora",

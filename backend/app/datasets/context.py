@@ -238,12 +238,44 @@ def _shock(
             (str(s), str(sec)): float(d)
             for s, sec, d in zip(table["scenario"], table["sector"], table["drop"], strict=True)
         }
+        by_key = _monotone_shock(by_key, issues)
     else:
         assumed.append("caída del ingreso por escenario")
     return {
         scenario: {t.id: by_key.get((scenario, t.sector), DEFAULT_SHOCK[scenario]) for t in types}
         for scenario in SCENARIOS
     }
+
+
+def _monotone_shock(
+    by_key: dict[tuple[str, str], float], issues: list[str]
+) -> dict[tuple[str, str], float]:
+    """Caída por (escenario, sector) en máximo acumulado: normal ≤ lluvias ≤ fuerte ≤ extremo.
+
+    Red de seguridad de la regla de `scripts/shock_analogs.py`: una tabla vieja o editada a
+    mano no puede dejar que un escenario más severo golpee menos que uno más suave. Lo que
+    sube se registra en el log y se avisa en `notices`.
+    """
+    out = dict(by_key)
+    raised: list[str] = []
+    for sector in sorted({sec for _, sec in by_key}):
+        top = 0.0
+        for scenario in SCENARIOS:
+            if (scenario, sector) not in by_key:
+                continue
+            value = by_key[(scenario, sector)]
+            if value < top:
+                out[(scenario, sector)] = top
+                raised.append(f"{sector}/{scenario} {value:.3f} → {top:.3f}")
+            else:
+                top = value
+    if raised:
+        warn(
+            issues,
+            f"La tabla shock no crecía con la severidad del escenario en {len(raised)} casos: "
+            f"se subieron al máximo de los escenarios más suaves ({', '.join(raised)}).",
+        )
+    return out
 
 
 def _probabilities(data_dir: Path, assumed: list[str], issues: list[str]) -> dict[str, float]:

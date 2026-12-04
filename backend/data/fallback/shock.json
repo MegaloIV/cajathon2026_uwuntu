@@ -38,13 +38,13 @@
  {
   "scenario":"extreme_nino",
   "sector":"agriculture",
-  "drop":0.058,
+  "drop":0.069,
   "raw_drop":0.058,
   "analog_years":"1998",
   "n_analogs":1,
   "series_id":"PN01756AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01756AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP)",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01756AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); subido de 0.0580 a 0.0690 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -230,13 +230,13 @@
  {
   "scenario":"extreme_nino",
   "sector":"manufacturing",
-  "drop":0.0036,
+  "drop":0.0978,
   "raw_drop":0.0036,
   "analog_years":"1998",
   "n_analogs":1,
   "series_id":"PN02028AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02028AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP)",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02028AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); subido de 0.0036 a 0.0978 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -326,13 +326,13 @@
  {
   "scenario":"extreme_nino",
   "sector":"apparel",
-  "drop":0.0973,
+  "drop":0.137,
   "raw_drop":0.0973,
   "analog_years":"1998",
   "n_analogs":1,
   "series_id":"PN02045AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02045AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP)",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02045AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); subido de 0.0973 a 0.1370 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -374,13 +374,13 @@
  {
   "scenario":"extreme_nino",
   "sector":"bakery",
-  "drop":0.0,
+  "drop":0.148,
   "raw_drop":-0.1785,
   "analog_years":"1998",
   "n_analogs":1,
   "series_id":"PN02032AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02032AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02032AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0; subido de 0.0000 a 0.1480 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -458,25 +458,25 @@
  {
   "scenario":"strong_nino",
   "sector":"printing",
-  "drop":0.0,
+  "drop":0.1847,
   "raw_drop":-0.1251,
   "analog_years":"2023",
   "n_analogs":1,
   "series_id":"PN02055AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02055AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02055AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0; subido de 0.0000 a 0.1847 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
   "scenario":"extreme_nino",
   "sector":"printing",
-  "drop":0.0,
+  "drop":0.1847,
   "raw_drop":-0.4175,
   "analog_years":"1998",
   "n_analogs":1,
   "series_id":"PN02055AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02055AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02055AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0; subido de 0.0000 a 0.1847 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -518,13 +518,13 @@
  {
   "scenario":"extreme_nino",
   "sector":"metalworking",
-  "drop":0.0149,
+  "drop":0.1961,
   "raw_drop":0.0149,
   "analog_years":"1998",
   "n_analogs":1,
   "series_id":"PN02073AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02073AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP)",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN02073AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); subido de 0.0149 a 0.1961 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -566,13 +566,13 @@
  {
   "scenario":"extreme_nino",
   "sector":"construction",
-  "drop":0.0715,
+  "drop":0.1554,
   "raw_drop":0.0715,
   "analog_years":"1998",
   "n_analogs":1,
   "series_id":"PN01766AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01766AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP)",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01766AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); subido de 0.0715 a 0.1554 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -602,13 +602,13 @@
  {
   "scenario":"strong_nino",
   "sector":"retail",
-  "drop":0.0,
+  "drop":0.0368,
   "raw_drop":-0.0281,
   "analog_years":"2023",
   "n_analogs":1,
   "series_id":"PN01767AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01767AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01767AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); creció más que su tendencia → 0; subido de 0.0000 a 0.0368 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {
@@ -650,13 +650,13 @@
  {
   "scenario":"strong_nino",
   "sector":"services",
-  "drop":0.0064,
+  "drop":0.0269,
   "raw_drop":0.0064,
   "analog_years":"2023",
   "n_analogs":1,
   "series_id":"PN01768AM",
   "geography":"Perú",
-  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01768AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP)",
+  "source":"BCRPData (Banco Central de Reserva del Perú), serie PN01768AM: enero-abril del año análogo vs. el año anterior × tendencia de 3 años; análogos clasificados con el ICEN (IGP); subido de 0.0064 a 0.0269 por el orden monótono (máximo acumulado)",
   "downloaded_on":"2026-12-03T00:00:00.000"
  },
  {

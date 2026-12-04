@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import numpy as np
@@ -6,13 +7,16 @@ import pytest
 
 from scripts.bcrp_sectors import SECTORS
 from scripts.shock_analogs import (
+    SCENARIOS,
     Scenario,
     ShockCell,
     analog_drop,
     analog_scenarios,
     build_shock,
+    enforce_monotone,
     expected_total,
     fill_missing,
+    fix_fallback,
     observed_drops,
     ordering_problems,
     window_total,
@@ -155,3 +159,84 @@ def test_analogs_are_classified_by_icen_not_by_fame():
     }
     with pytest.raises(ValueError, match="sin clasificar"):
         analog_scenarios(summers.loc[summers["summer"] != 2017])
+
+
+def _table(drops: dict[str, list[float]]) -> pd.DataFrame:
+    """Tabla shock mínima: sector → caídas en heavy_rains, strong_nino y extreme_nino."""
+    rows = [
+        {"scenario": sc, "sector": sec, "drop": d, "raw_drop": d, "source": "serie"}
+        for sec, values in drops.items()
+        for sc, d in zip(SCENARIOS, [0.0, *values], strict=True)
+    ]
+    return pd.DataFrame(rows)
+
+
+def _by_sector(table: pd.DataFrame) -> dict[str, list[float]]:
+    return {
+        str(sec): [float(d) for d in sub["drop"]]
+        for sec, sub in table.groupby("sector", sort=False)
+    }
+
+
+def test_enforce_monotone_takes_the_running_maximum():
+    table = _table(
+        {"footwear": [0.0, 0.0, 0.075], "printing": [0.18, 0.0, 0.0], "ok": [0.1, 0.2, 0.3]}
+    )
+    fixed = enforce_monotone(table)
+    assert _by_sector(fixed) == {
+        "footwear": [0.0, 0.0, 0.0, 0.075],
+        "printing": [0.0, 0.18, 0.18, 0.18],
+        "ok": [0.0, 0.1, 0.2, 0.3],
+    }
+    raised = fixed.loc[fixed["drop"] != table["drop"]]
+    assert set(raised["sector"]) == {"printing"}
+    assert all("monótono" in s for s in raised["source"])
+    assert not any("monótono" in s for s in fixed.loc[fixed["sector"] == "ok", "source"])
+    assert (
+        table["drop"].tolist()
+        == _table(
+            {"footwear": [0.0, 0.0, 0.075], "printing": [0.18, 0.0, 0.0], "ok": [0.1, 0.2, 0.3]}
+        )["drop"].tolist()
+    )  # no muta la entrada
+
+
+def test_enforce_monotone_ignores_row_order_and_is_idempotent():
+    table = _table({"a": [0.3, 0.1, 0.2]}).sample(frac=1, random_state=1)
+    once = enforce_monotone(table)
+    ordered = once.set_index("scenario")["drop"]
+    assert [ordered[s] for s in ("normal", "heavy_rains", "strong_nino", "extreme_nino")] == [
+        0.0,
+        0.3,
+        0.3,
+        0.3,
+    ]
+    twice = enforce_monotone(once)
+    assert twice["drop"].tolist() == once["drop"].tolist()
+    assert twice["source"].tolist() == once["source"].tolist()
+
+
+def test_build_shock_applies_monotone_order_and_keeps_raw_drop():
+    hits = {1998: 0.0, 2017: 0.20, 2023: 0.05}  # extremo y fuerte caen menos que lluvias
+    rows = []
+    for sec in SECTORS:
+        s = _series(hits=hits)
+        rows.append(pd.DataFrame({"series_id": sec.series_id, "period": s.index, "value": s}))
+    analogs: dict[int, Scenario] = {1998: "extreme_nino", 2017: "heavy_rains", 2023: "strong_nino"}
+    shock = build_shock(pd.concat(rows, ignore_index=True), analogs, date(2026, 12, 3))
+    assert ordering_problems(shock) == []
+    one = shock.loc[shock["sector"] == SECTORS[0].sector].set_index("scenario")
+    assert one.loc["strong_nino", "drop"] == pytest.approx(0.20)
+    assert one.loc["strong_nino", "raw_drop"] == pytest.approx(0.05, abs=1e-4)
+    assert one.loc["extreme_nino", "drop"] == pytest.approx(0.20)
+    assert one.loc["extreme_nino", "raw_drop"] == pytest.approx(0.0, abs=1e-4)
+
+
+def test_fix_fallback_rewrites_only_when_something_changes(tmp_path):
+    path = tmp_path / "shock.json"
+    broken = _table({"footwear": [0.0, 0.0, 0.075], "printing": [0.18, 0.0, 0.0]})
+    path.write_text(broken.to_json(orient="records"), encoding="utf-8")
+    assert fix_fallback(path) == 2
+    fixed = pd.DataFrame(json.loads(path.read_text(encoding="utf-8")))
+    assert ordering_problems(fixed) == []
+    assert fixed["raw_drop"].tolist() == broken["raw_drop"].tolist()
+    assert fix_fallback(path) == 0
