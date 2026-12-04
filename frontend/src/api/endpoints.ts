@@ -1,9 +1,10 @@
-import { request } from "./client";
+import { request, streamPost, type StreamEvent } from "./client";
 import type { components } from "./schema";
 import type {
   BusinessType,
   CollectionResponse,
   CommitteeReport,
+  CommitteeReportFacts,
   EnfenStatus,
   EnfenStatusUpdate,
   EvaluationAdvisorList,
@@ -24,6 +25,7 @@ import type {
   Schedule,
   ScheduleRequest,
   SchedulesResponse,
+  TextStreamEvent,
   Zone,
 } from "./types";
 
@@ -61,6 +63,31 @@ export const api = {
     }),
   scheduleExplanation: (body: ExplanationRequest) =>
     request<ExplanationResponse>("/schedules/explanation", { method: "POST", body }),
+  /** El sustento a medida que el LLM lo escribe: `facts`, `delta`/`replace` y `done`. */
+  streamCommitteeReport: (
+    body: ScheduleRequest,
+    chosenSchedule: Schedule["kind"],
+    onEvent: (event: TextStreamEvent<CommitteeReportFacts>) => void,
+    signal?: AbortSignal,
+  ) =>
+    streamPost(
+      "/schedules/committee-report/stream",
+      { ...body, chosen_schedule: chosenSchedule },
+      onEvent as (event: StreamEvent) => void,
+      signal,
+    ),
+  /** La explicación a medida que el LLM la escribe: `delta`/`replace` y `done`. */
+  streamScheduleExplanation: (
+    body: ExplanationRequest,
+    onEvent: (event: TextStreamEvent) => void,
+    signal?: AbortSignal,
+  ) =>
+    streamPost(
+      "/schedules/explanation/stream",
+      body,
+      onEvent as (event: StreamEvent) => void,
+      signal,
+    ),
   evaluations: (filters: EvaluationFilters = {}) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters))

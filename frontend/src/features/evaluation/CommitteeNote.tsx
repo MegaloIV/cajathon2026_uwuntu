@@ -1,55 +1,46 @@
 import { motion } from "motion/react";
 import { Copy } from "lucide-react";
-import { useCallback } from "react";
-import { api } from "@/api/endpoints";
-import type { CapacityMonth, CommitteeReport, Schedule, ScheduleRequest } from "@/api/types";
+import { useEffect } from "react";
+import type { CapacityMonth, Schedule, ScheduleRequest } from "@/api/types";
 import { PrintArea } from "@/components/PrintArea";
 import { ShareActions } from "@/components/ShareActions";
 import { useToast } from "@/components/toast/useToast";
 import { Notice } from "@/components/ui/Notice";
 import { Step } from "@/components/ui/Step";
-import { useApiResource } from "@/hooks/useApiResource";
 import { cx } from "@/lib/cx";
 import { formatMonth, formatSoles } from "@/lib/format";
 import { EASE_OUT } from "@/lib/motion";
+import { committeeKey, committeeTexts, startCommitteeReport } from "./aiTexts";
 import { PHASE, SCHEDULE_LABEL } from "./labels";
+import { useLiveText } from "./liveText";
+import { WritingIndicator } from "./WritingIndicator";
 
 type CommitteeNoteProps = {
   request: ScheduleRequest;
   chosenSchedule: Schedule["kind"];
 };
 
-// El sustento lo redacta el LLM y tarda segundos: se pide una sola vez por solicitud y cronograma.
-// Volver a un cronograma ya visto, o el doble montaje de React en desarrollo, no repite la llamada.
-const MAX_REMEMBERED_REPORTS = 8;
+// El sustento se pide una sola vez por solicitud y cronograma, y llega a trozos (aiTexts.ts):
+// primero las cifras y después el texto. El del cronograma que se muestra primero ya viene
+// precargado desde que se calculó.
 const PRINT_ID = "print-committee";
-const reports = new Map<string, Promise<CommitteeReport>>();
-
-function rememberedReport(request: ScheduleRequest, chosenSchedule: Schedule["kind"]) {
-  const key = JSON.stringify([request, chosenSchedule]);
-  const known = reports.get(key);
-  if (known) return known;
-  const pending = api.committeeReport(request, chosenSchedule);
-  reports.set(key, pending);
-  if (reports.size > MAX_REMEMBERED_REPORTS) reports.delete(reports.keys().next().value!);
-  // Si falla no se recuerda: "Reintentar" tiene que volver a pedirlo.
-  pending.catch(() => reports.delete(key));
-  return pending;
-}
 
 export function CommitteeNote({ request, chosenSchedule }: CommitteeNoteProps) {
   const { notify } = useToast();
-  const load = useCallback(
-    () => rememberedReport(request, chosenSchedule),
-    [request, chosenSchedule],
-  );
-  const { data, error, loading, reload } = useApiResource(load);
-  const paragraphs = data ? data.text.split("\n\n").filter(Boolean) : [];
+  const key = committeeKey(request, chosenSchedule);
+  useEffect(() => {
+    startCommitteeReport(request, chosenSchedule);
+  }, [request, chosenSchedule]);
+  const live = useLiveText(committeeTexts, key);
+  const facts = live?.facts ?? null;
+  const text = live?.text ?? "";
+  const writing = !live || live.writing;
+  const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim());
 
   const copy = async () => {
-    if (!data) return;
-    const sources = data.sources.map((source) => `- ${source}`).join("\n");
-    await navigator.clipboard.writeText(`${data.text}\n\nFuentes:\n${sources}`);
+    if (!facts || writing) return;
+    const sources = facts.sources.map((source) => `- ${source}`).join("\n");
+    await navigator.clipboard.writeText(`${text}\n\nFuentes:\n${sources}`);
     notify({ title: "Sustento copiado", tone: "info" });
   };
 
@@ -59,22 +50,26 @@ export function CommitteeNote({ request, chosenSchedule }: CommitteeNoteProps) {
         title="Sustento para el comité"
         detail={`Por qué se propone el cronograma ${SCHEDULE_LABEL[chosenSchedule].toLowerCase()} y no una cuota igual cada mes.`}
       >
-        {loading && <p className="text-[13.5px] text-muted">Preparando el sustento…</p>}
-        {error && (
+        {live?.error && (
           <Notice
             tone="error"
             action={
-              <button type="button" onClick={reload} className="font-semibold underline">
+              <button
+                type="button"
+                onClick={() => startCommitteeReport(request, chosenSchedule)}
+                className="font-semibold underline"
+              >
                 Reintentar
               </button>
             }
           >
-            {error}
+            {live.error}
           </Notice>
         )}
-        {data && !loading && (
+        {writing && paragraphs.length === 0 && <WritingIndicator label="Preparando el sustento…" />}
+        {!live?.error && (paragraphs.length > 0 || facts) && (
           <>
-            <ol className="space-y-3">
+            <ol aria-busy={writing} className="space-y-3">
               {paragraphs.map((paragraph, i) => (
                 <li key={i} className="flex gap-3 text-[14.5px] leading-relaxed">
                   <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[12px] font-bold text-brand-ink">
@@ -84,12 +79,21 @@ export function CommitteeNote({ request, chosenSchedule }: CommitteeNoteProps) {
                 </li>
               ))}
             </ol>
-            {data.zone_main_activity && (
+            {writing && paragraphs.length > 0 && (
+              <div className="no-print mt-3">
+                <WritingIndicator />
+              </div>
+            )}
+            {facts?.zone_main_activity && (
               <p className="mt-4 rounded-full bg-sunken px-5 py-3 text-[13.5px] text-muted">
-                Actividad principal de la zona: {data.zone_main_activity}
+                Actividad principal de la zona: {facts.zone_main_activity}
               </p>
             )}
-            <CapacityChart capacity={data.capacity} />
+            {facts && <CapacityChart capacity={facts.capacity} />}
+          </>
+        )}
+        {!writing && !live?.error && (
+          <>
             <div className="no-print mt-6 flex flex-wrap items-center gap-3">
               <ShareActions
                 title="Sustento para el comité"
@@ -104,11 +108,11 @@ export function CommitteeNote({ request, chosenSchedule }: CommitteeNoteProps) {
                 <Copy size={17} /> Copiar sustento
               </button>
             </div>
-            {data.sources.length > 0 && (
+            {facts && facts.sources.length > 0 && (
               <div className="mt-6 border-t border-sep pt-4">
                 <p className="text-[12px] font-semibold text-muted">Fuentes</p>
                 <ul className="mt-1.5 space-y-1 text-[12px] leading-snug text-muted">
-                  {data.sources.map((source) => (
+                  {facts.sources.map((source) => (
                     <li key={source}>{source}</li>
                   ))}
                 </ul>

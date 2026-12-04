@@ -1,5 +1,5 @@
 import { ArrowLeft, Calculator } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { ProfileResponse, Schedule, ScheduleRequest, SchedulesResponse } from "@/api/types";
 import { useToast } from "@/components/toast/useToast";
@@ -16,6 +16,7 @@ import { setEvaluationInUrl } from "@/features/history/evaluationUrl";
 import { errorMessage } from "@/lib/errorMessage";
 import { addMonths, formatDateLong, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
 import { AdvisorSummaryCard, type ResultsView } from "./AdvisorSummaryCard";
+import { preloadTexts } from "./aiTexts";
 import { ClientExplanation } from "./ClientExplanation";
 import { CommitteeNote } from "./CommitteeNote";
 import { ConversationImport } from "./ConversationImport";
@@ -87,6 +88,10 @@ export function EvaluationView() {
   const [error, setError] = useState<string | null>(null);
   /** Formulario o resultados: los resultados reemplazan al formulario en la misma pantalla. */
   const [view, setView] = useState<"form" | "results">("form");
+  // Cancela la precarga del sustento y la explicación que siga en camino: al calcular otra
+  // solicitud o al salir de la pantalla.
+  const cancelPreload = useRef<() => void>(() => {});
+  useEffect(() => () => cancelPreload.current(), []);
 
   const show = (next: "form" | "results") => {
     setView(next);
@@ -160,11 +165,15 @@ export function EvaluationView() {
       setResult(response);
       setEvaluationInUrl(response.evaluation_id ?? null); // al recargar, se abre en el historial
       setSentRequest(body);
-      setChosenKind(
-        response.schedules.some((s) => s.kind === "seasonal_plan_b" && s.plan_b)
-          ? "seasonal_plan_b"
-          : "seasonal",
-      );
+      const firstKind = response.schedules.some((s) => s.kind === "seasonal_plan_b" && s.plan_b)
+        ? "seasonal_plan_b"
+        : "seasonal";
+      setChosenKind(firstKind);
+      // La IA tarda segundos: el sustento y la explicación del cronograma que se muestra primero
+      // empiezan a escribirse ya, para que al abrirlos estén avanzados o listos.
+      cancelPreload.current();
+      const firstSchedule = response.schedules.find((s) => s.kind === firstKind);
+      cancelPreload.current = firstSchedule ? preloadTexts(body, firstSchedule) : () => {};
       show("results");
     } catch (e) {
       setError(errorMessage(e));

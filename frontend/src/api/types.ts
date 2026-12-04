@@ -47,3 +47,12 @@ export type PortfolioResult = Schemas["PortfolioResultByType"];
 export type ExposureCollection = Schemas["ExposureCollection"];
 export type ZoneExposure = Schemas["ZoneFeature"];
 export type RiskLevel = Schemas["ZoneProperties"]["risk_level"];
+
+// Streams SSE de la explicación y del sustento (`…/stream`). El OpenAPI no describe cada evento,
+// así que su forma sale de los tipos de las respuestas sin streaming.
+export type TextOrigin = ExplanationResponse["origin"];
+export type CommitteeReportFacts = Omit<CommitteeReport, "text" | "origin">;
+export type TextStreamEvent<Facts = never> =
+  | { event: "facts"; data: Facts }
+  | { event: "delta" | "replace"; data: { text: string } }
+  | { event: "done"; data: { text: string; origin: TextOrigin } };

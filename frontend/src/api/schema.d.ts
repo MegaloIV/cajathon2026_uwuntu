@@ -166,6 +166,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedules/explanation/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explain Schedule Stream
+         * @description La misma explicación de `POST /schedules/explanation`, a medida que el LLM la escribe.
+         *
+         *     Eventos SSE: `delta` (un trozo más), `replace` (la plantilla reemplaza todo lo recibido:
+         *     sin LLM, si falla o si su texto presenta el plan B como automático) y `done` con el texto
+         *     definitivo y `origin`. Un cronograma inválido responde 422 antes de abrir el stream.
+         */
+        post: operations["explain_schedule_stream_api_v1_schedules_explanation_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/committee-report": {
         parameters: {
             query?: never;
@@ -186,6 +210,33 @@ export interface paths {
          *     volver a llamar al LLM; el texto de plantilla por una falla del LLM no se guarda.
          */
         post: operations["committee_report_for_api_v1_schedules_committee_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/committee-report/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Committee Report Stream
+         * @description El sustento de `POST /schedules/committee-report`, a medida que el LLM lo escribe.
+         *
+         *     Eventos SSE: primero `facts` (todo lo del sustento menos `text` y `origin`), después
+         *     `delta` (un trozo más del texto), `replace` (la plantilla reemplaza todo lo recibido: sin
+         *     LLM, si falla o si presenta el plan B como automático) y al final `done` con el texto
+         *     definitivo y `origin`. Comparte la caché con el endpoint sin streaming: si el sustento ya
+         *     estaba guardado, el texto llega en un solo `delta`. Datos inválidos responden 422 antes de
+         *     abrir el stream.
+         */
+        post: operations["committee_report_stream_api_v1_schedules_committee_report_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2828,6 +2879,75 @@ export interface operations {
             };
         };
     };
+    explain_schedule_stream_api_v1_schedules_explanation_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplanationRequest"];
+            };
+        };
+        responses: {
+            /** @description Eventos SSE: `delta` {text}, `replace` {text} y al final `done` {text, origin}; el sustento para el comité manda antes `facts` con sus cifras */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     committee_report_for_api_v1_schedules_committee_report_post: {
         parameters: {
             query?: never;
@@ -2848,6 +2968,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommitteeReportResponse"];
+                };
+            };
+            /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin sesión de Supabase Auth, o vencida o inválida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El cuerpo pasa de 256 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida: no pasa la validación o el motor la rechaza */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableResponse"];
+                };
+            };
+            /** @description No se pudo verificar la sesión, o el servicio que se necesita no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    committee_report_stream_api_v1_schedules_committee_report_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitteeReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Eventos SSE: `delta` {text}, `replace` {text} y al final `done` {text, origin}; el sustento para el comité manda antes `facts` con sus cifras */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description El cuerpo no se puede leer (p. ej. no es texto UTF-8) */
