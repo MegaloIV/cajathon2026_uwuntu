@@ -7,6 +7,7 @@ import { Reveal } from "@/components/ui/Reveal";
 import { Segmented } from "@/components/ui/Segmented";
 import { SelectField } from "@/components/ui/SelectField";
 import { Stat } from "@/components/ui/Stat";
+import { useEnfen } from "@/features/enfen/useEnfen";
 import { useApiResource } from "@/hooks/useApiResource";
 import { addMonths, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
 import { CollectionPanel } from "./CollectionPanel";
@@ -30,7 +31,8 @@ export function PlanningView() {
     () => api.planningZones({ start, months: Number(horizon) }),
     [start, horizon],
   );
-  const planning = useApiResource(loadPlanning);
+  // Depende del estado ENFEN vigente: se vuelve a pedir si el gerente lo cambia.
+  const planning = useApiResource(loadPlanning, useEnfen().version);
   const zones = useApiResource(loadZones);
   const businessTypes = useApiResource(loadBusinessTypes);
   const [province, setProvince] = useState("");

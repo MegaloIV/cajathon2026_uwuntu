@@ -60,13 +60,10 @@ export function LoginScreen({ afterIntro }: { afterIntro: boolean }) {
           transition={{ duration: 1, ease: EASE_IN_OUT, delay: base }}
         />
       </svg>
-      <div
-        className="absolute inset-x-0 top-0 h-[52vh] rounded-b-[48px] bg-brand lg:hidden"
-        aria-hidden
-      />
-
       <div className="relative mx-auto grid min-h-dvh max-w-[1480px] lg:grid-cols-[50%_50%]">
-        <section className="flex flex-col justify-between px-8 pb-10 pt-9 text-white sm:px-14 lg:pb-12 lg:pt-12">
+        {/* En móvil el rojo es el fondo de esta sección y crece con su contenido; en escritorio
+            lo pone la curva del SVG de atrás. */}
+        <section className="flex flex-col justify-between rounded-b-[48px] bg-brand px-8 pb-10 pt-9 text-white sm:px-14 lg:rounded-none lg:bg-transparent lg:pb-12 lg:pt-12">
           <motion.div
             initial={{ opacity: 0, y: reduced ? 0 : -10 }}
             animate={{ opacity: 1, y: 0 }}

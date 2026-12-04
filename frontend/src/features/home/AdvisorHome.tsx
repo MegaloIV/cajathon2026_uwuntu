@@ -7,6 +7,8 @@ import { Notice } from "@/components/ui/Notice";
 import { Reveal } from "@/components/ui/Reveal";
 import type { ModuleId } from "@/components/shell/modules";
 import { setEvaluationInUrl } from "@/features/history/evaluationUrl";
+import { setRestructuringInUrl } from "@/features/restructuring/restructuringUrl";
+import { useEnfen } from "@/features/enfen/useEnfen";
 import { useApiResource } from "@/hooks/useApiResource";
 import { formatPercent, formatSoles, MONTH_NAMES } from "@/lib/format";
 import { monthKey, summarizeMonth } from "./advisorStats";
@@ -51,7 +53,6 @@ async function loadMyEvaluations(): Promise<EvaluationSummary[]> {
 
 const loadEvaluations = () => unlessUnavailable(loadMyEvaluations());
 const loadRequests = () => unlessUnavailable(api.restructuringRequests(50));
-const loadEnfen = () => api.enfenStatus();
 const loadScenarios = () => api.scenarios();
 const loadExposure = () => api.exposure();
 const number = new Intl.NumberFormat("es-PE");
@@ -60,8 +61,8 @@ const number = new Intl.NumberFormat("es-PE");
 export function AdvisorHome({ onNavigate }: AdvisorHomeProps) {
   const evaluations = useApiResource(loadEvaluations);
   const requests = useApiResource(loadRequests);
-  const enfen = useApiResource(loadEnfen);
-  const scenarios = useApiResource(loadScenarios);
+  const enfen = useEnfen();
+  const scenarios = useApiResource(loadScenarios, enfen.version);
   const exposure = useApiResource(loadExposure);
 
   const month = monthKey(new Date());
@@ -85,6 +86,11 @@ export function AdvisorHome({ onNavigate }: AdvisorHomeProps) {
   const openEvaluation = (id: string) => {
     onNavigate("history"); // limpia ?evaluation de la URL…
     setEvaluationInUrl(id); // …y aquí se pone la elegida, que el historial abre al montarse
+  };
+
+  const openRestructuring = (id: string) => {
+    onNavigate("restructuring"); // limpia ?restructuring de la URL…
+    setRestructuringInUrl(id); // …y aquí se pone la elegida, que la vista abre al montarse
   };
 
   const flagged = summary.red + summary.amber;
@@ -189,7 +195,7 @@ export function AdvisorHome({ onNavigate }: AdvisorHomeProps) {
                 loading={evaluations.loading || requests.loading}
                 requestsUnavailable={requestsUnavailable}
                 onOpenEvaluation={openEvaluation}
-                onOpenRestructuring={() => onNavigate("restructuring")}
+                onOpenRestructuring={openRestructuring}
               />
             </Reveal>
           </div>

@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/Card";
 
 import { PLAN_B_STATUS } from "@/features/evaluation/labels";
 import { formatPercent, formatSoles } from "@/lib/format";
-import { LIGHT, lightOf } from "./advisorStats";
+import { evaluationLight, LIGHT } from "./advisorStats";
 import { RowPill } from "./RowPill";
 
 type RecentEvaluationsProps = {
@@ -81,7 +81,8 @@ export function RecentEvaluations({
       ) : (
         <ul className="mt-5 space-y-2">
           {latest.map((e) => {
-            const light = e.p_late_weighted === null ? null : LIGHT[lightOf(e.p_late_weighted)];
+            const level = evaluationLight(e);
+            const light = level === null ? null : LIGHT[level];
             const showPlanB = e.has_plan_b_offer || e.plan_b_status !== "not_offered";
             const planB = PLAN_B_STATUS[e.plan_b_status];
             return (

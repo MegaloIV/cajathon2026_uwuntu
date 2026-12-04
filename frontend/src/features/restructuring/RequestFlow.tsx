@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { MapPin, ShieldCheck } from "lucide-react";
 import { useCallback, useState } from "react";
 import { api } from "@/api/endpoints";
 import { useToast } from "@/components/toast/useToast";
@@ -86,6 +86,12 @@ export function RequestFlow({ requestId, onChange }: RequestFlowProps) {
         </p>
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
       </div>
+      <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-muted">
+        <MapPin size={14} className="shrink-0" />
+        {detail.zone_name
+          ? `${detail.zone_name}${detail.region ? `, ${detail.region}` : ""}`
+          : "Sin zona registrada (solicitud anterior)"}
+      </p>
       {detail.over_indebtedness_reminder && (
         <p className="mt-3 rounded-[20px] bg-warn-soft px-4 py-3 text-[13px] font-medium text-warn">
           {detail.over_indebtedness_reminder}

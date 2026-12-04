@@ -4,6 +4,7 @@ import type { CollectionLoan } from "@/api/types";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { StatusPill } from "@/components/ui/StatusPill";
+import { useEnfen } from "@/features/enfen/useEnfen";
 import { useApiResource } from "@/hooks/useApiResource";
 import { formatMonthLong, formatPercent, formatSoles } from "@/lib/format";
 import { ACTION_LABEL, ACTION_TONE, RISK_LABEL, RISK_TONE, riskLevel } from "./labels";
@@ -21,7 +22,7 @@ const pressureText = (loan: CollectionLoan) =>
 
 export function CollectionPanel({ zone, month, zoneName, businessTypeName }: CollectionPanelProps) {
   const load = useCallback(() => api.planningCollection(zone, month), [zone, month]);
-  const collection = useApiResource(load);
+  const collection = useApiResource(load, useEnfen().version);
   const data = collection.data;
 
   return (

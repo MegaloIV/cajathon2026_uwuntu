@@ -16,7 +16,8 @@ type FollowUpProps = {
   /** Las reprogramaciones no se pudieron leer (sin base de datos). */
   requestsUnavailable: boolean;
   onOpenEvaluation: (id: string) => void;
-  onOpenRestructuring: () => void;
+  /** Abre esa solicitud de reprogramación (su seguimiento), no solo la lista. */
+  onOpenRestructuring: (id: string) => void;
 };
 
 const SHOWN = 6;
@@ -70,7 +71,7 @@ export function FollowUp({
         title: `${OPTION_TEXT[r.kind].title} · cuota de ${formatSoles(r.regular_installment)}`,
         next: REQUEST_NEXT[r.status] ?? "",
         pill: REQUEST_STATUS[r.status],
-        onOpen: onOpenRestructuring,
+        onOpen: () => onOpenRestructuring(r.id),
       })),
   ];
   const shown = items.slice(0, SHOWN);

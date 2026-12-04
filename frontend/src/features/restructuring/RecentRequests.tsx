@@ -13,7 +13,7 @@ type RecentRequestsProps = {
   onSelect: (id: string) => void;
 };
 
-/** Solicitudes recientes: el asesor ve las suyas; el gerente, todas. */
+/** Solicitudes recientes: el asesor ve las suyas; el gerente, todas (el regional, las de su región). */
 export function RecentRequests({ requests, error, selectedId, onSelect }: RecentRequestsProps) {
   return (
     <Card>
@@ -54,6 +54,7 @@ export function RecentRequests({ requests, error, selectedId, onSelect }: Recent
                     year: "numeric",
                   })}{" "}
                   · {r.term_months} meses
+                  {r.zone_name ? ` · ${r.zone_name}` : ""}
                   {r.contract_number ? ` · ${r.contract_number}` : ""}
                 </p>
               </button>

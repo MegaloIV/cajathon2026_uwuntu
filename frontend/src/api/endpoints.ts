@@ -5,8 +5,11 @@ import type {
   CollectionResponse,
   CommitteeReport,
   EnfenStatus,
+  EnfenStatusUpdate,
   EvaluationDetail,
   EvaluationList,
+  ExplanationRequest,
+  ExplanationResponse,
   ExposureCollection,
   PlanBAction,
   PlanBState,
@@ -37,6 +40,9 @@ export const api = {
   businessTypes: () => request<BusinessType[]>("/catalogs/business-types"),
   zones: () => request<Zone[]>("/catalogs/zones"),
   enfenStatus: () => request<EnfenStatus>("/enfen/status"),
+  /** Solo gerentes: cambia el estado oficial del ENFEN para todas las evaluaciones nuevas. */
+  updateEnfenStatus: (body: EnfenStatusUpdate) =>
+    request<EnfenStatus>("/enfen/status", { method: "PUT", body }),
   scenarios: () => request<ScenariosResponse>("/scenarios"),
   extractProfile: (conversation: string, businessType?: string) =>
     request<ProfileResponse>("/profile", {
@@ -50,6 +56,8 @@ export const api = {
       method: "POST",
       body: { ...body, chosen_schedule: chosenSchedule },
     }),
+  scheduleExplanation: (body: ExplanationRequest) =>
+    request<ExplanationResponse>("/schedules/explanation", { method: "POST", body }),
   evaluations: (filters: EvaluationFilters = {}) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters))

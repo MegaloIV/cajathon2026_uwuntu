@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Reveal } from "@/components/ui/Reveal";
 import { isManager } from "@/features/auth/roleLabel";
 import { useAuth } from "@/features/auth/useAuth";
+import { useEnfen } from "@/features/enfen/useEnfen";
 import { useApiResource } from "@/hooks/useApiResource";
 import { formatPercent } from "@/lib/format";
 import type { ModuleId } from "@/components/shell/modules";
@@ -21,14 +22,14 @@ import { WatchZones } from "./WatchZones";
 
 type HomeViewProps = { onNavigate: (id: ModuleId) => void };
 
-const loadEnfen = () => api.enfenStatus();
 const loadScenarios = () => api.scenarios();
 const loadExposure = () => api.exposure();
 const loadPlanning = () => api.planningZones();
 const number = new Intl.NumberFormat("es-PE");
 
 function Planning() {
-  const planning = useApiResource(loadPlanning);
+  // La planificación usa el estado ENFEN vigente: se vuelve a pedir si el gerente lo cambia.
+  const planning = useApiResource(loadPlanning, useEnfen().version);
   return (
     <ExposedByMonth
       rows={planning.data?.rows ?? []}
@@ -49,8 +50,8 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 }
 
 function ManagerHome({ onNavigate }: HomeViewProps) {
-  const enfen = useApiResource(loadEnfen);
-  const scenarios = useApiResource(loadScenarios);
+  const enfen = useEnfen();
+  const scenarios = useApiResource(loadScenarios, enfen.version);
   const exposure = useApiResource(loadExposure);
 
   const odds = useMemo(() => {

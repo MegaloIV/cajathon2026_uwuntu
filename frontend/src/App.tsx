@@ -18,6 +18,10 @@ import { HistoryView } from "./features/history/HistoryView";
 import { PlanningView } from "./features/planning/PlanningView";
 import { PortfolioView } from "./features/portfolio/PortfolioView";
 import { RestructuringView } from "./features/restructuring/RestructuringView";
+import {
+  restructuringFromUrl,
+  setRestructuringInUrl,
+} from "./features/restructuring/restructuringUrl";
 
 const VIEWS: Record<Exclude<ModuleId, "home">, ReactNode> = {
   evaluation: <EvaluationView />,
@@ -29,14 +33,23 @@ const VIEWS: Record<Exclude<ModuleId, "home">, ReactNode> = {
 };
 
 // Vistas que la API limita a la región del gerente regional (perfiles.region).
-const REGION_SCOPED = new Set<ModuleId>(["history", "planning", "portfolio", "exposure"]);
+const REGION_SCOPED = new Set<ModuleId>([
+  "history",
+  "restructuring",
+  "planning",
+  "portfolio",
+  "exposure",
+]);
 
 export function App() {
   const { status, user } = useAuth();
   const [intro, setIntro] = useState(true);
   const [afterIntro, setAfterIntro] = useState(true);
-  // Con ?evaluation=<id> en la URL (p. ej. al recargar), se abre esa evaluación del historial.
-  const [module, setModule] = useState<ModuleId>(() => (evaluationFromUrl() ? "history" : "home"));
+  // Con ?evaluation=<id> en la URL (p. ej. al recargar), se abre esa evaluación del historial;
+  // con ?restructuring=<id>, esa solicitud de reprogramación.
+  const [module, setModule] = useState<ModuleId>(() =>
+    evaluationFromUrl() ? "history" : restructuringFromUrl() ? "restructuring" : "home",
+  );
   const [previousStatus, setPreviousStatus] = useState(status);
   const [welcome, setWelcome] = useState(false);
   const endIntro = useCallback(() => setIntro(false), []);
@@ -51,6 +64,7 @@ export function App() {
 
   const selectModule = useCallback((id: ModuleId) => {
     setEvaluationInUrl(null); // desde el menú, el historial abre la lista
+    setRestructuringInUrl(null); // …y la reprogramación, sin solicitud abierta
     setModule(id);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);

@@ -16,6 +16,7 @@ import { setEvaluationInUrl } from "@/features/history/evaluationUrl";
 import { errorMessage } from "@/lib/errorMessage";
 import { addMonths, formatDateLong, formatMonthLong, formatSoles, toMonth } from "@/lib/format";
 import { AdvisorSummaryCard, type ResultsView } from "./AdvisorSummaryCard";
+import { ClientExplanation } from "./ClientExplanation";
 import { CommitteeNote } from "./CommitteeNote";
 import { ConversationImport } from "./ConversationImport";
 import {
@@ -173,6 +174,8 @@ export function EvaluationView() {
   };
 
   const planB = result?.schedules.find((s) => s.kind === "seasonal_plan_b");
+  const chosenSchedule =
+    result?.schedules.find((s) => s.kind === chosenKind) ?? result?.schedules[0] ?? null;
   // Simple oculta el ciclo y los cronogramas; sin resumen (no debería pasar), se ve todo.
   const showDetail = detail === "full" || !result?.summary;
   const businessName =
@@ -258,6 +261,11 @@ export function EvaluationView() {
             {planB && (
               <Reveal index={3}>
                 <PlanBSection schedule={planB} evaluationId={result.evaluation_id ?? null} />
+              </Reveal>
+            )}
+            {chosenSchedule && (
+              <Reveal index={4}>
+                <ClientExplanation request={sentRequest} schedule={chosenSchedule} />
               </Reveal>
             )}
             <Reveal index={4}>

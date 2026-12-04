@@ -1,5 +1,5 @@
 import { ArrowRight, Calculator, ClipboardCheck } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { RestructuringOption } from "@/api/types";
 import { InstallmentBars } from "@/components/InstallmentBars";
@@ -33,12 +33,15 @@ import { offerText } from "./clientText";
 import { OptionCard } from "./OptionCard";
 import { RecentRequests } from "./RecentRequests";
 import { RequestFlow } from "./RequestFlow";
+import { restructuringFromUrl, setRestructuringInUrl } from "./restructuringUrl";
 import type { RestructuringEvaluation, RestructuringEvaluationResult } from "./types";
 
 type GraceMonths = "0" | "1" | "2" | "3";
 type CashFlow = { income: number; expenses: number; householdIncome: number; debtPayments: number };
 
 const OFFER_PRINT_ID = "reprogramacion-simulacion";
+// El catálogo de zonas (`GET /catalogs/zones`); sin importar de otra feature.
+const loadZones = () => api.zones();
 
 export function RestructuringView() {
   const { notify } = useToast();
@@ -48,6 +51,8 @@ export function RestructuringView() {
     [today],
   );
   const [clientRequested, setClientRequested] = useState(false);
+  const zones = useApiResource(loadZones);
+  const [zone, setZone] = useState("");
   const [cashFlow, setCashFlow] = useState<CashFlow>({
     income: 4000,
     expenses: 2200,
@@ -68,15 +73,35 @@ export function RestructuringView() {
   const [busy, setBusy] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [requestId, setRequestId] = useState<string | null>(null);
+  // Con ?restructuring=<id> (enlace desde el inicio o al recargar), se abre esa solicitud.
+  const [requestId, setRequestId] = useState<string | null>(restructuringFromUrl);
+  // Cada vez que se abre una solicitud, se lleva la vista a su seguimiento.
+  const [focusFlow, setFocusFlow] = useState(() => (requestId ? 1 : 0));
+  const flowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusFlow === 0) return;
+    const frame = requestAnimationFrame(() =>
+      flowRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [focusFlow]);
+
+  const openRequest = (id: string) => {
+    setRequestId(id);
+    setRestructuringInUrl(id);
+    setFocusFlow((n) => n + 1);
+  };
 
   const loadRecent = useCallback(() => api.restructuringRequests(10), []);
   const recent = useApiResource(loadRecent);
 
   const netBalance =
     cashFlow.income + cashFlow.householdIncome - cashFlow.expenses - cashFlow.debtPayments;
+  const zoneInfo = zones.data?.find((z) => z.id === zone);
   const canSubmit =
     clientRequested &&
+    zoneInfo !== undefined &&
     cashFlow.income > 0 &&
     noIncomeMonths.length < 12 &&
     principal > 0 &&
@@ -135,11 +160,12 @@ export function RestructuringView() {
     try {
       const created = await api.createRestructuringRequest({
         client_requested: clientRequested,
+        zone_id: zone,
         overindebtedness_checked: false,
         evaluation,
         chosen_kind: selected.kind,
       });
-      setRequestId(created.id);
+      openRequest(created.id);
       recent.reload();
       notify({
         title: "Solicitud registrada",
@@ -165,6 +191,44 @@ export function RestructuringView() {
               <CheckField checked={clientRequested} onChange={setClientRequested}>
                 El cliente solicitó reprogramar o refinanciar su crédito.
               </CheckField>
+              <div className="mt-5 sm:max-w-sm">
+                <SelectField
+                  label="Zona del negocio"
+                  value={zone}
+                  onChange={setZone}
+                  disabled={zones.loading}
+                  hint={
+                    zoneInfo
+                      ? `${zoneInfo.province}, ${zoneInfo.region}`
+                      : "Define qué gerente regional ve la solicitud"
+                  }
+                >
+                  {zones.loading && <option>Cargando…</option>}
+                  {zones.data?.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name}
+                    </option>
+                  ))}
+                </SelectField>
+                {zones.error && (
+                  <div className="mt-3">
+                    <Notice
+                      tone="error"
+                      action={
+                        <button
+                          type="button"
+                          onClick={zones.reload}
+                          className="font-semibold underline"
+                        >
+                          Reintentar
+                        </button>
+                      }
+                    >
+                      {zones.error}
+                    </Notice>
+                  </div>
+                )}
+              </div>
             </Step>
           </Reveal>
 
@@ -302,10 +366,16 @@ export function RestructuringView() {
                   La deuda total no puede ser menor que el saldo de capital.
                 </p>
               )}
-              {!clientRequested && (
+              {!clientRequested ? (
                 <p className="mt-4 text-[13px] font-medium text-muted">
                   Marca primero que el cliente lo solicitó.
                 </p>
+              ) : (
+                !zoneInfo && (
+                  <p className="mt-4 text-[13px] font-medium text-muted">
+                    Elige la zona del negocio.
+                  </p>
+                )
               )}
               {error && (
                 <div className="mt-5">
@@ -365,7 +435,7 @@ export function RestructuringView() {
               requests={recent.data?.requests ?? null}
               error={recent.error}
               selectedId={requestId}
-              onSelect={setRequestId}
+              onSelect={openRequest}
             />
           </Reveal>
         </div>
@@ -421,7 +491,7 @@ export function RestructuringView() {
                 icon={ClipboardCheck}
                 onClick={register}
                 busy={registering}
-                disabled={!clientRequested || !evaluation}
+                disabled={!clientRequested || !evaluation || !zoneInfo}
               >
                 {registering ? "Registrando…" : "Registrar solicitud"}
               </PrimaryButton>
@@ -437,16 +507,18 @@ export function RestructuringView() {
 
       {requestId && (
         <Reveal index={0}>
-          <Card className="p-7">
-            <h2 className="font-display text-[20px] font-bold tracking-[-0.01em]">
-              Seguimiento de la solicitud
-            </h2>
-            <p className="text-[13.5px] text-muted">
-              Ofrece la simulación, registra la respuesta del cliente y, si acepta, confirma para
-              emitir el contrato nuevo.
-            </p>
-            <RequestFlow key={requestId} requestId={requestId} onChange={recent.reload} />
-          </Card>
+          <div ref={flowRef} className="scroll-mt-6">
+            <Card className="p-7">
+              <h2 className="font-display text-[20px] font-bold tracking-[-0.01em]">
+                Seguimiento de la solicitud
+              </h2>
+              <p className="text-[13.5px] text-muted">
+                Ofrece la simulación, registra la respuesta del cliente y, si acepta, confirma para
+                emitir el contrato nuevo.
+              </p>
+              <RequestFlow key={requestId} requestId={requestId} onChange={recent.reload} />
+            </Card>
+          </div>
         </Reveal>
       )}
     </div>

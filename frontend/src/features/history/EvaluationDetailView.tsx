@@ -6,7 +6,10 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { Reveal } from "@/components/ui/Reveal";
 import { Stat } from "@/components/ui/Stat";
+import { isManager } from "@/features/auth/roleLabel";
+import { useAuth } from "@/features/auth/useAuth";
 import { AdvisorSummaryCard, type ResultsView } from "@/features/evaluation/AdvisorSummaryCard";
+import { ClientExplanation } from "@/features/evaluation/ClientExplanation";
 import { CommitteeNote } from "@/features/evaluation/CommitteeNote";
 import { CycleSection } from "@/features/evaluation/CycleSection";
 import { EarlyWarningCard } from "@/features/evaluation/EarlyWarningCard";
@@ -25,13 +28,17 @@ export function EvaluationDetailView({ evaluationId, onBack }: EvaluationDetailV
   const { data, error, loading, reload } = useApiResource(load);
   const [chosenKind, setChosenKind] = useState<Schedule["kind"] | null>(null);
   // Al volver a una evaluación se ve el detalle completo; el resumen permite la vista simple.
-  const [view, setView] = useState<ResultsView>("full");
+  const { user } = useAuth();
+  // Igual que al evaluar: el asesor ve primero la vista simple y el gerente la completa.
+  const [view, setView] = useState<ResultsView>(() => (isManager(user?.role) ? "full" : "simple"));
 
   const summary = data?.summary;
   const request = data?.request ?? null;
   const response = data?.response ?? null;
   const kind = chosenKind ?? summary?.recommended_kind ?? "seasonal";
   const planB = response?.schedules.find((s) => s.kind === "seasonal_plan_b");
+  const chosenSchedule =
+    response?.schedules.find((s) => s.kind === kind) ?? response?.schedules[0] ?? null;
   const showDetail = view === "full" || !response?.summary;
 
   return (
@@ -136,6 +143,11 @@ export function EvaluationDetailView({ evaluationId, onBack }: EvaluationDetailV
             {planB && (
               <Reveal index={3}>
                 <PlanBSection schedule={planB} evaluationId={evaluationId} />
+              </Reveal>
+            )}
+            {request && chosenSchedule && (
+              <Reveal index={4}>
+                <ClientExplanation request={request} schedule={chosenSchedule} />
               </Reveal>
             )}
             {request && (

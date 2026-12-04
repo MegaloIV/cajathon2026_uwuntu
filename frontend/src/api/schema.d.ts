@@ -204,8 +204,9 @@ export interface paths {
          * @description Historial de evaluaciones, de la más reciente a la más antigua.
          *
          *     El asesor ve solo las suyas; el gerente, todas, o solo las de su región si es gerente
-         *     regional. Cada fila trae la probabilidad de atraso del cronograma recomendado y el estado
-         *     del plan B; el detalle está en `GET /evaluations/{id}`.
+         *     regional. Cada fila trae la probabilidad de atraso del cronograma recomendado, su semáforo
+         *     (`light`, con los umbrales de la API) y el estado del plan B; el detalle está en
+         *     `GET /evaluations/{id}`.
          */
         get: operations["list_evaluations_api_v1_evaluations_get"];
         put?: never;
@@ -326,6 +327,8 @@ export interface paths {
         /**
          * List Requests
          * @description Solicitudes recientes: el asesor ve las suyas; el gerente, todas.
+         *
+         *     El gerente regional ve solo las de zonas de su región (`region` en la respuesta).
          */
         get: operations["list_requests_api_v1_restructuring_requests_get"];
         put?: never;
@@ -333,8 +336,9 @@ export interface paths {
          * Create Request
          * @description Registra la solicitud del cliente con la nueva evaluación y la opción elegida.
          *
-         *     Exige `client_requested: true` (nunca de oficio). La cuota pagable sale del flujo de
-         *     caja; si la opción elegida no aplica (p. ej. la cuota no cubre los intereses), 422.
+         *     Exige `client_requested: true` (nunca de oficio) y la zona del negocio (`zone_id`, del
+         *     catálogo; 422 si no existe). La cuota pagable sale del flujo de caja; si la opción
+         *     elegida no aplica (p. ej. la cuota no cubre los intereses), 422.
          */
         post: operations["create_request_api_v1_restructuring_requests_post"];
         delete?: never;
@@ -427,7 +431,8 @@ export interface paths {
          *     Usa la cartera vigente y el estado ENFEN actual. Las fórmulas de metas y cobranza
          *     son supuestos a calibrar con la Caja. En un mes de campaña comercial (Navidad, Fiestas
          *     Patrias, Día de la Madre, campaña escolar) de una zona con giros de campaña, la meta no
-         *     baja de 0.8 salvo riesgo climático muy alto; `target_reason` dice por qué. La meta en
+         *     baja de un piso (0.8 por defecto, `POLICY_CAMPAIGN_FLOOR`) salvo riesgo climático muy
+         *     alto; `target_reason` dice por qué. La meta en
          *     soles parte de la colocación media mensual de la zona en la cartera.
          *     `rain_confirmations` agrega, por zona, la lluvia de la temporada frente a lo normal
          *     (CHIRPS): es informativa y no cambia `risk` ni las metas.
@@ -1051,6 +1056,11 @@ export interface components {
              */
             p_late_weighted: number | null;
             /**
+             * Light
+             * @description Semáforo por p_late_weighted con los umbrales de la API (POLICY_AMBER_P_LATE y POLICY_RED_P_LATE): sin el récord ni la alerta temprana, que solo están en el detalle; null si no hay probabilidad de atraso
+             */
+            light: ("green" | "amber" | "red") | null;
+            /**
              * Plan B Status
              * @enum {string}
              */
@@ -1328,7 +1338,7 @@ export interface components {
             exposed_portfolio: number;
             /**
              * Lending Target Factor
-             * @description 1.0 = meta normal; 0.2 = bajar la meta al 20 %. En un mes de campaña comercial de la zona no baja de 0.8, salvo riesgo climático muy alto (0.7 o más)
+             * @description 1.0 = meta normal; 0.2 = bajar la meta al 20 %. En un mes de campaña comercial de la zona no baja de 0.8, salvo riesgo climático muy alto (0.7 o más); ambos son supuestos por defecto (POLICY_CAMPAIGN_FLOOR, POLICY_VERY_HIGH_RISK)
              */
             lending_target_factor: number;
             /**
@@ -1808,6 +1818,12 @@ export interface components {
              */
             client_requested: boolean;
             /**
+             * Zone Id
+             * @description Zona del negocio (id de `/catalogs`): obligatoria; define qué gerente regional ve la solicitud
+             * @example el_porvenir
+             */
+            zone_id: string;
+            /**
              * Overindebtedness Checked
              * @description El asesor ya revisó la central de riesgos (también se pide al confirmar)
              * @default false
@@ -1840,6 +1856,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Zone Id
+             * @description Zona del negocio; null solo en las solicitudes anteriores al 04/12/2026
+             */
+            zone_id: string | null;
+            /**
+             * Zone Name
+             * @description Nombre de la zona; null si no tiene zona
+             */
+            zone_name: string | null;
+            /**
+             * Region
+             * @description Región de la zona; null si no tiene zona
+             */
+            region: string | null;
             /**
              * Status
              * @enum {string}
@@ -1888,9 +1919,14 @@ export interface components {
         RestructuringRequestList: {
             /**
              * Requests
-             * @description Las más recientes primero (asesor: las suyas; gerente: todas)
+             * @description Las más recientes primero (asesor: las suyas; gerente: todas; gerente regional: las de zonas de su región)
              */
             requests: components["schemas"]["RestructuringRequestSummary"][];
+            /**
+             * Region
+             * @description Región a la que se limitó la lista (gerente regional); null si no se limitó
+             */
+            region?: string | null;
         };
         /**
          * RestructuringRequestSummary
@@ -1909,6 +1945,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Zone Id
+             * @description Zona del negocio; null solo en las solicitudes anteriores al 04/12/2026
+             */
+            zone_id: string | null;
+            /**
+             * Zone Name
+             * @description Nombre de la zona; null si no tiene zona
+             */
+            zone_name: string | null;
+            /**
+             * Region
+             * @description Región de la zona; null si no tiene zona
+             */
+            region: string | null;
             /**
              * Status
              * @enum {string}
@@ -3406,7 +3457,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description No existe la solicitud o es de otro asesor */
+            /** @description No existe la solicitud, es de otro asesor o de otra región */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3486,7 +3537,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description No existe la solicitud o es de otro asesor */
+            /** @description No existe la solicitud, es de otro asesor o de otra región */
             404: {
                 headers: {
                     [name: string]: unknown;
