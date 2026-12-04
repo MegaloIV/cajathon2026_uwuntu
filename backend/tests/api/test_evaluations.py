@@ -7,8 +7,8 @@ import asyncio
 import json
 import logging
 from collections.abc import Iterator
-from datetime import UTC, datetime
-from typing import get_args
+from datetime import UTC, datetime, timedelta
+from typing import ClassVar, get_args
 from uuid import UUID, uuid4
 
 import psycopg
@@ -20,9 +20,14 @@ from starlette.types import Message
 from app.api.deps import get_evaluation_store
 from app.api.evaluations import NO_DATABASE
 from app.config import Settings
+from app.datasets.context import load_data
 from app.db import evaluations as db
 from app.db.evaluations import (
+    EvaluationDetail,
+    EvaluationFilters,
     EvaluationNotFoundError,
+    EvaluationPage,
+    EvaluationSummary,
     NewEvaluation,
     PlanBChange,
     PlanBState,
@@ -36,20 +41,69 @@ from tests.api.conftest import NO_DATA_DIR, offline_settings
 
 HIGH_RISK_ZONE = "el_porvenir"  # el motor de demostración trae oferta de plan B
 LOW_RISK_ZONE = "trujillo_cercado"  # sin oferta de plan B
+DEMO_REGIONS = {z.id: z.region for z in load_data(NO_DATA_DIR).zones}
 
 
 class MemoryStore:
-    """Evaluaciones en memoria con las mismas transiciones que la base."""
+    """Evaluaciones en memoria con las mismas transiciones y filtros que la base."""
+
+    regions: ClassVar[dict[str, str]] = DEMO_REGIONS  # zona → región, como `zones.region`
 
     def __init__(self) -> None:
         self.saved: dict[UUID, NewEvaluation] = {}
         self._status: dict[UUID, db.PlanBStatus] = {}
         self._history: dict[UUID, list[PlanBChange]] = {}
+        self._created: dict[UUID, datetime] = {}
 
     def save(self, e: NewEvaluation) -> None:
         self.saved[e.id] = e
         self._status[e.id] = "not_offered"
         self._history[e.id] = []
+        # Un microsegundo más por cada una: el orden no depende de la resolución del reloj.
+        self._created[e.id] = datetime.now(tz=UTC) + timedelta(microseconds=len(self._created))
+
+    def _summary(self, e: NewEvaluation) -> EvaluationSummary:
+        state = self.plan_b_state(e.id)
+        kind = "seasonal_plan_b" if state.has_plan_b_offer else "seasonal"
+        p_late = next(s["p_late_weighted"] for s in e.response["schedules"] if s["kind"] == kind)
+        return EvaluationSummary(
+            id=e.id,
+            created_at=self._created[e.id],
+            advisor_id=e.advisor_id,
+            business_type_id=e.business_type_id,
+            business_type_name=e.business_type_id,
+            zone_id=e.zone_id,
+            zone_name=e.zone_id,
+            region=self.regions[e.zone_id],
+            amount=e.request["amount"],
+            term_months=e.request["term_months"],
+            recommended_kind=kind,
+            p_late_weighted=p_late,
+            plan_b_status=state.status,
+            has_plan_b_offer=state.has_plan_b_offer,
+            demo_data=e.demo_data,
+        )
+
+    def _matches(self, e: NewEvaluation, f: EvaluationFilters) -> bool:
+        return (
+            (f.advisor_id is None or e.advisor_id == f.advisor_id)
+            and (f.region is None or self.regions[e.zone_id] == f.region)
+            and (f.zone_id is None or e.zone_id == f.zone_id)
+            and (f.business_type_id is None or e.business_type_id == f.business_type_id)
+            and (f.evaluation_id is None or e.id == f.evaluation_id)
+        )
+
+    def page(self, filters: EvaluationFilters) -> EvaluationPage:
+        rows = [self._summary(e) for e in self.saved.values() if self._matches(e, filters)]
+        rows.sort(key=lambda r: r.created_at, reverse=True)
+        chunk = rows[filters.offset : filters.offset + filters.limit + 1]
+        return EvaluationPage(items=chunk[: filters.limit], has_more=len(chunk) > filters.limit)
+
+    def detail(self, evaluation_id: UUID) -> EvaluationDetail:
+        if evaluation_id not in self.saved:
+            raise EvaluationNotFoundError(str(evaluation_id))
+        e = self.saved[evaluation_id]
+        return EvaluationDetail(summary=self._summary(e), request=e.request, response=e.response)
 
     def plan_b_state(self, evaluation_id: UUID) -> PlanBState:
         if evaluation_id not in self.saved:
@@ -61,6 +115,7 @@ class MemoryStore:
             has_plan_b_offer=any(s["plan_b"] is not None for s in schedules),
             history=list(self._history[evaluation_id]),
             advisor_id=self.saved[evaluation_id].advisor_id,
+            region=self.regions.get(self.saved[evaluation_id].zone_id),
         )
 
     def change_plan_b(

@@ -35,6 +35,63 @@ from app.schemas.common import (
 from app.schemas.profile import ClientProfileModel
 from app.schemas.rain import RainConfirmationModel
 
+# Calificación SBS del deudor (Res. SBS 11356-2008): normal, CPP (con problemas potenciales),
+# deficiente, dudoso y pérdida.
+SbsRating = Literal["normal", "cpp", "deficient", "doubtful", "loss"]
+MAX_EXPECTED_EVENTS = 10
+MAX_EVENT_DESCRIPTION = 80
+
+
+def add_months(month: str, count: int) -> str:
+    """'2027-11' + 3 → '2028-02'."""
+    year, number = (int(x) for x in month.split("-"))
+    total = year * 12 + number - 1 + count
+    return f"{total // 12:04d}-{total % 12 + 1:02d}"
+
+
+class CreditBureauModel(InputModel):
+    """Récord en las centrales de riesgo (primera variable del experto), que consulta el asesor.
+
+    Solo la calificación agregada: ningún dato que identifique al cliente.
+    """
+
+    sbs_rating: SbsRating = Field(
+        description="Calificación SBS del cliente: normal, cpp (con problemas potenciales), "
+        "deficient (deficiente), doubtful (dudoso) o loss (pérdida)"
+    )
+    has_overdue_debts: bool = Field(
+        default=False, description="Si hoy tiene deudas vencidas en otras entidades"
+    )
+
+
+class ExpectedEventModel(InputModel):
+    """Evento que bajará el ingreso del negocio en meses concretos (evaluación cualitativa).
+
+    Por ejemplo, un embarazo en el hogar o una obra frente al negocio. La descripción es solo
+    para el asesor: nunca se envía al LLM.
+    """
+
+    description: str = Field(
+        min_length=1,
+        max_length=MAX_EVENT_DESCRIPTION,
+        pattern=r"[^ \t\n\r]",
+        description=f"Descripción corta (hasta {MAX_EVENT_DESCRIPTION} caracteres), sin nombres "
+        "ni documentos",
+        examples=["Obra de la pista frente al taller"],
+    )
+    start_month: RequestMonth = Field(description="Primer mes afectado (YYYY-MM)")
+    duration_months: Integer = Field(ge=1, le=MAX_TERM_MONTHS, description="Meses que dura")
+    income_change_percent: float = Field(
+        ge=-100,
+        lt=0,
+        description="Cambio del ingreso del negocio en esos meses, en % (-30 = baja 30 %). "
+        "-100 deja el mes sin ingreso del negocio (va con período de gracia)",
+    )
+
+    def months(self) -> list[str]:
+        """Los meses "YYYY-MM" que cubre el evento."""
+        return [add_months(self.start_month, k) for k in range(self.duration_months)]
+
 
 class ScheduleRequest(InputModel):
     business_type: CatalogId = Field(examples=["footwear"])
@@ -46,6 +103,19 @@ class ScheduleRequest(InputModel):
     )
     start_month: RequestMonth
     profile: ClientProfileModel
+    credit_bureau: CreditBureauModel | None = Field(
+        default=None,
+        description="Récord en las centrales de riesgo. Una calificación CPP o peor, o deudas "
+        "vencidas, sube la alerta temprana; dudoso o pérdida: no otorgar o derivar a comité. "
+        "null si el asesor no lo registró",
+    )
+    expected_events: list[ExpectedEventModel] = Field(
+        default_factory=list,
+        max_length=MAX_EXPECTED_EVENTS,
+        description="Eventos que bajarán el ingreso del negocio en meses concretos: se aplican "
+        "al flujo antes de simular (P(atraso), presión de pago y cronograma estacional). Los "
+        "meses fuera del plazo no cuentan",
+    )
 
     def to_domain(self) -> LoanRequest:
         year, month = (int(x) for x in self.start_month.split("-"))
@@ -57,6 +127,11 @@ class ScheduleRequest(InputModel):
             annual_rate=self.annual_rate,
             start_month=date(year, month, 1),
             profile=self.profile.to_domain(),
+            income_adjustments=tuple(
+                (m, 1 + e.income_change_percent / 100)
+                for e in self.expected_events
+                for m in e.months()
+            ),
         )
 
 
@@ -120,21 +195,51 @@ class PlanBModel(EchoedOutputModel):
 
 
 class EarlyWarningModel(OutputModel):
-    """Recomendación al asesor; nunca niega el crédito."""
+    """Recomendación al asesor. La exposición de la zona nunca niega el crédito; el récord en
+    las centrales de riesgo sí puede llevar a no otorgarlo o a derivarlo a comité."""
 
     level: AlertLevel
-    risk_months: list[Month]
+    risk_months: list[Month] = Field(
+        description="Meses de riesgo climático; vacío si la alerta sale solo del récord en las "
+        "centrales de riesgo"
+    )
     max_recommended_term: int = Field(ge=1)
     recommendation: str
+    reasons: list[str] = Field(
+        default_factory=list,
+        description="Por qué el nivel es ese, en frases cortas (p. ej. la calificación SBS)",
+    )
 
     @classmethod
-    def from_domain(cls, a: EarlyWarning) -> "EarlyWarningModel":
+    def from_domain(cls, a: EarlyWarning, reasons: list[str] | None = None) -> "EarlyWarningModel":
         return cls(
             level=a.level,
             risk_months=a.risk_months,
             max_recommended_term=a.max_recommended_term,
             recommendation=a.recommendation,
+            reasons=reasons or [],
         )
+
+
+TrafficLight = Literal["green", "amber", "red"]
+AdvisorDecision = Literal["grant", "grant_with_care", "refer_to_committee"]
+
+
+class AdvisorSummaryModel(OutputModel):
+    """Vista simple para el asesor: semáforo, una frase y la cuota del cronograma recomendado."""
+
+    light: TrafficLight = Field(description="green (verde), amber (ámbar) o red (rojo)")
+    decision: AdvisorDecision = Field(
+        description="grant (otorgar), grant_with_care (otorgar con cuidado) o "
+        "refer_to_committee (no otorgar / derivar a comité)"
+    )
+    recommendation: str = Field(description="Una frase, lista para mostrar")
+    recommended_schedule: ScheduleType = Field(
+        description="seasonal_plan_b si hay plan B que ofrecer; si no, seasonal"
+    )
+    min_installment: Soles = Field(description="Cuota más baja, fuera del período de gracia")
+    max_installment: Soles = Field(description="Cuota más alta")
+    reasons: list[str] = Field(description="Por qué el color, en frases cortas")
 
 
 class ScheduleModel(EchoedOutputModel):
@@ -234,6 +339,11 @@ class SchedulesResponse(OutputModel):
         default=None,
         description="Ciclo del negocio desde hoy: la fase actual y los próximos 12 meses",
     )
+    summary: AdvisorSummaryModel | None = Field(
+        default=None,
+        description="Vista simple para el asesor: semáforo, recomendación en una frase y cuota "
+        "del cronograma recomendado",
+    )
 
     @classmethod
     def from_domain(
@@ -244,11 +354,13 @@ class SchedulesResponse(OutputModel):
         evaluation_id: UUID | None = None,
         cycle: BusinessCycleModel | None = None,
         rain_confirmation: RainConfirmationModel | None = None,
+        warning_reasons: list[str] | None = None,
+        summary: AdvisorSummaryModel | None = None,
     ) -> "SchedulesResponse":
         return cls(
             scenarios=r.scenarios,  # pyright: ignore[reportArgumentType]
             enfen_status=r.enfen_status,
-            early_warning=EarlyWarningModel.from_domain(r.early_warning)
+            early_warning=EarlyWarningModel.from_domain(r.early_warning, warning_reasons)
             if r.early_warning
             else None,
             schedules=[ScheduleModel.from_domain(c, rain_confirmation) for c in r.schedules],
@@ -256,6 +368,7 @@ class SchedulesResponse(OutputModel):
             compute_time_ms=elapsed_ms,
             evaluation_id=evaluation_id,
             cycle=cycle,
+            summary=summary,
         )
 
 

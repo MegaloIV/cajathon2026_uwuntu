@@ -12,6 +12,7 @@ from app.datasets.enfen_status import EnfenStore
 from app.datasets.zone_activity import ZoneActivity
 from app.datasets.zone_rainfall_current import RainConfirmation
 from app.db.evaluations import EvaluationStore, PoolEvaluationStore
+from app.db.restructuring import PoolRestructuringStore, RestructuringStore
 from app.domain.contract import DataContext, LoanRequest, Parameters, ScheduleResult
 from app.schemas.schedules import CommitteeReportResponse
 
@@ -76,6 +77,12 @@ def get_evaluation_store(request: Request) -> EvaluationStore | None:
     return None if pool is None else PoolEvaluationStore(pool)
 
 
+def get_restructuring_store(request: Request) -> RestructuringStore | None:
+    """Solicitudes de reprogramación en Supabase, o None si la API trabaja sin base."""
+    pool = getattr(request.app.state, "pool", None)
+    return None if pool is None else PoolRestructuringStore(pool)
+
+
 def parameters_from(settings: Settings) -> Parameters:
     """Los parámetros de la Caja que salen de la configuración."""
     return Parameters(
@@ -105,3 +112,4 @@ PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)
 DataNoticesDep = Annotated[list[str], Depends(get_data_notices)]
 ParametersDep = Annotated[Parameters, Depends(get_parameters)]
 EvaluationStoreDep = Annotated[EvaluationStore | None, Depends(get_evaluation_store)]
+RestructuringStoreDep = Annotated[RestructuringStore | None, Depends(get_restructuring_store)]

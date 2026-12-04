@@ -1,4 +1,4 @@
-"""Evaluaciones en Supabase: cada `POST /schedules` guardado y el flujo del plan B.
+"""Evaluaciones en Supabase: cada `POST /schedules` guardado, su historial y el plan B.
 
 Esquema: supabase/migrations/20261203000003_create_base.sql (`evaluations`) y
 20261203000004_plan_b_offer.sql (`plan_b_status` y `plan_b_status_history`).
@@ -100,6 +100,62 @@ class StoredEvaluation:
     plan_b_status: PlanBStatus
     has_plan_b_offer: bool  # la respuesta trae un cronograma con `plan_b`
     created_at: datetime
+    zone_region: str | None = None  # región de la zona (para el gerente regional)
+
+
+@dataclass(frozen=True)
+class EvaluationFilters:
+    """Qué evaluaciones listar: el alcance del usuario, los filtros y la página.
+
+    `advisor_id` y `region` los pone la API según quién pregunta (asesor: las suyas;
+    gerente regional: su región); `zone_id` y `business_type_id` son filtros opcionales.
+    """
+
+    advisor_id: UUID | None = None
+    region: str | None = None
+    zone_id: str | None = None
+    business_type_id: str | None = None
+    evaluation_id: UUID | None = None
+    limit: int = 20
+    offset: int = 0
+
+
+@dataclass(frozen=True)
+class EvaluationSummary:
+    """Una fila del historial: lo justo para listar sin traer los cronogramas."""
+
+    id: UUID
+    created_at: datetime
+    advisor_id: UUID | None
+    business_type_id: str
+    business_type_name: str
+    zone_id: str
+    zone_name: str
+    region: str
+    amount: float | None
+    term_months: int | None
+    recommended_kind: Literal["seasonal", "seasonal_plan_b"]
+    p_late_weighted: float | None  # del cronograma recomendado
+    plan_b_status: PlanBStatus
+    has_plan_b_offer: bool
+    demo_data: bool
+
+
+@dataclass(frozen=True)
+class EvaluationPage:
+    """Una página del historial, de la más reciente a la más antigua."""
+
+    items: list[EvaluationSummary]
+    has_more: bool
+
+
+@dataclass(frozen=True)
+class EvaluationDetail:
+    """Una evaluación guardada: su resumen y la solicitud y la respuesta tal como se guardaron."""
+
+    summary: EvaluationSummary
+    request: JsonObject
+    response: JsonObject
 
 
 @dataclass(frozen=True)
@@ -122,6 +178,7 @@ class PlanBState:
     has_plan_b_offer: bool
     history: list[PlanBChange]
     advisor_id: UUID | None = None  # quien hizo la evaluación (para ver solo lo propio)
+    region: str | None = None  # región de la zona evaluada (para el gerente regional)
 
 
 # ---------------------------------------------------------------------------------
@@ -179,13 +236,52 @@ values (
 # `jsonb_path_exists(...)`: la respuesta trae oferta de plan B si algún cronograma tiene
 # `plan_b` distinto de null.
 _SELECT = """
-select id, advisor_id, business_type_id, zone_id, enfen_status_id, request, response,
-       compute_time_ms, demo_data, plan_b_status,
-       jsonb_path_exists(response, '$.schedules[*] ? (@.plan_b.type() == "object")'),
-       created_at
-from public.evaluations
-where id = %s
+select e.id, e.advisor_id, e.business_type_id, e.zone_id, e.enfen_status_id, e.request,
+       e.response, e.compute_time_ms, e.demo_data, e.plan_b_status,
+       jsonb_path_exists(e.response, '$.schedules[*] ? (@.plan_b.type() == "object")'),
+       e.created_at, z.region
+from public.evaluations e
+left join public.zones z on z.id = e.zone_id
+where e.id = %s
 """
+
+# Historial: el cronograma recomendado es `seasonal_plan_b` si trae oferta de plan B y, si
+# no, `seasonal` (como lo elige el frontend). Monto y plazo salen de la solicitud guardada.
+# Se pide una fila de más para saber si hay otra página.
+_LIST = """
+select e.id, e.created_at, e.advisor_id, e.business_type_id, b.name, e.zone_id, z.name,
+       z.region,
+       case when jsonb_typeof(e.request -> 'amount') = 'number'
+            then (e.request ->> 'amount')::float8 end,
+       case when jsonb_typeof(e.request -> 'term_months') = 'number'
+            then (e.request ->> 'term_months')::float8::integer end,
+       case when offer.has_offer then 'seasonal_plan_b' else 'seasonal' end,
+       (select case when jsonb_typeof(s -> 'p_late_weighted') = 'number'
+                    then (s ->> 'p_late_weighted')::float8 end
+        from jsonb_array_elements(
+               case when jsonb_typeof(e.response -> 'schedules') = 'array'
+                    then e.response -> 'schedules' else '[]'::jsonb end
+             ) s
+        where s ->> 'kind' = case when offer.has_offer then 'seasonal_plan_b' else 'seasonal' end
+        limit 1),
+       e.plan_b_status, offer.has_offer, e.demo_data
+from public.evaluations e
+join public.zones z on z.id = e.zone_id
+join public.business_types b on b.id = e.business_type_id
+cross join lateral (
+  select jsonb_path_exists(e.response, '$.schedules[*] ? (@.plan_b.type() == "object")')
+         as has_offer
+) offer
+where (%(advisor_id)s::uuid is null or e.advisor_id = %(advisor_id)s::uuid)
+  and (%(region)s::text is null or z.region = %(region)s::text)
+  and (%(zone_id)s::text is null or e.zone_id = %(zone_id)s::text)
+  and (%(business_type_id)s::text is null or e.business_type_id = %(business_type_id)s::text)
+  and (%(evaluation_id)s::uuid is null or e.id = %(evaluation_id)s::uuid)
+order by e.created_at desc, e.id desc
+limit %(limit)s offset %(offset)s
+"""
+
+_SELECT_PAYLOADS = "select request, response from public.evaluations where id = %s"
 
 _SELECT_FOR_UPDATE = """
 select plan_b_status,
@@ -238,6 +334,33 @@ def fetch_evaluation(conn: Connection, evaluation_id: UUID) -> StoredEvaluation 
     return StoredEvaluation(*row)
 
 
+def list_evaluations(conn: Connection, filters: EvaluationFilters) -> EvaluationPage:
+    """Una página del historial con los filtros dados, de la más reciente a la más antigua."""
+    rows = conn.execute(
+        _LIST,
+        {
+            "advisor_id": filters.advisor_id,
+            "region": filters.region,
+            "zone_id": filters.zone_id,
+            "business_type_id": filters.business_type_id,
+            "evaluation_id": filters.evaluation_id,
+            "limit": filters.limit + 1,
+            "offset": filters.offset,
+        },
+    ).fetchall()
+    items = [EvaluationSummary(*row) for row in rows[: filters.limit]]
+    return EvaluationPage(items=items, has_more=len(rows) > filters.limit)
+
+
+def fetch_evaluation_detail(conn: Connection, evaluation_id: UUID) -> EvaluationDetail:
+    """Resumen, solicitud y respuesta guardadas; `EvaluationNotFoundError` si no existe."""
+    page = list_evaluations(conn, EvaluationFilters(evaluation_id=evaluation_id, limit=1))
+    row = conn.execute(_SELECT_PAYLOADS, (evaluation_id,)).fetchone()
+    if not page.items or row is None:
+        raise EvaluationNotFoundError(f"No existe la evaluación {evaluation_id}.")
+    return EvaluationDetail(summary=page.items[0], request=row[0], response=row[1])
+
+
 def fetch_plan_b_history(conn: Connection, evaluation_id: UUID) -> list[PlanBChange]:
     """Cambios de estado del plan B, del más antiguo al último."""
     rows = conn.execute(_SELECT_HISTORY, (evaluation_id,)).fetchall()
@@ -281,6 +404,7 @@ def fetch_plan_b_state(conn: Connection, evaluation_id: UUID) -> PlanBState:
         has_plan_b_offer=evaluation.has_plan_b_offer,
         history=fetch_plan_b_history(conn, evaluation_id),
         advisor_id=evaluation.advisor_id,
+        region=evaluation.zone_region,
     )
 
 
@@ -295,6 +419,10 @@ class EvaluationStore(Protocol):
     def save(self, e: NewEvaluation) -> None: ...
 
     def plan_b_state(self, evaluation_id: UUID) -> PlanBState: ...
+
+    def page(self, filters: EvaluationFilters) -> EvaluationPage: ...
+
+    def detail(self, evaluation_id: UUID) -> EvaluationDetail: ...
 
     def change_plan_b(
         self,
@@ -330,6 +458,14 @@ class PoolEvaluationStore:
     def plan_b_state(self, evaluation_id: UUID) -> PlanBState:
         with self._connection() as conn:
             return fetch_plan_b_state(conn, evaluation_id)
+
+    def page(self, filters: EvaluationFilters) -> EvaluationPage:
+        with self._connection() as conn:
+            return list_evaluations(conn, filters)
+
+    def detail(self, evaluation_id: UUID) -> EvaluationDetail:
+        with self._connection() as conn:
+            return fetch_evaluation_detail(conn, evaluation_id)
 
     def change_plan_b(
         self,

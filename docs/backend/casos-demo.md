@@ -84,6 +84,8 @@ Todos con ENFEN en `alert`, plazo de 12 meses y crédito que empieza en **diciem
 
 En los cinco el VP del estacional es igual al del fijo.
 
+**Sexto caso (04/12/2026): zapatero con una obra frente al taller** (`zapatero_obra_el_porvenir`). El mismo zapatero con un evento esperado (`expected_events`): van a abrir la pista en mayo y junio de 2027 y venderá 40 % menos. El evento baja el ingreso antes de simular: el estacional cobra la cuota mínima esos dos meses y lo recupera en la campaña escolar, y la P(atraso) ponderada sube frente al caso sin obra (medido el 04/12/2026: fijo 0.075 → 0.095, estacional 0.152 → 0.283). El sustento dice "evento: -40 % de ingresos de mayo a junio de 2027"; la descripción de la obra no va al LLM. Trae `credit_bureau` normal y sin deudas vencidas, así que la alerta sigue siendo solo la climática (alta).
+
 ### P(atraso) y presión de pago (decisión del 04/12/2026)
 
 La **presión de pago** es la probabilidad de que alguna cuota supere el excedente **de ese mes**, sin ahorro previo (el riesgo de "ruletear"). P(atraso) cuenta la caja acumulada y supone que el hogar ahorra; con ella el fijo atrasa menos que el estacional en 4 de los 5 casos. La demo muestra los dos. Medido con 1,000 trayectorias, semilla 2026, datos de respaldo. Plan B, con la regla «se ofrece si baja la presión de pago en Niño fuerte»: se ofrece en la panadería (presión 0.289 → 0.239, P(atraso) 0.006 → 0.022) y en las confecciones (0.272 → 0.236, P(atraso) 0.009 → 0.027), y **en ambas la P(atraso) sube**: el comité la ve junto a la presión, y el sustento lo dice. No se ofrece en el agricultor ni en el zapatero (no baja la presión) ni en la bodega (el motor no lo genera).

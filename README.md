@@ -130,9 +130,10 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 | Rol | Acceso |
 | --- | --- |
 | `asesor` | Evaluar clientes, reprogramar y el plan B solo de **sus** evaluaciones (las ajenas responden 404). Todo usuario nuevo entra como asesor |
-| `gerente` (de negocios o regional) | Además: `GET /planning/zones`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+| `gerente` (de negocios o regional) | Además: `GET /planning/zones`, `GET /planning/collection`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+| `gerente` con `region` (gerente regional) | Lo mismo, pero limitado a su región: `GET /evaluations`, `GET /planning/zones`, `GET /planning/collection`, `POST /portfolio/simulation` y `GET /exposure` muestran solo las zonas de esa región; las evaluaciones de otra región responden 404 |
 
-El rol solo se cambia en Supabase (panel o SQL); nadie puede cambiar el suyo desde la app.
+El rol y la región (`perfiles.region`: null = todas las regiones; con valor, uno de `zones.region`) solo se cambian en Supabase (panel o SQL); nadie puede cambiar los suyos desde la app.
 
 Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, quién hizo cada cambio (`changed_by`). `/health` y `/docs` no piden sesión. Solo en local se puede apagar con `AUTH_REQUIRED=false`.
 
@@ -146,11 +147,18 @@ Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, qui�
 | `POST` | `/schedules` | **Funcionalidad crítica.** Devuelve los 3 cronogramas y `cycle`: en qué parte de su ciclo está el negocio hoy (creciente, cima, declive, valle) y los próximos 12 meses |
 | `POST` | `/schedules/committee-report` | **Sustento para el comité de créditos** del cronograma que propone el asesor (`chosen_schedule`), con el mismo cuerpo de `/schedules`: perfil y fuentes, fase del ciclo, cuota máxima por mes y comparación con la cuota fija. El LLM solo redacta con las cifras del motor; sin LLM, plantilla (`origin`). Nunca falla por el LLM |
 | `POST` | `/schedules/explanation` | Explicación en lenguaje simple (prioridad baja: el mentor indicó que el cliente no necesita ver el detalle). Con LLM `origin: "llm"`; sin LLM o si falla, plantilla (`origin: "template"`). Nunca falla por el LLM |
+| `GET` | `/evaluations` | Historial de evaluaciones, de la más reciente a la más antigua (`limit`, `offset`; filtros `zone_id`, `business_type_id`): fecha, giro, zona, monto, plazo, probabilidad de atraso del cronograma recomendado y estado del plan B. Asesor: las suyas; gerente: todas; gerente regional: su región. Sin base → 503 |
+| `GET` | `/evaluations/{evaluation_id}` | Detalle: la solicitud y la respuesta de `POST /schedules` guardadas, para volver a ver los cronogramas y seguir el plan B. Ajena → 404 |
 | `GET` | `/evaluations/{evaluation_id}/plan-b` | Estado del plan B de una evaluación (`not_offered`, `offered`, `accepted`, `rejected`, `confirmed`), acciones posibles e historial |
 | `POST` | `/evaluations/{evaluation_id}/plan-b` | Registra `offer` (el asesor envía la simulación), `accept`/`reject` (decide el cliente), `confirm` (el asesor, tras revisar sobreendeudamiento) o `revert` (el cliente ya no quiere el plan B confirmado y vuelve el cronograma original). Transición inválida → 409; evaluación no guardada → 404; sin base → 503 |
 | `POST` | `/restructuring/simulation` | Créditos que ya existen: compara reprogramar (`reschedule`) y refinanciar (`refinance`), para el cliente y para la Caja. Solo simula |
+| `POST` | `/restructuring/evaluation` | Nueva evaluación de un cliente que pide reprogramar: la cuota pagable sale del flujo de caja (perfil) y se comparan las opciones. No guarda nada |
+| `GET` · `POST` | `/restructuring/requests` | Solicitudes de reprogramación: lista reciente (asesor: las suyas; gerente: todas) y alta con la opción elegida. Exige `client_requested: true` (si no, 422). Sin base → 503 |
+| `GET` | `/restructuring/requests/{request_id}` | Detalle: evaluación, opción elegida, acciones posibles, historial y contrato nuevo. Ajena → 404 |
+| `POST` | `/restructuring/requests/{request_id}/status` | `offer`, `accept`/`reject`, `confirm` (exige `overindebtedness_checked: true` y emite el contrato nuevo). Transición inválida → 409 |
 | `POST` | `/portfolio/simulation` | Cartera sintética: fijo vs estacional vs estacional + plan B (atraso, refinanciaciones evitadas y VP) |
-| `GET` | `/planning/zones` | **Gerentes regionales:** riesgo climático por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y de cobranza |
+| `GET` | `/planning/zones` | **Gerentes regionales:** riesgo climático por zona × mes, cartera expuesta y ajuste sugerido de metas de colocación y de cobranza. Considera las campañas comerciales (`campaign`, `target_reason`) y da la meta en soles (`suggested_lending_target`). Acepta `start`, `months` y `zone` |
+| `GET` | `/planning/collection` | **Gerentes:** créditos de una zona (`zone_id`) con cuota en un mes (`month`), priorizados para cobranza, con la acción sugerida (llamar, visitar, ofrecer plan B). Sin nombres, DNI ni RUC |
 | `GET` | `/exposure` | GeoJSON por zona: % de cartera en zonas/rubros proveedores expuestos |
 | `GET` | `/health` | Healthcheck |
 
@@ -173,7 +181,13 @@ Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, qui�
     "fixed_expenses": 2500,
     "other_household_income": 900,      // p. ej. bodega del cónyuge
     "other_debt_payments": 300          // cuotas de créditos en otras entidades (opcional, 0 por defecto)
-  }
+  },
+  // opcional: récord en las centrales de riesgo (solo la calificación SBS agregada)
+  "credit_bureau": { "sbs_rating": "cpp", "has_overdue_debts": false },   // normal | cpp | deficient | doubtful | loss
+  // opcional: evaluación cualitativa; baja el ingreso de esos meses antes de simular (hasta 10)
+  "expected_events": [
+    { "description": "Obra de la pista frente al negocio", "start_month": "2027-07", "duration_months": 2, "income_change_percent": -30 }
+  ]
 }
 ```
 
@@ -182,11 +196,20 @@ Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, qui�
 {
   "scenarios": { "normal": 0.15, "heavy_rains": 0.25, "strong_nino": 0.35, "extreme_nino": 0.25 },
   "enfen_status": "alert",                // "inactive" | "watch" | "alert"
-  "early_warning": {                      // null si la zona no tiene riesgo alto durante el plazo
+  "early_warning": {                      // null si la zona no tiene riesgo alto ni el récord lo sube
     "level": "high",                      // "low" | "medium" | "high"
     "risk_months": ["2027-01", "2027-02", "2027-03"],
     "max_recommended_term": 6,            // para terminar de pagar antes de la temporada de lluvias
-    "recommendation": "Capital de trabajo a 6 meses; préstamo pequeño durante las lluvias y el normal después."
+    "recommendation": "Capital de trabajo a 6 meses; préstamo pequeño durante las lluvias y el normal después.",
+    "reasons": ["Temporada de lluvias con riesgo en la zona: enero, febrero y marzo de 2027."]   // + la del récord (CPP o peor sube el nivel)
+  },
+  "summary": {                            // vista simple del asesor
+    "light": "amber",                     // "green" | "amber" | "red"
+    "decision": "grant_with_care",        // "grant" | "grant_with_care" | "refer_to_committee" (dudoso/pérdida)
+    "recommendation": "Otorgar con cuidado el cronograma estacional. ...",
+    "recommended_schedule": "seasonal",   // seasonal_plan_b si hay plan B que ofrecer
+    "min_installment": 480.0, "max_installment": 2100.0,
+    "reasons": ["..."]
   },
   "schedules": [
     {
@@ -294,6 +317,7 @@ Para créditos que **ya existen**, cuando el golpe ya llegó ([entrevista con el
 - **Reprogramación (`reschedule`):** saldo de capital + TEA + la cuota que el cliente puede pagar según la nueva evaluación → plazo nuevo. No aplica si la capacidad es cero.
 - **Refinanciamiento (`refinance`):** toda la deuda como crédito nuevo, con período de gracia de hasta 3 meses.
 - Compara para los dos lados: cuota y costo total (cliente), VP y tiempo de recuperación (Caja). Siempre a pedido o con la aceptación del cliente.
+- **Solicitudes (`/restructuring/requests`, `db/restructuring.py`):** solo si el cliente lo pide (`client_requested`). Nueva evaluación con el flujo de caja completo (`repayment_capacity`: `SURPLUS_ALPHA` × saldo neto promedio del año), estados `requested → offered → accepted | rejected → confirmed` con historial, y al confirmar (central de riesgos revisada) el contrato nuevo.
 
 ### 6.6 Agente LLM (`agent/`)
 - `anonymize.py`: antes de cualquier llamada se reemplazan nombres (detectados por contexto: "me llamo", "señora", "mi esposo", "Rosa:"…), DNI (8 dígitos), RUC (11 dígitos que empiezan con 10/15/17/20), teléfonos y correos por marcas (`[nombre]`, `[DNI]`…). El LLM nunca recibe datos personales.
@@ -308,7 +332,8 @@ Para créditos que **ya existen**, cuando el golpe ya llegó ([entrevista con el
 
 ### 6.8 Alerta temprana y planificación regional (`domain/early_warning.py`, `domain/planning.py`)
 - **Alerta temprana (créditos nuevos):** si la zona supera `ZONE_ALERT_THRESHOLD` y el plazo se cruza con la temporada de riesgo, se recomienda el **plazo máximo para terminar de pagar antes de las lluvias**, un préstamo pequeño durante las lluvias y el normal después. Es una **recomendación** para el asesor: nunca niega el crédito.
-- **Planificación (gerente de negocios y regionales):** por zona × mes, riesgo climático, cartera expuesta y un **ajuste sugerido de la meta de colocación** (menor en meses de riesgo en zonas expuestas) y del **peso de la cobranza**. Considera las campañas (Navidad, Día de la Madre, Fiestas Patrias).
+- **Planificación (gerente de negocios y regionales):** por zona × mes, riesgo climático, cartera expuesta y un **ajuste sugerido de la meta de colocación** (menor en meses de riesgo en zonas expuestas) y del **peso de la cobranza**. Considera las campañas (`PERU_CAMPAIGNS`: campaña escolar feb-mar, Día de la Madre may, Fiestas Patrias jul, Navidad dic): en una zona donde los giros de la campaña pesan al menos el 25 % de la cartera, la meta no baja de 0.8 salvo riesgo climático muy alto (≥ 0.7). La meta en soles parte de la colocación media mensual de la zona (últimos 12 meses de la cartera).
+- **Cobranza prioritaria (`domain/collection.py`):** para cada crédito de la zona con cuota en el mes, compara la cuota con el excedente esperado del hogar en cada escenario (ponderado por el estado ENFEN) y sugiere llamar antes del vencimiento, visitar u ofrecer el plan B (solo en meses de riesgo de la zona y si el cliente acepta).
 - **Usuarios:** la planificación es para los gerentes; el asesor ve una versión **simple** (semáforo de la zona, producto recomendado y cronograma).
 
 ---

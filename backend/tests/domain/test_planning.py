@@ -7,7 +7,19 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
-from app.domain.planning import plan_zones
+from app.domain.planning import (
+    CAMPAIGN_FLOOR,
+    PERU_CAMPAIGNS,
+    VERY_HIGH_RISK,
+    Campaign,
+    campaign_shares,
+    campaign_target,
+    climate_target_factor,
+    lending_targets,
+    monthly_lending_base,
+    plan_zones,
+    zone_campaign,
+)
 from app.domain.scenarios import scenario_probabilities
 from app.schemas.planning import PlanningRow
 
@@ -91,3 +103,104 @@ def test_invalid_horizon_threshold_and_baseline(ctx, parameters):
     ctx = replace(ctx, base_probabilities={s: float(s == "normal") for s in ctx.base_probabilities})
     with pytest.raises(ValueError, match="probabilidad"):
         plan_zones([], "inactive", ctx, parameters, date(2027, 1, 1))
+
+
+# ---------------------------------------------------------------------------------
+# Campañas comerciales y meta en soles
+# ---------------------------------------------------------------------------------
+
+CHRISTMAS = next(c for c in PERU_CAMPAIGNS if c.id == "christmas")
+
+
+def test_campaign_calendar_matches_peruvian_campaigns():
+    months = {c.id: c.months for c in PERU_CAMPAIGNS}
+    assert months == {
+        "school": (2, 3),
+        "mothers_day": (5,),
+        "independence_day": (7,),
+        "christmas": (12,),
+    }
+    assert all(1 <= m <= 12 for c in PERU_CAMPAIGNS for m in c.months)
+
+
+@pytest.mark.parametrize("risk", [0.4, 0.5, 0.6, 0.69])
+def test_campaign_keeps_target_above_floor_in_moderate_rain(risk):
+    target = campaign_target(risk, 0.3, CHRISTMAS)
+    assert climate_target_factor(risk, 0.3) < 1
+    assert target.factor >= CAMPAIGN_FLOOR
+    assert target.factor == pytest.approx(max(CAMPAIGN_FLOOR, climate_target_factor(risk, 0.3)))
+    assert target.campaign == "Navidad"
+    assert "Navidad" in target.reason
+
+
+def test_campaign_keeps_normal_target_without_rain():
+    target = campaign_target(0.1, 0.3, CHRISTMAS)
+    assert (target.factor, target.reason) == (1.0, "Se mantiene por Navidad")
+
+
+@pytest.mark.parametrize("risk", [VERY_HIGH_RISK, 0.85, 1.0])
+def test_heavy_rain_lowers_target_even_in_campaign(risk):
+    target = campaign_target(risk, 0.3, CHRISTMAS)
+    assert target.factor == pytest.approx(climate_target_factor(risk, 0.3))
+    assert target.factor < CAMPAIGN_FLOOR
+    assert target.reason == "Baja por lluvias fuertes, aun en Navidad"
+
+
+def test_without_campaign_target_is_the_climate_one():
+    assert campaign_target(0.6, 0.3, None).reason == "Baja por lluvias"
+    assert campaign_target(0.6, 0.3, None).factor == pytest.approx(climate_target_factor(0.6, 0.3))
+    assert campaign_target(0.1, 0.3, None).campaign is None
+
+
+def test_campaign_shares_by_amount_and_zone_mix(shoemaker_request):
+    retail = replace(shoemaker_request, business_type="seasonal_retail", amount=3000)
+    farm = replace(shoemaker_request, business_type="agriculture", amount=1000)
+    sector_of = {"seasonal_retail": "retail", "agriculture": "agriculture"}
+    mix = {"el_porvenir": [("agriculture", 1.0)], "otra": [("seasonal_retail", 0.4)]}
+    shares = campaign_shares([retail, farm], sector_of, CHRISTMAS, mix)
+    assert shares["el_porvenir"] == pytest.approx(0.75)  # la cartera manda sobre el padrón
+    assert shares["otra"] == pytest.approx(0.4)
+
+
+def test_zone_campaign_needs_campaign_month_and_commercial_share():
+    shares = {"christmas": {"comercial": 0.6, "agricola": 0.1}}
+    assert zone_campaign("comercial", 12, PERU_CAMPAIGNS, shares) == CHRISTMAS
+    assert zone_campaign("comercial", 11, PERU_CAMPAIGNS, shares) is None
+    assert zone_campaign("agricola", 12, PERU_CAMPAIGNS, shares) is None
+
+
+def test_lending_targets_keep_christmas_target_in_commercial_rainy_zone(ctx, parameters):
+    ctx = replace(
+        ctx,
+        zone_exposure={"comercial": 1.0, "agricola": 1.0},
+        zone_monthly_risk={"comercial": np.full(12, 0.5), "agricola": np.full(12, 0.5)},
+    )
+    rows = plan_zones([], "inactive", ctx, parameters, date(2026, 11, 1), 2)
+    shares = {"christmas": {"comercial": 0.9, "agricola": 0.0}}
+    targets = lending_targets(rows, parameters.zone_alert_threshold, PERU_CAMPAIGNS, shares)
+    by_key = {(r.zone, r.month): t for r, t in zip(rows, targets, strict=True)}
+    assert by_key[("comercial", "2026-12")].factor == CAMPAIGN_FLOOR
+    assert by_key[("comercial", "2026-12")].campaign == "Navidad"
+    assert by_key[("agricola", "2026-12")].factor < CAMPAIGN_FLOOR
+    assert by_key[("agricola", "2026-12")].campaign is None
+    # Sin campaña (noviembre), la meta es la misma de plan_zones.
+    november = by_key[("comercial", "2026-11")]
+    row = next(r for r in rows if (r.zone, r.month) == ("comercial", "2026-11"))
+    assert november.factor == pytest.approx(row.lending_target_factor)
+
+
+def test_monthly_lending_base_uses_last_twelve_months(shoemaker_request):
+    old = replace(shoemaker_request, start_month=date(2025, 1, 1), amount=99_000)
+    recent = replace(shoemaker_request, start_month=date(2026, 12, 1), amount=12_000)
+    other = replace(recent, zone="la_esperanza", start_month=date(2026, 1, 1), amount=6_000)
+    base = monthly_lending_base([old, recent, other])
+    assert base == pytest.approx({"el_porvenir": 1_000, "la_esperanza": 500})
+    assert monthly_lending_base([]) == {}
+    with pytest.raises(ValueError, match="ventana"):
+        monthly_lending_base([recent], 0)
+
+
+def test_invalid_campaign_floor():
+    campaign = Campaign("x", "X", (1,), frozenset(), "X")
+    with pytest.raises(ValueError, match="piso"):
+        campaign_target(0.5, 0.3, campaign, floor=0)

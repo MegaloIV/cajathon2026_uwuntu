@@ -11,7 +11,7 @@ personal: el motor nunca recibe nombres, DNI ni RUC (regla 7).
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import numpy as np
@@ -71,8 +71,8 @@ No cambies, recalcules ni propongas cuotas, montos o plazos: ya están decididos
 su ciclo está hoy y cuándo están su cima y su valle; 3) cuánto puede pagar cada mes (el tope \
 es una parte del excedente) y cómo las cuotas siguen ese ciclo; 4) la comparación con la \
 cuota fija: probabilidad de atraso, presión de pago, valor presente para la Caja y tiempo de \
-recuperación; 5) los riesgos: la alerta temprana si la hay, el período de gracia si lo hay y \
-el plan B.
+recuperación; 5) los riesgos: el récord en las centrales de riesgo y los eventos esperados \
+si los hay, la alerta temprana si la hay, el período de gracia si lo hay y el plan B.
 - El plan B es una oferta de reserva: si el ENFEN declara alerta o la zona entra en \
 emergencia, se le ofrece al cliente y se aplica solo si lo acepta. Nunca digas que se activa \
 solo o automáticamente.
@@ -150,6 +150,10 @@ class CommitteeFacts:
     evaluation_month: int | None = None  # mes del año del ingreso evaluado; None: ingreso típico
     plan_b_effect: PlanBEffect | None = None  # solo si el plan B se ofrece
     rain_signal: str | None = None  # lluvia de la temporada en la zona (CHIRPS), informativa
+    # Récord en las centrales de riesgo, solo la calificación agregada ("calificación SBS CPP…")
+    credit_bureau: str | None = None
+    # Eventos esperados, sin su descripción libre: "evento: -30 % de ingresos en julio de 2027"
+    income_events: list[str] = field(default_factory=list)
 
 
 def summarize(schedule: Schedule) -> ScheduleSummary:
@@ -267,6 +271,8 @@ def build_facts(
     zone_season_weight: float = 0.0,
     has_other_supplier: bool = False,
     rain_signal: str | None = None,
+    credit_bureau: str | None = None,
+    income_events: list[str] | None = None,
 ) -> CommitteeFacts:
     """Junta las cifras del motor y de los catálogos; `ValueError` si falta el cronograma."""
     schedule = chosen_schedule(result, chosen)
@@ -309,6 +315,8 @@ def build_facts(
         evaluation_month=request.profile.evaluation_month,
         plan_b_effect=_plan_b_effect(result),
         rain_signal=rain_signal,
+        credit_bureau=credit_bureau,
+        income_events=list(income_events or []),
     )
 
 
@@ -453,6 +461,13 @@ def _risk_paragraph(f: CommitteeFacts) -> str:
             f"La Caja recupera la mitad de lo prestado en el mes {c.recovery_time_months}, "
             f"frente al mes {fixed.recovery_time_months} con la cuota fija."
         )
+    if f.credit_bureau:
+        parts.append(f"Centrales de riesgo: {f.credit_bureau}.")
+    if f.income_events:
+        parts.append(
+            "Eventos esperados que bajan el ingreso, ya considerados en el excedente y en las "
+            f"cuotas: {'; '.join(f.income_events)}."
+        )
     if f.early_warning is not None:
         parts.append(f"Alerta temprana: {f.early_warning.recommendation}")
     if c.plan_b_offered:
@@ -537,6 +552,13 @@ def build_user_message(f: CommitteeFacts) -> str:
         ),
         f"- Estado ENFEN: {_enfen(f.enfen_status)} ({f.enfen_source})",
     ]
+    if f.credit_bureau:
+        lines.append(f"- Centrales de riesgo: {f.credit_bureau}")
+    if f.income_events:
+        lines.append(
+            "- Eventos esperados (ya considerados en el excedente y en las cuotas): "
+            + "; ".join(f.income_events)
+        )
     if f.early_warning is not None:
         lines.append(
             f"- Alerta temprana ({f.early_warning.level}): {f.early_warning.recommendation}"

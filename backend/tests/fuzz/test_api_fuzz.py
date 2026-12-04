@@ -28,12 +28,13 @@ from schemathesis.checks import allow_header_conformance
 from schemathesis.python.asgi import ASGIApp, ASGIClient
 
 from app.api.auth import Authenticator
-from app.api.deps import get_evaluation_store
+from app.api.deps import get_evaluation_store, get_restructuring_store
 from app.datasets.context import load_data
 from app.db.profiles import Role
 from app.main import create_app
 from tests.api.conftest import NO_DATA_DIR, offline_settings
 from tests.api.test_evaluations import MemoryStore
+from tests.api.test_restructuring_requests import MemoryStore as RestructuringMemoryStore
 
 SUPABASE_URL = "https://fuzz.supabase.co"
 MANAGER = uuid4()  # gerente: también ve la planificación y la cartera
@@ -74,6 +75,7 @@ app = create_app(
     offline_settings().model_copy(update={"auth_required": True, "supabase_url": SUPABASE_URL})
 )
 app.dependency_overrides[get_evaluation_store] = MemoryStore
+app.dependency_overrides[get_restructuring_store] = RestructuringMemoryStore
 schema = schemathesis.openapi.from_asgi("/openapi.json", app)
 
 
@@ -129,12 +131,24 @@ def _repair(body: dict[str, Any]) -> None:
         body["total_debt"] = max(body["total_debt"], body["outstanding_principal"])
     if "grace_months" in body and "refinance_term_months" in body:
         body["grace_months"] = min(body["grace_months"], body["refinance_term_months"] - 1)
+    # Reprogramación: solo a pedido del cliente y, para confirmar, con la central revisada.
+    if "client_requested" in body:
+        body["client_requested"] = True
+    if isinstance(body.get("evaluation"), dict):
+        _repair(body["evaluation"])
+    if "chosen_kind" in body:  # reprogramar depende de la cuota pagable; refinanciar, no
+        body["chosen_kind"] = "refinance"
+    if body.get("action") == "confirm":
+        body["overindebtedness_checked"] = True
 
 
 def _call(case: schemathesis.Case, client: ASGIClient) -> None:
     if case.meta is not None and case.meta.generation.mode.is_positive:
         if isinstance(case.body, dict):
             _repair(case.body)
+            # La marca de la central de riesgos es solo de la reprogramación, no del plan B.
+            if case.path.endswith("/plan-b"):
+                case.body.pop("overindebtedness_checked", None)
         if case.query and "zone" in case.query:
             case.query["zone"] = _pick(case.query["zone"], ZONES)
     case.call_and_validate(session=client, excluded_checks=EXCLUDED_CHECKS)

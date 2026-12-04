@@ -19,6 +19,10 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [Solicitudes de reprogramación: del pedido del cliente al contrato nuevo](#2026-12-04-solicitudes-de-reprogramación-del-pedido-del-cliente-al-contrato-nuevo) | Nuevo (frontend ya adaptado) |
+| 04/12/2026 | [Centrales de riesgo, eventos esperados y vista simple del asesor](#2026-12-04-centrales-de-riesgo-eventos-esperados-y-vista-simple-del-asesor) | Nuevo (frontend ya adaptado) |
+| 04/12/2026 | [Campañas, meta en soles y cobranza prioritaria en la planificación](#2026-12-04-campañas-meta-en-soles-y-cobranza-prioritaria-en-la-planificación) | Nuevo (frontend ya adaptado) |
+| 04/12/2026 | [Historial de evaluaciones y gerente regional](#2026-12-04-historial-de-evaluaciones-y-gerente-regional) | Nuevo (frontend ya adaptado) |
 | 04/12/2026 | [Dos roles: asesor y gerente](#2026-12-04-dos-roles-asesor-y-gerente) | Informativo (frontend ya adaptado) |
 | 04/12/2026 | [El sustento del comité se reutiliza (más rápido)](#2026-12-04-el-sustento-del-comité-se-reutiliza-más-rápido) | Informativo |
 | 04/12/2026 | [Impacto confirmado por lluvia (informativo)](#2026-12-04-impacto-confirmado-por-lluvia-informativo) | Nuevo |
@@ -40,6 +44,92 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 ---
 
+
+## 2026-12-04: Solicitudes de reprogramación: del pedido del cliente al contrato nuevo
+
+**Nuevo: el frontend ya está adaptado** (`src/features/restructuring/`). `POST /restructuring/simulation` sigue igual (en su cuerpo, `affordable_installment` ahora aparece al final del esquema; los campos no cambian).
+
+Según el experto financiero, se reprograma **solo si el cliente lo solicita**, con una **nueva evaluación** (flujo de caja completo, no una cuota escrita a mano), revisando la central de riesgos antes de confirmar. Migración `20261204000009_restructuring_requests` (tablas `restructuring_requests` y `restructuring_status_history`).
+
+| Endpoint | Qué hace |
+| --- | --- |
+| `POST /restructuring/evaluation` | Nueva evaluación (`RestructuringEvaluationRequest`: datos del crédito + `profile` como en `POST /schedules`) → `capacity` (ingreso promedio del negocio, balance del hogar, saldo neto, `surplus_alpha`, `affordable_installment`) y `options`. No guarda nada; funciona sin base |
+| `POST /restructuring/requests` | Registra la solicitud (201): `client_requested` (obligatorio y `true`; si no, 422), `overindebtedness_checked`, `evaluation`, `chosen_kind` (`reschedule`/`refinance`; si no aplica, 422) y `note` |
+| `GET /restructuring/requests?limit=20` | Recientes primero (`RestructuringRequestList`). Asesor: las suyas; gerente: todas |
+| `GET /restructuring/requests/{id}` | `RestructuringRequestDetail`: evaluación, capacidad, opción elegida, `allowed_actions`, historial y `contract`. Ajena → 404 |
+| `POST /restructuring/requests/{id}/status` | `{action, note, overindebtedness_checked}`: `offer`, `accept`, `reject`, `confirm` |
+
+- Estados: `requested → offered → accepted | rejected`; `accepted → confirmed`. Transición inválida → 409. El historial empieza con el alta (`from_status: null`).
+- `confirm` exige `overindebtedness_checked: true` (si no, 422) y emite el **contrato nuevo** (`contract`): número (`RP-…` reprogramación, `RF-…` refinanciamiento), monto, TEA, plazo, cuota, gracia, primer y último mes, costo total, cuotas y un `text` con las condiciones.
+- Sin base (OFFLINE_MODE o sin `DATABASE_URL`): las solicitudes responden 503; la evaluación y la simulación siguen funcionando.
+- En la interfaz: casilla "El cliente lo solicitó" (obligatoria), flujo de caja y meses sin ingreso, alternativas con la cuota pagable, **Registrar solicitud**, botones del flujo con la casilla de central de riesgos para confirmar, historial, contrato nuevo y lista de solicitudes recientes. La simulación y el contrato se imprimen o comparten con `ShareActions`.
+
+## 2026-12-04: Centrales de riesgo, eventos esperados y vista simple del asesor
+
+**Nuevo: el frontend ya está adaptado** (`src/features/evaluation/`: `CreditBureauFields`, `ExpectedEventsEditor`, `AdvisorSummaryCard`). Viene de las entrevistas: el experto financiero evalúa con tres variables (récord en las centrales de riesgo, cuantitativa y cualitativa) y el mentor pide algo muy simple para el asesor. Todo es opcional: una solicitud sin los campos nuevos responde igual que antes, más `summary`.
+
+**Entrada de `POST /schedules`** (y de `POST /schedules/committee-report`, que usa el mismo cuerpo), dos campos opcionales:
+
+| Campo | Qué es |
+| --- | --- |
+| `credit_bureau` | `{ "sbs_rating": "normal" \| "cpp" \| "deficient" \| "doubtful" \| "loss", "has_overdue_debts": false }` o `null`. CPP o peor, o deudas vencidas, sube la alerta temprana y agrega la razón; `doubtful`/`loss` → "No otorgar… derivar a comité" |
+| `expected_events` | Lista (hasta 10) de `{ "description", "start_month": "YYYY-MM", "duration_months", "income_change_percent" }`: descripción de 1 a 80 caracteres, de 1 a 60 meses, cambio del ingreso de −100 a menos de 0 (−30 = baja 30 %). Baja el ingreso del negocio de esos meses **antes de simular**: cambia P(atraso), presión de pago y el cronograma estacional. −100 deja el mes sin ingreso (va con gracia). Los meses fuera del plazo no cuentan y `notices` lo avisa |
+
+- Modelos estrictos: `"-30"` (texto), `1.5` meses, `has_overdue_debts: 1` o campos desconocidos → 422.
+- **Privacidad:** la descripción del evento nunca va al LLM. Al sustento del comité (y al LLM) solo llega `evento: -30 % de ingresos de julio a agosto de 2027` y la calificación agregada (`calificación SBS CPP (con problemas potenciales), sin deudas vencidas`).
+
+**Respuesta de `POST /schedules`:**
+
+- `summary` (nuevo, `AdvisorSummaryModel`): `light` (`green`, `amber`, `red`), `decision` (`grant`, `grant_with_care`, `refer_to_committee`), `recommendation` (una frase), `recommended_schedule` (`seasonal_plan_b` si hay plan B que ofrecer; si no, `seasonal`), `min_installment` y `max_installment` (fuera de la gracia) y `reasons`. Rojo: dudoso o pérdida, o P(atraso) ponderada del recomendado ≥ 40 %; ámbar: CPP, deficiente o deudas vencidas, P(atraso) ≥ 15 %, o alerta temprana media o alta.
+- `early_warning.reasons` (nuevo): por qué el nivel es ese, en frases cortas. Si la zona no tiene riesgo pero el récord sí, `early_warning` llega con `risk_months: []` y `max_recommended_term` igual al plazo.
+
+**En la interfaz:** paso 2 con "Centrales de riesgo" (calificación SBS y deudas vencidas); paso 3 con "Eventos que afectarán el negocio" (agregar y quitar). Arriba de los resultados, el semáforo con la frase y la cuota, y un selector **Simple | Completo** (Simple por defecto para el asesor, Completo para el gerente): en Simple se ocultan el ciclo y los cronogramas (gráficos y escenarios) y quedan el plan B y el sustento.
+
+## 2026-12-04: Campañas, meta en soles y cobranza prioritaria en la planificación
+
+**Nuevo: el frontend ya está adaptado** (`src/features/planning/`). Viene de la entrevista con el mentor: las metas se mantienen en campañas como Navidad o Fiestas Patrias, la cobranza pesa más en las zonas afectadas y les importa la calidad de la cartera.
+
+**`GET /planning/zones`**, cuatro campos nuevos por fila (los demás siguen igual):
+
+| Campo | Qué es |
+| --- | --- |
+| `campaign` | Campaña comercial del mes que aplica a la zona (`"Navidad"`, `"Fiestas Patrias"`, `"Día de la Madre"`, `"Campaña escolar"`) o `null` |
+| `target_reason` | Por qué la meta queda así: `"Se mantiene por Navidad"`, `"Baja por lluvias"`, `"Baja por lluvias fuertes, aun en Navidad"`… |
+| `base_lending_target` | Meta base mensual en soles (colocación media de la zona en los últimos 12 meses de la cartera), o `null` |
+| `suggested_lending_target` | `base_lending_target × lending_target_factor`, o `null` sin base: el frontend la calcula con la meta base que ingrese el gerente |
+
+- **Cambia `lending_target_factor`:** en un mes de campaña de la zona no baja de 0.8, salvo riesgo climático muy alto (0.7 o más).
+- `api.planningZones({ start, months })`: el gerente elige el mes de inicio y el horizonte (6, 12 o 24 meses).
+
+**`GET /planning/collection?zone_id=…&month=YYYY-MM&limit=50`** (solo gerentes: 403 para el asesor; 404 zona desconocida o fuera de la región del gerente):
+
+- `loans`: créditos de la zona con cuota en el mes, del más urgente al menos urgente: `loan_ref` (referencia anónima, sin nombres, DNI ni RUC), `business_type`, `balance`, `installment`, `expected_surplus`, `p_shortfall` (probabilidad de que la cuota no alcance), `payment_pressure` (cuota / excedente; tope 10), `action` (`offer_plan_b`, `visit`, `call_before_due`) y `reason`.
+- Además: `zone_risk`, `n_loans`, `total_balance`, `enfen_status` y `notices`.
+- En la interfaz: panel **Cobranza prioritaria** al elegir zona y mes, o al tocar una celda del mapa de calor.
+
+## 2026-12-04: Historial de evaluaciones y gerente regional
+
+**Nuevo: el frontend ya está adaptado** (`src/features/history/`, `src/features/auth/RegionNotice.tsx`).
+
+**Historial.** Dos endpoints nuevos con la misma regla de propiedad que el plan B (asesor: las suyas; gerente: todas; gerente regional: las de su región; ajena → 404; sin base → 503):
+
+| Endpoint | Qué devuelve |
+| --- | --- |
+| `GET /evaluations?limit=20&offset=0&zone_id=&business_type_id=` | `EvaluationListResponse`: `items` (de la más reciente a la más antigua), `limit`, `offset`, `next_offset` (null en la última página) y `region` (a la que se limita la lista, o null) |
+| `GET /evaluations/{id}` | `EvaluationDetailResponse`: `summary`, `request` (`ScheduleRequest`), `response` (`SchedulesResponse`) y `notices` |
+
+- Cada fila (`EvaluationSummaryModel`): `id`, `created_at`, `advisor_id`, `business_type` y `business_type_name`, `zone`, `zone_name`, `region`, `amount`, `term_months`, `recommended_kind` (`seasonal_plan_b` si hay oferta de plan B; si no, `seasonal`), `p_late_weighted` de ese cronograma, `plan_b_status`, `has_plan_b_offer` y `demo_data`.
+- Si una evaluación se guardó con una versión anterior del contrato que ya no se puede leer, `request` y `response` llegan en null y `notices` lo explica; el resumen sí llega.
+- En la interfaz: módulo **Evaluaciones** en el menú (los dos roles; "Mis evaluaciones" para el asesor). Al abrir una se reutilizan los componentes de `features/evaluation` (resumen con semáforo `AdvisorSummaryCard`, alerta temprana con sus razones, ciclo, cronogramas, plan B y sustento) y se muestran las centrales de riesgo y los eventos esperados que registró el asesor; se puede seguir el plan B. Después de calcular en Evaluar, el id queda en la URL (`?evaluation=<id>`): al recargar, se abre esa evaluación en el historial.
+
+**Gerente regional.** Columna nueva `perfiles.region` (migración `20261204000008_perfiles_region`): null ve todas las regiones (gerente de negocios); con un valor de `zones.region` (p. ej. `La Libertad`), la API limita a esa región:
+
+- `GET /planning/zones` y `GET /planning/collection`: solo las zonas de su región; pedir una zona de otra región → 404.
+- `POST /portfolio/simulation`: solo los clientes de su región (las zonas de otra región que se pidan no se cuentan).
+- `GET /exposure`: solo las zonas de su región, y el % de cartera expuesta se calcula sobre la cartera de la región.
+- En las tres, `notices` agrega "Solo se muestran las zonas de tu región: …" (exposición no tiene `notices`).
+- El frontend lee `region` de `perfiles` (junto al rol), la muestra en el menú del usuario y pone un aviso discreto "Viendo solo <región>" en Evaluaciones, Planificar, Cartera y Exposición.
+- Nadie cambia su propio rol ni su región: el usuario solo puede actualizar `nombre` y `agencia` de su perfil. La región la asigna el equipo en Supabase y se nota en la API a los 5 minutos como mucho (caché del rol).
 
 ## 2026-12-04: Dos roles: asesor y gerente
 

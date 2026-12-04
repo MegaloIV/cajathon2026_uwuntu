@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.auth import require_manager
+from app.api.auth import CurrentUserDep, require_manager
 from app.api.deps import (
+    CatalogDep,
     ContextDep,
     DataNoticesDep,
     ParametersDep,
@@ -11,6 +12,7 @@ from app.api.deps import (
     PortfolioNoticesDep,
     PortfolioServiceDep,
 )
+from app.api.region import allows, region_notice, region_zones
 from app.api.responses import FORBIDDEN, UNPROCESSABLE
 from app.domain.portfolio import aggregate_portfolio
 from app.schemas.portfolio import (
@@ -37,13 +39,16 @@ def simulate_portfolio(
     data_notices: DataNoticesDep,
     portfolio_notices: PortfolioNoticesDep,
     service: PortfolioServiceDep,
+    catalog: CatalogDep,
+    user: CurrentUserDep,
 ) -> PortfolioSimulationResponse:
     """% en atraso, refinanciaciones evitadas y VP para la Caja de cada tipo de cronograma.
 
     Backtest del motor sobre la cartera bajo el escenario elegido. El plan B supone que
     hubo disparador y que el cliente lo aceptó. El motor se corre una vez por cliente (no
     depende del escenario, de las zonas filtradas ni del estado ENFEN); cambiar de
-    escenario o de zonas solo vuelve a agregar.
+    escenario o de zonas solo vuelve a agregar. El gerente regional ve solo los clientes de
+    su región: las zonas de otra región que pida no se cuentan.
     """
     if payload.zones is not None:
         unknown = sorted(set(payload.zones) - set(ctx.zone_exposure))
@@ -54,6 +59,8 @@ def simulate_portfolio(
     outcomes = service.outcomes(portfolio, ctx, p)
     if payload.zones is not None:
         outcomes = [o for o in outcomes if o.zone in payload.zones]
+    scope = region_zones(catalog, user)  # gerente regional: solo su región
+    outcomes = [o for o in outcomes if allows(scope, o.zone)]
     result = aggregate_portfolio(outcomes, payload.scenario)
     return PortfolioSimulationResponse(
         scenario=result.scenario,
@@ -68,5 +75,5 @@ def simulate_portfolio(
             )
             for r in result.results
         ],
-        notices=[*result.notices, *portfolio_notices, *data_notices],
+        notices=[*result.notices, *portfolio_notices, *data_notices, *region_notice(user)],
     )

@@ -116,8 +116,14 @@ def optimize_seasonal(..., p: Parameters) -> ScheduleSolution:
   | saldo neto, cuotas de otros créditos, saldo de capital | `net_surplus`, `other_debt_payments`, `outstanding_principal` |
   | reprogramación, refinanciamiento, sobreendeudamiento | `reschedule`, `refinance`, `over_indebtedness` |
   | plan B sin ofrecer / ofrecido / aceptado / rechazado / confirmado | `not_offered`, `offered`, `accepted`, `rejected`, `confirmed` |
+  | solicitud de reprogramación (solicitada), capacidad de pago, contrato nuevo, central de riesgos revisada | `restructuring_request` (`requested`), `repayment_capacity`, `contract`, `overindebtedness_checked` |
   | impacto confirmado por lluvia (temporada en curso, informativo) | `rain_confirmation`, `confirmed`, `cumulative_ratio` |
   | tiempo de recuperación | `recovery_time_months` |
+  | centrales de riesgo, calificación SBS (normal, CPP, deficiente, dudoso, pérdida), deudas vencidas | `credit_bureau`, `sbs_rating` (`normal`, `cpp`, `deficient`, `doubtful`, `loss`), `has_overdue_debts` |
+  | eventos esperados (evaluación cualitativa), ajuste del ingreso | `expected_events`, `income_change_percent`, `income_adjustments` |
+  | semáforo (verde, ámbar, rojo), otorgar / con cuidado / derivar a comité | `light` (`green`, `amber`, `red`), `decision` (`grant`, `grant_with_care`, `refer_to_committee`) |
+  | historial de evaluaciones, cronograma recomendado, región del gerente regional | `evaluations` (`GET /evaluations`), `recommended_kind`, `region` |
+  | campaña comercial, meta de colocación, cobranza prioritaria, probabilidad de que la cuota no alcance | `campaign`, `lending_target`, `collection`, `p_shortfall` |
   | esquema Pydantic de entrada / salida | `…Request` / `…Response`, o `…Model` si es una pieza (`ScheduleModel`) |
 
   Palabra nueva: se agrega aquí en el mismo commit. Los ámbitos de los commits (`motor`, `datos`, `agente`) siguen en español: son vocabulario del equipo, no código.

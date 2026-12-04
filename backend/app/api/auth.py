@@ -2,12 +2,15 @@
 
 El frontend inicia sesión con Supabase Auth y manda `Authorization: Bearer <access_token>`.
 La API verifica la firma con las llaves públicas del proyecto (JWKS, ES256): no necesita
-ningún secreto. El rol sale de `public.perfiles` (lo asigna el equipo, no el usuario).
+ningún secreto. El rol y la región salen de `public.perfiles` (los asigna el equipo, no el
+usuario).
 
 Permisos por rol:
 - asesor: evalúa clientes y lleva el plan B de **sus** evaluaciones.
 - gerente (de negocios o regional): además, planificación por zona, cartera, cambiar el
   estado ENFEN y ver todas las evaluaciones.
+- región (`perfiles.region`): null ve todo (gerente de negocios); con valor (gerente
+  regional), planificación, cartera, exposición y evaluaciones se limitan a esa región.
 
 Con `AUTH_REQUIRED=false` (solo en local y en los tests) no se pide token y la petición
 entra como un usuario local con todos los permisos.
@@ -28,7 +31,7 @@ from psycopg_pool import PoolTimeout
 
 from app.config import Settings, get_settings
 from app.db.pool import Pool
-from app.db.profiles import ROLES, Role, fetch_role
+from app.db.profiles import ROLES, Profile, Role, fetch_profile
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +40,7 @@ DEFAULT_ROLE: Role = "asesor"  # el de menos permisos, si no se puede leer el pe
 ALGORITHMS = ["ES256", "RS256"]  # llaves asimétricas de Supabase Auth
 AUDIENCE = "authenticated"
 LEEWAY_SECONDS = 30  # tolerancia a relojes desfasados
-ROLE_CACHE_SECONDS = 300  # un cambio de rol se nota a los 5 minutos, como mucho
+ROLE_CACHE_SECONDS = 300  # un cambio de rol o de región se nota a los 5 minutos, como mucho
 MAX_TOKEN_LENGTH = 16_384  # un access_token de Supabase mide ~1 KB; más es basura
 # Supabase Auth permite sesiones de hasta una semana: un `exp` más lejano no es suyo.
 MAX_TOKEN_LIFETIME_SECONDS = 7 * 24 * 3600
@@ -48,10 +51,14 @@ AUTH_DOWN = "No se pudieron leer las llaves de Supabase Auth. Intenta de nuevo e
 
 @dataclass(frozen=True)
 class CurrentUser:
-    """Quién hace la petición. `id` es None solo con AUTH_REQUIRED=false."""
+    """Quién hace la petición. `id` es None solo con AUTH_REQUIRED=false.
+
+    `region` None: ve todas las regiones; con valor (gerente regional), solo esa.
+    """
 
     id: UUID | None
     role: Role
+    region: str | None = None
 
     @property
     def is_manager(self) -> bool:
@@ -70,12 +77,15 @@ class AuthUnavailableError(Exception):
 
 
 class Authenticator:
-    """Verifica tokens de Supabase Auth y resuelve el rol del usuario (con caché corta)."""
+    """Verifica tokens de Supabase Auth y resuelve el rol y la región (con caché corta).
+
+    `roles` devuelve el perfil del usuario (`Profile`) o solo su rol (sin región).
+    """
 
     def __init__(
         self,
         supabase_url: str,
-        roles: Callable[[UUID], Role | None],
+        roles: Callable[[UUID], Profile | Role | None],
         signing_key: Callable[[str], Any] | None = None,
     ) -> None:
         self.issuer = supabase_url.rstrip("/") + "/auth/v1"
@@ -86,7 +96,7 @@ class Authenticator:
             signing_key = lambda token: jwks.get_signing_key_from_jwt(token).key  # noqa: E731
         self._signing_key = signing_key
         self._roles = roles
-        self._role_cache: dict[UUID, tuple[Role, float]] = {}
+        self._profile_cache: dict[UUID, tuple[Profile, float]] = {}
 
     def user(self, token: str) -> CurrentUser:
         """El usuario del token; `InvalidSessionError` o `AuthUnavailableError` si no se puede."""
@@ -110,19 +120,22 @@ class Authenticator:
         # el `alg` del token no corresponde al tipo de la llave (p. ej. ES256 con una RSA).
         except (jwt.PyJWTError, ValueError, TypeError) as e:
             raise InvalidSessionError(str(e)) from e
-        return CurrentUser(id=user_id, role=self._role(user_id))
+        profile = self._profile(user_id)
+        return CurrentUser(id=user_id, role=profile.role, region=profile.region)
 
-    def _role(self, user_id: UUID) -> Role:
-        cached = self._role_cache.get(user_id)
+    def _profile(self, user_id: UUID) -> Profile:
+        cached = self._profile_cache.get(user_id)
         if cached is not None and cached[1] > time.monotonic():
             return cached[0]
-        role = self._roles(user_id)
-        if role not in ROLES:
-            if role is not None:
+        found = self._roles(user_id)
+        profile = found if isinstance(found, Profile) else Profile(found) if found else None
+        if profile is None or profile.role not in ROLES:
+            if profile is not None:
                 logger.warning("Rol desconocido para %s: se usa %s", user_id, DEFAULT_ROLE)
-            return DEFAULT_ROLE  # no se guarda: se vuelve a intentar en la próxima petición
-        self._role_cache[user_id] = (role, time.monotonic() + ROLE_CACHE_SECONDS)
-        return role
+            # No se guarda: se vuelve a intentar en la próxima petición.
+            return Profile(DEFAULT_ROLE)
+        self._profile_cache[user_id] = (profile, time.monotonic() + ROLE_CACHE_SECONDS)
+        return profile
 
 
 def _strict_claims(claims: dict[str, Any]) -> UUID:
@@ -149,23 +162,23 @@ def _strict_claims(claims: dict[str, Any]) -> UUID:
     return user_id
 
 
-def pool_roles(pool: Pool | None) -> Callable[[UUID], Role | None]:
-    """Lee el rol de `public.perfiles`; None (→ asesor) sin base o sin perfil."""
+def pool_roles(pool: Pool | None) -> Callable[[UUID], Profile | None]:
+    """Lee el rol y la región de `public.perfiles`; None (→ asesor) sin base o sin perfil."""
 
-    def lookup(user_id: UUID) -> Role | None:
+    def lookup(user_id: UUID) -> Profile | None:
         if pool is None:
             return None
         try:
             with pool.connection() as conn:
-                role = fetch_role(conn, user_id)
+                profile = fetch_profile(conn, user_id)
         except (OperationalError, PoolTimeout):
             logger.warning("Supabase no respondió al leer el rol: se usa %s", DEFAULT_ROLE)
             return None
-        if role is None:
+        if profile is None:
             logger.warning(
                 "El usuario %s no tiene perfil con rol: se usa %s", user_id, DEFAULT_ROLE
             )
-        return role
+        return profile
 
     return lookup
 

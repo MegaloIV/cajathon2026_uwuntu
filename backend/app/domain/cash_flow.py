@@ -1,5 +1,7 @@
 """Flujo esperado del hogar en cada escenario climático."""
 
+from math import isfinite
+
 import numpy as np
 
 from app.domain.contract import SCENARIOS, ClientProfile, DataContext, LoanRequest
@@ -10,11 +12,31 @@ from app.domain.season import client_seasonality, income_scale, monthly_factors,
 SUPPLIER_CONTAGION = 0.5
 
 
+def income_adjustment(req: LoanRequest) -> np.ndarray:
+    """Factor del ingreso del negocio por mes del plazo por los eventos esperados. Forma (T,).
+
+    1 sin eventos; los meses fuera del plazo se ignoran. `ValueError` si un factor no es
+    finito o es negativo.
+    """
+    _, labels = months_in_term(req.start_month, req.term_months)
+    position = {label: i for i, label in enumerate(labels)}
+    factors = np.ones(req.term_months)
+    for month, factor in req.income_adjustments:
+        if not isfinite(factor) or factor < 0:
+            raise ValueError(f"Factor de ingreso inválido en {month}: debe ser finito y ≥ 0")
+        if month in position:
+            factors[position[month]] *= factor
+    return factors
+
+
 def expected_business_income(req: LoanRequest, ctx: DataContext) -> np.ndarray:
-    """Ingreso del negocio en el escenario normal, por mes del plazo. Forma (T,)."""
+    """Ingreso del negocio en el escenario normal, por mes del plazo. Forma (T,).
+
+    Incluye los eventos esperados (`LoanRequest.income_adjustments`).
+    """
     idx, _ = months_in_term(req.start_month, req.term_months)
     f = monthly_factors(req.profile, client_seasonality(req.business_type, req.zone, ctx))
-    return income_scale(req.profile, f) * f[idx]
+    return income_scale(req.profile, f) * f[idx] * income_adjustment(req)
 
 
 def rain_profile(zone: str, ctx: DataContext) -> np.ndarray:

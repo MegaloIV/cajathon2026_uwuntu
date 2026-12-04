@@ -173,6 +173,62 @@
     ]
   },
   {
+    "id": "zapatero_obra_el_porvenir",
+    "title": "Zapatero en El Porvenir con una obra frente al taller",
+    "story": "El mismo zapatero, pero el asesor sabe que van a abrir la pista frente al taller en mayo y junio: esos meses venderá 40 % menos. Es la parte cualitativa de la evaluación (entrevista con el experto financiero).",
+    "enfen_status": "alert",
+    "request": {
+      "business_type": "footwear",
+      "zone": "el_porvenir",
+      "amount": 15000,
+      "term_months": 12,
+      "annual_rate": 0.35,
+      "start_month": "2026-12",
+      "profile": {
+        "strong_months": [
+          1,
+          2,
+          3,
+          12
+        ],
+        "weak_months": [
+          6,
+          8,
+          9
+        ],
+        "no_income_months": [],
+        "typical_monthly_income": 6000,
+        "fixed_expenses": 2500,
+        "other_household_income": 0,
+        "other_debt_payments": 0
+      },
+      "expected_events": [
+        {
+          "description": "Obra de la pista frente al taller",
+          "start_month": "2027-05",
+          "duration_months": 2,
+          "income_change_percent": -40
+        }
+      ],
+      "credit_bureau": {
+        "sbs_rating": "normal",
+        "has_overdue_debts": false
+      }
+    },
+    "expect": {
+      "grace_period": null,
+      "plan_b_offered": false,
+      "early_warning": "high",
+      "max_p_late_seasonal": null
+    },
+    "talking_points": [
+      "El evento baja el ingreso de mayo y junio antes de simular: el cronograma estacional cobra la cuota mínima esos meses y lo recupera en la campaña escolar.",
+      "La probabilidad de atraso y la presión de pago suben frente al caso sin obra: el riesgo se ve antes de desembolsar.",
+      "El sustento para el comité dice 'evento: -40 % de ingresos de mayo a junio de 2027'; la descripción de la obra nunca va al LLM.",
+      "Récord normal y sin deudas vencidas: la alerta temprana es solo la climática de la zona."
+    ]
+  },
+  {
     "id": "bodega_huaso",
     "title": "Bodega en Huaso (sierra, baja exposición)",
     "story": "Bodega en la provincia de Julcán, lejos de las quebradas de la costa.",

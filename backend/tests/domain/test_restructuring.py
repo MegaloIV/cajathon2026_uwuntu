@@ -4,8 +4,14 @@ from datetime import date
 
 import pytest
 
+from app.domain.contract import ClientProfile
 from app.domain.metrics import balances, fixed_installment, monthly_rate, recovery_month
-from app.domain.restructuring import refinance, reschedule, simulate_restructuring
+from app.domain.restructuring import (
+    refinance,
+    repayment_capacity,
+    reschedule,
+    simulate_restructuring,
+)
 
 START = date(2027, 11, 1)
 RATE = 0.35
@@ -133,3 +139,44 @@ def test_invalid_financial_inputs_rejected(amount, rate, term):
         refinance(amount, rate, term, START)
     with pytest.raises(ValueError):
         reschedule(amount, rate, 500, START, term)
+
+
+def _profile(**changes) -> ClientProfile:
+    fields = {
+        "strong_months": [],
+        "weak_months": [],
+        "no_income_months": [],
+        "typical_monthly_income": 4000.0,
+        "fixed_expenses": 2000.0,
+        "other_household_income": 500.0,
+        "other_debt_payments": 300.0,
+        **changes,
+    }
+    return ClientProfile(**fields)
+
+
+def test_capacity_comes_from_the_whole_cash_flow():
+    capacity = repayment_capacity(_profile(), 0.4)
+    assert capacity.business_income == pytest.approx(4000)
+    assert capacity.household_balance == pytest.approx(500 - 2000 - 300)
+    assert capacity.net_surplus == pytest.approx(2200)
+    assert capacity.affordable_installment == pytest.approx(0.4 * 2200)
+
+
+def test_months_without_income_lower_the_capacity():
+    flat = repayment_capacity(_profile(), 0.4)
+    cycle = repayment_capacity(_profile(no_income_months=[1, 2, 3]), 0.4)
+    assert cycle.business_income == pytest.approx(4000 * 9 / 12)
+    assert cycle.affordable_installment < flat.affordable_installment
+
+
+def test_negative_surplus_means_no_capacity():
+    capacity = repayment_capacity(_profile(fixed_expenses=6000.0), 0.4)
+    assert capacity.net_surplus < 0
+    assert capacity.affordable_installment == 0
+
+
+@pytest.mark.parametrize("alpha", [0.0, 1.5, float("nan")])
+def test_invalid_surplus_alpha_rejected(alpha):
+    with pytest.raises(ValueError, match="SURPLUS_ALPHA"):
+        repayment_capacity(_profile(), alpha)

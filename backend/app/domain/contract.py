@@ -57,6 +57,10 @@ class LoanRequest:
     annual_rate: float
     start_month: date
     profile: ClientProfile
+    # Eventos esperados (evaluación cualitativa del experto: un embarazo, una obra frente al
+    # negocio): ("YYYY-MM", factor) multiplica el ingreso del negocio de ese mes del plazo
+    # (0.7 = −30 %). Varios en el mismo mes se multiplican; fuera del plazo no cuentan.
+    income_adjustments: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,10 @@
-"""Evaluaciones guardadas y flujo del plan B: ofrecido → aceptado o rechazado → confirmado.
+"""Evaluaciones guardadas: historial, detalle y flujo del plan B.
+
+Historial: `GET /evaluations` (paginado, de la más reciente a la más antigua) y
+`GET /evaluations/{id}` (la solicitud y la respuesta guardadas). El asesor ve solo las suyas;
+el gerente, todas, o solo las de su región si es gerente regional (`perfiles.region`).
+
+Plan B: ofrecido → aceptado o rechazado → confirmado.
 
 Regla 5 de AGENTS.md: nada se reprograma sin el cliente. El asesor ofrece el plan B con la
 simulación, registra si el cliente lo acepta o lo rechaza y, si lo aceptó, lo confirma
@@ -9,30 +15,43 @@ sola llamada y una sola forma de respuesta (con `allowed_actions` para los boton
 las transiciones válidas quedan en un único lugar.
 """
 
+import json
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from psycopg.errors import ForeignKeyViolation
+from pydantic import BaseModel, ValidationError
 
 from app.api.auth import CurrentUser, CurrentUserDep
 from app.api.deps import EvaluationStoreDep
 from app.api.responses import Responses, error
 from app.datasets.demo import DEMO_NOTICE
 from app.db.evaluations import (
+    EvaluationFilters,
     EvaluationNotFoundError,
     EvaluationStore,
+    EvaluationSummary,
     EvaluationsUnavailableError,
     InvalidPlanBTransitionError,
+    JsonObject,
     NewEvaluation,
     PlanBState,
     allowed_actions,
 )
 from app.domain.contract import EnfenStatus
-from app.schemas.evaluations import PlanBActionRequest, PlanBChangeModel, PlanBStateResponse
+from app.schemas.common import CatalogId
+from app.schemas.evaluations import (
+    EvaluationDetailResponse,
+    EvaluationListResponse,
+    EvaluationSummaryModel,
+    PlanBActionRequest,
+    PlanBChangeModel,
+    PlanBStateResponse,
+)
 from app.schemas.schedules import ScheduleRequest, SchedulesResponse
 
 logger = logging.getLogger(__name__)
@@ -50,9 +69,15 @@ router = APIRouter(
 )
 
 NO_DATABASE = (
-    "El flujo del plan B necesita la base de datos y la API está trabajando sin Supabase "
-    "(OFFLINE_MODE o sin DATABASE_URL). Los cronogramas se siguen calculando."
+    "El historial y el flujo del plan B necesitan la base de datos y la API está trabajando "
+    "sin Supabase (OFFLINE_MODE o sin DATABASE_URL). Los cronogramas se siguen calculando."
 )
+OLD_CONTRACT = (
+    "Esta evaluación se guardó con una versión anterior de la API y su detalle ya no se puede "
+    "mostrar completo; el resumen sí está disponible."
+)
+MAX_PAGE_SIZE = 100
+MAX_OFFSET = 100_000
 DATABASE_DOWN = "Supabase no respondió: intenta de nuevo en unos segundos."
 
 OVER_INDEBTEDNESS_BEFORE_CONFIRM = (
@@ -149,7 +174,7 @@ RequiredStoreDep = Annotated[EvaluationStore, Depends(_require_store)]
 
 
 @contextmanager
-def _http_errors(evaluation_id: UUID) -> Iterator[None]:
+def _http_errors(evaluation_id: UUID | None) -> Iterator[None]:
     """Traduce los errores de las evaluaciones a 404, 409 y 503."""
     try:
         yield
@@ -189,14 +214,113 @@ def _response(state: PlanBState) -> PlanBStateResponse:
     )
 
 
+def _can_see(advisor_id: UUID | None, region: str | None, user: CurrentUser) -> bool:
+    """Asesor: sus evaluaciones. Gerente: todas, o solo las de su región si tiene una."""
+    if user.is_manager:
+        return user.region is None or region == user.region
+    return advisor_id is None or advisor_id == user.id
+
+
 def _check_owner(state: PlanBState, user: CurrentUser) -> None:
-    """Un asesor solo ve y cambia sus evaluaciones; un gerente, todas.
+    """Un asesor solo ve y cambia sus evaluaciones; un gerente, todas (o las de su región).
 
     Responde 404 (no 403) para no revelar que la evaluación existe.
     """
-    if user.is_manager or state.advisor_id is None or state.advisor_id == user.id:
-        return
-    raise EvaluationNotFoundError(f"No existe la evaluación {state.evaluation_id}.")
+    if not _can_see(state.advisor_id, state.region, user):
+        raise EvaluationNotFoundError(f"No existe la evaluación {state.evaluation_id}.")
+
+
+def _scope(user: CurrentUser) -> EvaluationFilters:
+    """Lo que el usuario puede listar: asesor, las suyas; gerente regional, su región."""
+    if user.is_manager:
+        return EvaluationFilters(region=user.region)
+    return EvaluationFilters(advisor_id=user.id)
+
+
+def _summary(e: EvaluationSummary) -> EvaluationSummaryModel:
+    return EvaluationSummaryModel(
+        id=e.id,
+        created_at=e.created_at,
+        advisor_id=e.advisor_id,
+        business_type=e.business_type_id,
+        business_type_name=e.business_type_name,
+        zone=e.zone_id,
+        zone_name=e.zone_name,
+        region=e.region,
+        amount=None if e.amount is None else round(e.amount, 2),
+        term_months=e.term_months,
+        recommended_kind=e.recommended_kind,
+        p_late_weighted=e.p_late_weighted,
+        plan_b_status=e.plan_b_status,
+        has_plan_b_offer=e.has_plan_b_offer,
+        demo_data=e.demo_data,
+    )
+
+
+def _parse[M: BaseModel](model: type[M], data: JsonObject) -> M | None:
+    """El JSON guardado con el esquema de hoy; None si se guardó con uno anterior."""
+    try:
+        return model.model_validate_json(json.dumps(data))
+    except ValidationError:
+        return None
+
+
+@router.get("")
+def list_evaluations(
+    store: RequiredStoreDep,
+    user: CurrentUserDep,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 20,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
+    zone_id: Annotated[CatalogId | None, Query(description="Filtrar una zona")] = None,
+    business_type_id: Annotated[CatalogId | None, Query(description="Filtrar un giro")] = None,
+) -> EvaluationListResponse:
+    """Historial de evaluaciones, de la más reciente a la más antigua.
+
+    El asesor ve solo las suyas; el gerente, todas, o solo las de su región si es gerente
+    regional. Cada fila trae la probabilidad de atraso del cronograma recomendado y el estado
+    del plan B; el detalle está en `GET /evaluations/{id}`.
+    """
+    scope = _scope(user)
+    filters = EvaluationFilters(
+        advisor_id=scope.advisor_id,
+        region=scope.region,
+        zone_id=zone_id,
+        business_type_id=business_type_id,
+        limit=limit,
+        offset=offset,
+    )
+    with _http_errors(None):
+        page = store.page(filters)
+    return EvaluationListResponse(
+        items=[_summary(e) for e in page.items],
+        limit=limit,
+        offset=offset,
+        next_offset=offset + limit if page.has_more else None,
+        region=scope.region,
+    )
+
+
+@router.get("/{evaluation_id}")
+def get_evaluation(
+    evaluation_id: UUID, store: RequiredStoreDep, user: CurrentUserDep
+) -> EvaluationDetailResponse:
+    """La evaluación guardada: la solicitud y la respuesta de `POST /schedules`.
+
+    Con la misma regla que el historial: la de otro asesor (o de otra región, para el
+    gerente regional) responde 404.
+    """
+    with _http_errors(evaluation_id):
+        detail = store.detail(evaluation_id)
+        if not _can_see(detail.summary.advisor_id, detail.summary.region, user):
+            raise EvaluationNotFoundError(f"No existe la evaluación {evaluation_id}.")
+    request = _parse(ScheduleRequest, detail.request)
+    response = _parse(SchedulesResponse, detail.response)
+    return EvaluationDetailResponse(
+        summary=_summary(detail.summary),
+        request=request,
+        response=response,
+        notices=[] if request and response else [OLD_CONTRACT],
+    )
 
 
 @router.get("/{evaluation_id}/plan-b")

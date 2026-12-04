@@ -1,10 +1,19 @@
 """Simulaciones voluntarias de reprogramación y refinanciamiento, sin efectos externos."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 from math import ceil, isfinite, log1p
 
-from app.domain.contract import GracePeriod, GraceType, RestructuringKind, RestructuringOption
+import numpy as np
+
+from app.domain.cash_flow import household_balance
+from app.domain.contract import (
+    ClientProfile,
+    GracePeriod,
+    GraceType,
+    RestructuringKind,
+    RestructuringOption,
+)
 from app.domain.metrics import (
     client_total_cost,
     fixed_installment,
@@ -12,13 +21,47 @@ from app.domain.metrics import (
     monthly_rate,
     recovery_month,
 )
-from app.domain.season import months_in_term
+from app.domain.season import income_scale, monthly_factors, months_in_term
 
 NOTICES = (
     "Antes de confirmar, revisar en la central de riesgos si tomó créditos en otras entidades "
     "desde el desembolso (sobreendeudamiento).",
     "Se aplica solo si el cliente lo solicita y acepta.",
 )
+
+
+@dataclass(frozen=True)
+class RepaymentCapacity:
+    """Cuota que el cliente puede pagar según la nueva evaluación (flujo de caja completo)."""
+
+    business_income: float  # ingreso promedio del negocio en el año, con meses sin ingreso
+    household_balance: float  # otros ingresos − gastos fijos − cuotas de otros créditos
+    net_surplus: float  # saldo neto mensual: negocio + balance del hogar
+    surplus_alpha: float  # parte del saldo neto que puede ir a la cuota
+    affordable_installment: float  # surplus_alpha × saldo neto (0 si el saldo es negativo)
+
+
+def repayment_capacity(profile: ClientProfile, surplus_alpha: float) -> RepaymentCapacity:
+    """Cuota pagable desde el flujo de caja de la nueva evaluación.
+
+    La cuota reprogramada es la misma todos los meses: sale del saldo neto promedio del
+    año (los meses fuertes, flojos y sin ingreso declarados), no del mes típico. Usa la
+    temporada declarada por el cliente, sin la del giro: la reprogramación no depende del
+    catálogo.
+    """
+    if not isfinite(surplus_alpha) or not 0 < surplus_alpha <= 1:
+        raise ValueError("SURPLUS_ALPHA debe estar entre 0 y 1")
+    factors = monthly_factors(profile, np.ones(12))
+    business = income_scale(profile, factors) * float(factors.mean())
+    balance = household_balance(profile)
+    net = business + balance
+    return RepaymentCapacity(
+        business_income=business,
+        household_balance=balance,
+        net_surplus=net,
+        surplus_alpha=surplus_alpha,
+        affordable_installment=max(0.0, surplus_alpha * net),
+    )
 
 
 def _validate(amount: float, annual_rate: float, term_months: int) -> None:

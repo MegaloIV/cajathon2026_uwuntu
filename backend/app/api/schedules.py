@@ -15,6 +15,7 @@ from app.agent.explanation import PlanBOffer, ScheduleToExplain, explain_for_cli
 from app.agent.llm import LLM
 from app.api.auth import CurrentUserDep
 from app.api.cache import ResultCache
+from app.api.credit_assessment import assess, bureau_for_committee, events_for_committee
 from app.api.deps import (
     CatalogDep,
     ContextDep,
@@ -119,14 +120,19 @@ def calculate_schedules(
     guarda en Supabase después de responder (`evaluation_id`); si falla, solo queda en
     el log. `cycle` dice en qué parte de su ciclo está el negocio hoy y cómo sigue. Si hay
     plan B y la zona tiene lluvia de la temporada (CHIRPS), `plan_b.rain_confirmation` la
-    muestra: es solo informativa y no cambia ninguna cifra.
+    muestra: es solo informativa y no cambia ninguna cifra. Los `expected_events` bajan el
+    ingreso del negocio en sus meses antes de simular; `credit_bureau` sube la alerta temprana.
+    `summary` es la vista simple del asesor: semáforo, una frase y la cuota recomendada.
     """
     started = perf_counter()
     current, version = enfen.current_with_version()
     enfen_status = current.status
     try:
         request = payload.to_domain()
-        result = _cached_schedules(engine_cache, request, enfen_status, version, ctx, p)
+        assessment = assess(
+            payload, _cached_schedules(engine_cache, request, enfen_status, version, ctx, p)
+        )
+        result = assessment.result
         cycle = _cycle(request, ctx)
         signal = rain_for(rain, request.zone, today_in_lima())
     except ValueError as e:
@@ -138,10 +144,12 @@ def calculate_schedules(
     response = SchedulesResponse.from_domain(
         result,
         elapsed_ms,
-        [*data_notices, *([notice] if notice else [])],
+        [*assessment.notices, *data_notices, *([notice] if notice else [])],
         evaluation_id,
         cycle,
         rain_model(signal),
+        assessment.warning_reasons,
+        assessment.summary,
     )
     record_evaluation(
         background, evaluations, payload, response, enfen_status, data_notices, user.id
@@ -234,6 +242,8 @@ def _committee_facts(
         )
         != request.business_type,
         rain_signal=rain_summary(rain),
+        credit_bureau=bureau_for_committee(payload.credit_bureau),
+        income_events=events_for_committee(payload),
     )
 
 
@@ -301,10 +311,15 @@ def committee_report_for(
             today,
             signal,
             _zone_main_activity(request.zone, zone_activity, catalog),
+            # Lo que no entra al motor pero sí al sustento: el récord (los eventos ya van en
+            # `request` como `income_adjustments`).
+            bureau_for_committee(payload.credit_bureau),
         )
 
         def compute() -> CommitteeReportResponse:
-            result = _cached_schedules(engine_cache, request, current.status, version, ctx, p)
+            result = assess(
+                payload, _cached_schedules(engine_cache, request, current.status, version, ctx, p)
+            ).result
             return _committee_response(
                 payload, ctx, catalog, zone_activity, signal, current.source, result, p, llm
             )
