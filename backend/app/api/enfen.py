@@ -50,7 +50,7 @@ def update_status(
 ) -> EnfenStatusResponse:
     """**Demo:** fuerza el estado ENFEN; los cálculos siguientes ya lo usan.
 
-    Solo supervisores y gerentes: cambia los resultados de todos los asesores.
+    Solo gerentes: cambia los resultados de todos los asesores.
     """
     today = datetime.now(tz=_LIMA).date()
     logger.info("Estado ENFEN cambiado a %s por %s (%s)", change.status, user.id, user.role)

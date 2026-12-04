@@ -140,8 +140,8 @@ rol sirve para algo**.
 
 ### 4.4 Supabase y autenticación
 
-Hecho: el usuario `admin@uwuntu.pe` existe, confirmado, con `rol = 'gerente_negocios'` en
-`public.perfiles`; las 6 migraciones están aplicadas y el check de rol tiene los 4 roles. El camino
+Hecho: el usuario `admin@uwuntu.pe` existe, confirmado, con `rol = 'gerente'` en
+`public.perfiles`; las 7 migraciones están aplicadas y el check de rol tiene los 2 roles (`asesor` y `gerente`, desde el 04/12/2026). El camino
 de la API se probó con `AUTH_REQUIRED=true`: 401 sin token, 401 con token mal formado (no 500), y
 `/health` abierto.
 
@@ -149,11 +149,11 @@ de la API se probó con `AUTH_REQUIRED=true`: 401 sin token, 401 con token mal f
 falta la contraseña de `admin@uwuntu.pe`, así que lo tiene que hacer quien la tenga, desde el login
 del frontend.
 
-**Antes del ensayo:** darle rol de gerencia a quien vaya a presentar. Si entra como `analista`, la
+**Antes del ensayo:** darle el rol `gerente` a quien vaya a presentar. Si entra como `asesor`, la
 API le responde 403 en planificación y cartera.
 
 ```sql
-update public.perfiles set rol = 'gerente_regional'
+update public.perfiles set rol = 'gerente'
 where id = (select id from auth.users where email = 'CORREO')
 returning id, nombre, rol;
 ```

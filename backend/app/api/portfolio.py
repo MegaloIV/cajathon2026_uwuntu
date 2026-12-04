@@ -19,7 +19,7 @@ from app.schemas.portfolio import (
     PortfolioSimulationResponse,
 )
 
-# Vista de gerencia: supervisores y gerentes (api/auth.py).
+# Vista de gerencia: solo gerentes (api/auth.py).
 router = APIRouter(
     prefix="/portfolio",
     tags=["portfolio"],

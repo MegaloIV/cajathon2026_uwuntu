@@ -19,6 +19,7 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 
 | Fecha | Aviso | Tipo |
 | --- | --- | --- |
+| 04/12/2026 | [Dos roles: asesor y gerente](#2026-12-04-dos-roles-asesor-y-gerente) | Informativo (frontend ya adaptado) |
 | 04/12/2026 | [El sustento del comité se reutiliza (más rápido)](#2026-12-04-el-sustento-del-comité-se-reutiliza-más-rápido) | Informativo |
 | 04/12/2026 | [Impacto confirmado por lluvia (informativo)](#2026-12-04-impacto-confirmado-por-lluvia-informativo) | Nuevo |
 | 04/12/2026 | [Presión de pago junto a P(atraso)](#2026-12-04-presión-de-pago-junto-a-patraso) | Nuevo |
@@ -38,6 +39,21 @@ Cambios del backend que afectan al frontend: contrato de la API, autenticación,
 | 03/12/2026 | [Cartera, planificación y exposición con datos reales](#2026-12-03-cartera-planificación-y-exposición-con-datos-reales) | Informativo |
 
 ---
+
+
+## 2026-12-04: Dos roles: asesor y gerente
+
+**Informativo: el frontend ya está adaptado** (`src/features/auth/`). Las entrevistas describen dos usuarios, así que `perfiles.rol` pasa de cuatro valores a dos (migración `20261204000007_roles_asesor_gerente`):
+
+| Antes | Ahora | Permisos |
+| --- | --- | --- |
+| `analista` | `asesor` | Los mismos |
+| `supervisor`, `gerente_negocios`, `gerente_regional` | `gerente` | Los mismos (ya eran iguales entre sí) |
+
+- **Nadie pierde acceso:** la migración convierte los perfiles que ya existen. Un usuario nuevo entra como `asesor`.
+- **Compatibilidad:** la API y el frontend también entienden los nombres viejos, por si una base todavía no tiene la migración.
+- **Etiquetas en la interfaz:** "Asesor de negocios" y "Gerente".
+- **403** de las vistas de gerencia: el `detail` dice "Tu rol (asesor) no tiene acceso: es para gerente.".
 
 ## 2026-12-04: El sustento del comité se reutiliza (más rápido)
 
@@ -225,18 +241,20 @@ Con la lluvia de la temporada en curso (CHIRPS v3.0, satélite) frente a lo norm
   | Código | Cuándo | Qué mostrar |
   | --- | --- | --- |
   | 401 | Sin token, o vencido o inválido | Volver al inicio de sesión (o refrescar la sesión y reintentar una vez) |
-  | 403 | El rol del usuario no tiene acceso | "Esta vista es para supervisores y gerentes"; el `detail` trae el mensaje en español |
+  | 403 | El rol del usuario no tiene acceso | "Esta vista es para gerentes"; el `detail` trae el mensaje en español |
   | 503 | La API no puede verificar la sesión (Supabase no responde) | Reintentar en un momento |
 
 - **Roles** (columna `rol` de `public.perfiles`):
 
   | Rol | Puede |
   | --- | --- |
-  | `analista` | Evaluar clientes (`/profile`, `/schedules`, `/schedules/explanation`, `/restructuring/simulation`), los catálogos, el estado ENFEN y el mapa; el plan B **solo de sus evaluaciones** |
-  | `supervisor`, `gerente_negocios`, `gerente_regional` | Además: `GET /planning/zones`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+  | `asesor` | Evaluar clientes (`/profile`, `/schedules`, `/schedules/explanation`, `/restructuring/simulation`), los catálogos, el estado ENFEN y el mapa; el plan B **solo de sus evaluaciones** |
+  | `gerente` | Además: `GET /planning/zones`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+
+  (Roles vigentes desde el 04/12/2026; ver [Dos roles: asesor y gerente](#2026-12-04-dos-roles-asesor-y-gerente).)
 
   - **Ocultar** en el menú lo que el rol no puede usar. El rol se lee de `perfiles` con el cliente de Supabase (cada usuario puede leer su propio perfil). La API igual lo vuelve a verificar.
-  - Un usuario nuevo entra como `analista`. Para probar las vistas de gerencia, pedir a JuanDiego que cambie el rol de tu usuario en `perfiles`.
+  - Un usuario nuevo entra como `asesor`. Para probar las vistas de gerencia, pedir a JuanDiego que cambie el rol de tu usuario en `perfiles`.
 - **Evaluaciones ajenas:** `GET` y `POST /evaluations/{id}/plan-b` de una evaluación de otro asesor responden **404**, igual que si no existiera.
 - **`changed_by`** en el historial del plan B ahora trae el id del usuario que hizo el cambio.
 - **CORS:** la API acepta solo las cabeceras `Authorization` y `Content-Type`.

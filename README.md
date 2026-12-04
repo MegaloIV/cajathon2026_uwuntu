@@ -129,8 +129,10 @@ Base: `/api/v1`. Mientras un endpoint no esté listo, devuelve un **mock con la 
 
 | Rol | Acceso |
 | --- | --- |
-| `analista` | Todo lo del asesor; el plan B solo de **sus** evaluaciones (las ajenas responden 404) |
-| `supervisor`, `gerente_negocios`, `gerente_regional` | Además: `GET /planning/zones`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+| `asesor` | Evaluar clientes, reprogramar y el plan B solo de **sus** evaluaciones (las ajenas responden 404). Todo usuario nuevo entra como asesor |
+| `gerente` (de negocios o regional) | Además: `GET /planning/zones`, `POST /portfolio/simulation`, `PUT /enfen/status` y las evaluaciones de todos |
+
+El rol solo se cambia en Supabase (panel o SQL); nadie puede cambiar el suyo desde la app.
 
 Cada evaluación guarda al asesor (`advisor_id`) y el historial del plan B, quién hizo cada cambio (`changed_by`). `/health` y `/docs` no piden sesión. Solo en local se puede apagar con `AUTH_REQUIRED=false`.
 
@@ -419,7 +421,7 @@ Cada respuesta cambia lo que construimos. Mientras no lleguen, trabajamos con el
 | 2 | ¿El ajuste pactado se trata como **condición original** o como **reprogramación**? | Reprogramación **preaprobada y voluntaria**: el cliente la acepta (experto). El backend no modela provisiones |
 | 3 | ¿Qué **indicador** define que un cronograma es mejor? | **Respondida:** un punto intermedio entre la cuota del cliente y la recuperación de la Caja. Mostramos cuota y costo total (cliente), VP y tiempo de recuperación (Caja), P(atraso), presión de pago y refinanciaciones evitadas |
 | 4 | ¿La Caja ofrece **período de gracia** en capital de trabajo o solo en crédito agrícola? | **Respondida:** el crédito agrícola se paga al vencimiento (cosecha) y el refinanciamiento admite gracia de hasta 3 meses. Mantenemos la gracia cuando el perfil tiene meses sin ingreso |
-| 5 | ¿Qué **roles** usan la herramienta? La autenticación tiene `analista` y `supervisor` | **Respondida en el código:** `analista`, `supervisor`, `gerente_negocios` y `gerente_regional`; la API exige sesión y limita la planificación, la cartera y el cambio de estado ENFEN a supervisores y gerentes. El comité de créditos usa el sustento que le lleva el asesor |
+| 5 | ¿Qué **roles** usan la herramienta? | **Respondida con las entrevistas:** `asesor` (evalúa en la visita) y `gerente` (de negocios o regional: planifica por zona). La API exige sesión y limita la planificación, la cartera y el cambio de estado ENFEN a los gerentes. El comité de créditos no usa la app: usa el sustento que le lleva el asesor |
 | 6 | ¿Con qué **tasa** se descuenta el VP y se incluye la **pérdida esperada**? | Sin respuesta: TEA del crédito, sin pérdida esperada |
 | 7 | ¿Cuánto **más** puede pagar el cliente en total frente a la cuota fija? | Sin respuesta: `TOTAL_COST_CAP=0.05` |
 | 8 | ¿Entra el **simulador de reprogramación y refinanciamiento** (6.9)? | **Hecho:** `POST /restructuring/simulation` |

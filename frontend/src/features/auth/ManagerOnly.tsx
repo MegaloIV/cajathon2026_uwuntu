@@ -13,8 +13,7 @@ export function ManagerOnly() {
           Solo para gerencia
         </h2>
         <p className="mt-1 text-[14px] text-muted">
-          Esta vista la ven los supervisores y los gerentes. Con tu rol puedes evaluar clientes y
-          reprogramar deudas.
+          Esta vista la ven los gerentes. Como asesor puedes evaluar clientes y reprogramar deudas.
         </p>
       </Card>
     </Reveal>

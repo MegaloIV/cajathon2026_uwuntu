@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-export type Role = "analista" | "supervisor" | "gerente_negocios" | "gerente_regional";
+export type Role = "asesor" | "gerente";
 
 export type UserProfile = { name: string; role: Role; agency: string | null };
 

@@ -5,9 +5,9 @@ La API verifica la firma con las llaves públicas del proyecto (JWKS, ES256): no
 ningún secreto. El rol sale de `public.perfiles` (lo asigna el equipo, no el usuario).
 
 Permisos por rol:
-- analista: evalúa clientes y lleva el plan B de **sus** evaluaciones.
-- supervisor, gerente_negocios y gerente_regional: además, planificación por zona,
-  cartera, cambiar el estado ENFEN y ver todas las evaluaciones.
+- asesor: evalúa clientes y lleva el plan B de **sus** evaluaciones.
+- gerente (de negocios o regional): además, planificación por zona, cartera, cambiar el
+  estado ENFEN y ver todas las evaluaciones.
 
 Con `AUTH_REQUIRED=false` (solo en local y en los tests) no se pide token y la petición
 entra como un usuario local con todos los permisos.
@@ -32,8 +32,8 @@ from app.db.profiles import ROLES, Role, fetch_role
 
 logger = logging.getLogger(__name__)
 
-MANAGER_ROLES: tuple[Role, ...] = ("supervisor", "gerente_negocios", "gerente_regional")
-DEFAULT_ROLE: Role = "analista"  # el de menos permisos, si no se puede leer el perfil
+MANAGER_ROLES: tuple[Role, ...] = ("gerente",)
+DEFAULT_ROLE: Role = "asesor"  # el de menos permisos, si no se puede leer el perfil
 ALGORITHMS = ["ES256", "RS256"]  # llaves asimétricas de Supabase Auth
 AUDIENCE = "authenticated"
 LEEWAY_SECONDS = 30  # tolerancia a relojes desfasados
@@ -58,7 +58,7 @@ class CurrentUser:
         return self.role in MANAGER_ROLES
 
 
-LOCAL_USER = CurrentUser(id=None, role="gerente_negocios")
+LOCAL_USER = CurrentUser(id=None, role="gerente")
 
 
 class InvalidSessionError(Exception):
@@ -150,7 +150,7 @@ def _strict_claims(claims: dict[str, Any]) -> UUID:
 
 
 def pool_roles(pool: Pool | None) -> Callable[[UUID], Role | None]:
-    """Lee el rol de `public.perfiles`; None (→ analista) sin base o sin perfil."""
+    """Lee el rol de `public.perfiles`; None (→ asesor) sin base o sin perfil."""
 
     def lookup(user_id: UUID) -> Role | None:
         if pool is None:

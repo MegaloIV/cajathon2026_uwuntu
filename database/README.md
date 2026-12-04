@@ -75,6 +75,7 @@ npx supabase migration list --remote="$DATABASE_URL"    # cuáles están aplicad
 | `20261203000004_plan_b_offer` | `evaluations.plan_b_status` (`not_offered` → `offered` → `accepted`/`rejected`; `accepted` → `confirmed`) y `plan_b_status_history` (quién, cuándo, de qué estado a cuál, nota), con check de transiciones válidas. RLS: cada asesor lee el historial de sus evaluaciones; solo la API escribe |
 | `20261203000005_portfolio` | `portfolio_loans`: cartera de créditos (hoy sintética, `is_synthetic`) con FK a `business_types` y `zones`, monto, plazo, TEA, mes de inicio, el perfil del cliente en columnas (`ClientProfile`) y `has_ruc`; sin nombres, DNI ni RUC. Checks: monto > 0, plazo > 0, TEA entre 0 y 1, meses 1..12, inicio el día 1. RLS: con sesión se lee; solo la API escribe. La carga `backend/scripts/load_portfolio.py` |
 | `20261203000006_plan_b_revert` | Estado `reverted` y transición `confirmed → reverted`: si el cliente ya no quiere el plan B confirmado, vuelve el cronograma original y queda en el historial ([entrevista sobre el ciclo del negocio](../docs/entrevista-ciclo-negocio.md), decisión 8) |
+| `20261204000007_roles_asesor_gerente` | Dos roles en `perfiles.rol`: `asesor` (antes `analista`) y `gerente` (antes `supervisor`, `gerente_negocios` y `gerente_regional`, que tenían los mismos permisos). Convierte los perfiles que ya existen |
 
 ### Comprobar la conexión
 

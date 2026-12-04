@@ -2,9 +2,10 @@ import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { setUnauthorizedHandler } from "@/api/client";
 import { supabase } from "@/lib/supabase";
-import { AuthContext, type AuthState, type Role, type UserProfile } from "./authContext";
+import { AuthContext, type AuthState, type UserProfile } from "./authContext";
+import { toRole } from "./roleLabel";
 
-type ProfileRow = { nombre: string | null; rol: Role; agencia: string | null };
+type ProfileRow = { nombre: string | null; rol: string | null; agencia: string | null };
 
 async function loadProfile(session: Session): Promise<UserProfile> {
   const { data } = await supabase
@@ -15,7 +16,7 @@ async function loadProfile(session: Session): Promise<UserProfile> {
   const fallbackName = session.user.email?.split("@")[0] ?? "Usuario";
   return {
     name: data?.nombre?.trim() || fallbackName,
-    role: data?.rol ?? "analista",
+    role: toRole(data?.rol),
     agency: data?.agencia ?? null,
   };
 }

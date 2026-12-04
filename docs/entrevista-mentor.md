@@ -63,7 +63,7 @@ Para **créditos que ya existen**, se usa el plan B adaptado a la zona.
 
 La [entrevista con el experto financiero](entrevista-experto-financiero.md) respondió algunas y cambió la activación del plan B: **se ofrece y el cliente lo acepta**, nunca se activa solo.
 
-- ~~**Roles:** ¿se agrega `gerente_regional` (y `gerente_negocios`)?~~ Sí: PR #2.
+- ~~**Roles:** ¿se agrega `gerente_regional` (y `gerente_negocios`)?~~ Sí: PR #2. Desde el 04/12/2026 quedan dos roles, `asesor` y `gerente`, que cubren a los dos.
 - ~~**¿La Caja ofrece período de gracia** en capital de trabajo, o solo en créditos agrícolas?~~ El crédito agrícola se paga al vencimiento (cosecha); el refinanciamiento admite gracia de hasta 3 meses.
 - **Umbral de "zona de alta probabilidad"** para el plan B y la alerta temprana (supuesto: `ZONE_ALERT_THRESHOLD=0.30`).
 - **Valor de β** (cuota mínima como % del excedente esperado; supuesto: `CAPACITY_BETA=0.30`).

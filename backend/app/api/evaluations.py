@@ -190,7 +190,7 @@ def _response(state: PlanBState) -> PlanBStateResponse:
 
 
 def _check_owner(state: PlanBState, user: CurrentUser) -> None:
-    """Un analista solo ve y cambia sus evaluaciones; supervisores y gerentes, todas.
+    """Un asesor solo ve y cambia sus evaluaciones; un gerente, todas.
 
     Responde 404 (no 403) para no revelar que la evaluación existe.
     """

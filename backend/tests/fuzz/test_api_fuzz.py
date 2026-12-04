@@ -54,7 +54,7 @@ ZONES = [z.id for z in _DEMO.zones]
 
 
 def _roles(user: UUID) -> Role | None:
-    return "gerente_regional" if user == MANAGER else None
+    return "gerente" if user == MANAGER else None
 
 
 def _token() -> str:

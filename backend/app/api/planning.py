@@ -23,7 +23,7 @@ from app.domain.planning import plan_zones as plan
 from app.schemas.common import CatalogId, RequestMonth
 from app.schemas.planning import PlanningResponse, PlanningRow
 
-# Vista de gerencia: supervisores y gerentes (api/auth.py).
+# Vista de gerencia: solo gerentes (api/auth.py).
 router = APIRouter(
     prefix="/planning",
     tags=["planning"],

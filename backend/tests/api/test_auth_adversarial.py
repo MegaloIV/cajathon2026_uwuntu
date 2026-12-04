@@ -64,7 +64,7 @@ def hs256_with_public_key(claims: dict[str, object], kid: str = "prueba") -> str
 
 
 def _authenticator(roles: dict[UUID, Any] | None = None) -> Authenticator:
-    lookup: dict[UUID, Any] = roles if roles is not None else {MANAGER: "gerente_regional"}
+    lookup: dict[UUID, Any] = roles if roles is not None else {MANAGER: "gerente"}
     return Authenticator(
         SUPABASE_URL, roles=lambda u: lookup.get(u), signing_key=lambda _t: _KEY.public_key()
     )
@@ -266,13 +266,13 @@ JWKS = {
 @pytest.fixture
 def jwks_auth(monkeypatch) -> Authenticator:
     monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _self: JWKS)
-    roles: dict[UUID, Role] = {MANAGER: "gerente_regional"}
+    roles: dict[UUID, Role] = {MANAGER: "gerente"}
     return Authenticator(SUPABASE_URL, roles=roles.get)
 
 
 def test_jwks_accepts_a_token_signed_with_a_published_key(jwks_auth):
     signed = jwt.encode(_claims(), _KEY, algorithm="ES256", headers={"kid": "llave-ec"})
-    assert jwks_auth.user(signed).role == "gerente_regional"
+    assert jwks_auth.user(signed).role == "gerente"
 
 
 @pytest.mark.parametrize(

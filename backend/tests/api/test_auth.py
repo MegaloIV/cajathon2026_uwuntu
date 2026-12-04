@@ -26,9 +26,9 @@ ANALYST = uuid4()
 OTHER_ANALYST = uuid4()
 MANAGER = uuid4()
 ROLES: dict[UUID, Role] = {
-    ANALYST: "analista",
-    OTHER_ANALYST: "analista",
-    MANAGER: "gerente_regional",
+    ANALYST: "asesor",
+    OTHER_ANALYST: "asesor",
+    MANAGER: "gerente",
 }
 
 _KEY = ec.generate_private_key(ec.SECP256R1())
@@ -159,7 +159,7 @@ def test_auth_disabled_needs_no_token():
 def test_manager_views_reject_analysts(client, method, path, body):
     response = client.request(method, path, json=body, headers=bearer(ANALYST))
     assert response.status_code == 403
-    assert "analista" in response.json()["detail"]
+    assert "asesor" in response.json()["detail"]
 
 
 def test_managers_can_plan_and_change_enfen(client):
@@ -186,9 +186,9 @@ def test_role_is_cached_but_missing_profiles_are_retried():
 
     auth = Authenticator(SUPABASE_URL, roles=lookup, signing_key=lambda _t: _KEY.public_key())
     assert auth.user(token(MANAGER)).role == DEFAULT_ROLE  # todavía sin perfil
-    roles[MANAGER] = "gerente_negocios"
-    assert auth.user(token(MANAGER)).role == "gerente_negocios"
-    assert auth.user(token(MANAGER)).role == "gerente_negocios"
+    roles[MANAGER] = "gerente"
+    assert auth.user(token(MANAGER)).role == "gerente"
+    assert auth.user(token(MANAGER)).role == "gerente"
     assert len(calls) == 2  # la tercera sale de la caché
 
 

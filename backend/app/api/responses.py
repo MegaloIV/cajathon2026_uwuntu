@@ -21,7 +21,7 @@ UNPROCESSABLE: Responses = {
 FORBIDDEN: Responses = {
     status.HTTP_403_FORBIDDEN: {
         "model": ErrorResponse,
-        "description": "El rol del usuario no tiene acceso: es para supervisores y gerentes",
+        "description": "El rol del usuario no tiene acceso: es para gerentes",
     }
 }
 
