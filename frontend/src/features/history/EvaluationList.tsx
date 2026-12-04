@@ -13,6 +13,7 @@ import { advisorLabel } from "@/lib/advisor";
 import { cx } from "@/lib/cx";
 import { errorMessage } from "@/lib/errorMessage";
 import { EvaluationRow } from "./EvaluationRow";
+import { Spinner } from "@/components/ui/Spinner";
 
 const PAGE = 20;
 
@@ -209,9 +210,15 @@ export function EvaluationList({ filters, onFiltersChange, onOpen }: EvaluationL
               type="button"
               onClick={() => void loadMore()}
               disabled={moreBusy}
-              className="pressable mx-auto mt-4 block rounded-full bg-sunken px-6 py-3 text-[14px] font-semibold hover:bg-sunken/70 disabled:opacity-60"
+              className="pressable mx-auto mt-4 flex items-center gap-2 rounded-full bg-sunken px-6 py-3 text-[14px] font-semibold hover:bg-sunken/70 disabled:opacity-60"
             >
-              {moreBusy ? "Cargando…" : "Ver más"}
+              {moreBusy ? (
+                <>
+                  <Spinner /> Cargando…
+                </>
+              ) : (
+                "Ver más"
+              )}
             </button>
           )}
         </Card>

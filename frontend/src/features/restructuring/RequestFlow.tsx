@@ -15,6 +15,7 @@ import { CheckField } from "./CheckField";
 import { ContractCard } from "./ContractCard";
 import { OPTION_TEXT, REQUEST_ACTION, REQUEST_STATUS } from "./labels";
 import type { RestructuringAction, RestructuringDetail } from "./types";
+import { Spinner } from "@/components/ui/Spinner";
 
 type RequestFlowProps = { requestId: string; onChange?: () => void };
 
@@ -133,13 +134,19 @@ export function RequestFlow({ requestId, onChange }: RequestFlowProps) {
                 onClick={() => run(action)}
                 disabled={busy !== null || (action === "confirm" && !checked)}
                 className={cx(
-                  "pressable h-11 rounded-full px-5 text-[14px] font-semibold disabled:opacity-50",
+                  "pressable inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-semibold disabled:opacity-50",
                   action === "reject"
                     ? "bg-white text-ink hover:bg-white/70"
                     : "bg-brand text-white hover:bg-brand-hover",
                 )}
               >
-                {busy === action ? "Guardando…" : REQUEST_ACTION[action]}
+                {busy === action ? (
+                  <>
+                    <Spinner /> Guardando…
+                  </>
+                ) : (
+                  REQUEST_ACTION[action]
+                )}
               </button>
             ))}
           </div>

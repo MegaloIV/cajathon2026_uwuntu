@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/errorMessage";
 import { formatDateLong } from "@/lib/format";
 import { EASE_OUT } from "@/lib/motion";
 import { useEnfen } from "./useEnfen";
+import { Spinner } from "@/components/ui/Spinner";
 
 type Status = EnfenStatus["status"];
 type Magnitude = NonNullable<EnfenStatus["expected_magnitude"]>;
@@ -296,7 +297,13 @@ function EnfenMenu({ current }: { current: EnfenStatus }) {
                       "bg-brand text-white enabled:hover:bg-brand-hover disabled:opacity-80",
                     )}
                   >
-                    {busy ? "Cambiando…" : "Sí, cambiar"}
+                    {busy ? (
+                      <>
+                        <Spinner size={14} /> Cambiando…
+                      </>
+                    ) : (
+                      "Sí, cambiar"
+                    )}
                   </button>
                 </div>
               </>

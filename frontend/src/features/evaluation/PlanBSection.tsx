@@ -15,6 +15,7 @@ import { errorMessage } from "@/lib/errorMessage";
 import { formatMonth, formatSoles } from "@/lib/format";
 import { PLAN_B_ACTION, PLAN_B_STATUS } from "./labels";
 import { planBShareText } from "./shareText";
+import { Spinner } from "@/components/ui/Spinner";
 
 const PRINT_ID = "print-plan-b";
 
@@ -172,13 +173,19 @@ function PlanBFlow({ evaluationId }: { evaluationId: string }) {
                 onClick={() => run(action)}
                 disabled={busy !== null}
                 className={cx(
-                  "pressable h-11 rounded-full px-5 text-[14px] font-semibold disabled:opacity-50",
+                  "pressable inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-semibold disabled:opacity-50",
                   action === "reject" || action === "revert"
                     ? "bg-white text-ink hover:bg-white/70"
                     : "bg-brand text-white hover:bg-brand-hover",
                 )}
               >
-                {busy === action ? "Guardando…" : PLAN_B_ACTION[action]}
+                {busy === action ? (
+                  <>
+                    <Spinner /> Guardando…
+                  </>
+                ) : (
+                  PLAN_B_ACTION[action]
+                )}
               </button>
             ))}
           </div>
