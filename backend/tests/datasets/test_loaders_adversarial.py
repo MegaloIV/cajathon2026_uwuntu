@@ -717,6 +717,8 @@ GARBAGE = [
     "business_types",
     "zones",
     "sector_seasonality",
+    "sector_seasonality_bayes",
+    "sector_income_volatility",
     "shock",
     "base_probabilities",
     "enfen_adjustment",

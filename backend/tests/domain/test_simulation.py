@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 
 from app.domain.cash_flow import expected_surplus
-from app.domain.simulation import simulate_surplus
+from app.domain.simulation import SIGMA_MONTH, SIGMA_YEAR, simulate_surplus
 
 
 def test_shape(ctx, parameters, shoemaker_request):
@@ -34,3 +34,32 @@ def test_mean_converges_to_expected_cash_flow(ctx, parameters, shoemaker_request
 def test_nino_gives_less_surplus_than_normal(ctx, parameters, shoemaker_request):
     exc = simulate_surplus(shoemaker_request, ctx, parameters)
     assert exc[3].mean() < exc[0].mean()
+
+
+def test_without_income_volatility_uses_the_default_constants(ctx, parameters, shoemaker_request):
+    explicit = replace(ctx, income_volatility={"footwear": (SIGMA_MONTH, SIGMA_YEAR)})
+    np.testing.assert_array_equal(
+        simulate_surplus(shoemaker_request, ctx, parameters),
+        simulate_surplus(shoemaker_request, explicit, parameters),
+    )
+
+
+def test_income_volatility_of_another_business_type_changes_nothing(
+    ctx, parameters, shoemaker_request
+):
+    other = replace(ctx, income_volatility={"agriculture": (0.5, 0.4)})
+    np.testing.assert_array_equal(
+        simulate_surplus(shoemaker_request, ctx, parameters),
+        simulate_surplus(shoemaker_request, other, parameters),
+    )
+
+
+def test_higher_income_volatility_raises_the_surplus_dispersion(ctx, parameters, shoemaker_request):
+    base = simulate_surplus(shoemaker_request, ctx, parameters)[0]
+    wide = simulate_surplus(
+        shoemaker_request, replace(ctx, income_volatility={"footwear": (0.40, 0.20)}), parameters
+    )[0]
+    narrow = simulate_surplus(
+        shoemaker_request, replace(ctx, income_volatility={"footwear": (0.05, 0.02)}), parameters
+    )[0]
+    assert narrow.std() < base.std() < wide.std()

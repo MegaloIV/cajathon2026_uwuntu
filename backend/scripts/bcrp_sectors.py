@@ -189,16 +189,18 @@ class Seasonality:
     years_used: int
 
 
-def seasonal_factors(
+def seasonal_ratios(
     series: pd.Series,
     excluded_years: frozenset[int] = EXCLUDED_YEARS,
     first_year: int = FIRST_YEAR,
-) -> Seasonality:
-    """Factores estacionales de una serie mensual indexada por el primer día de cada mes.
+) -> pd.DataFrame:
+    """Cociente de cada mes contra el promedio móvil centrado: columnas year, month, ratio.
 
     Los años excluidos se quitan *antes* del promedio móvil: si no, el Niño de 2017 baja
     el promedio de fines de 2016 y comienzos de 2018 e infla sus factores. Se descarga
     un año antes de `first_year` para que el promedio exista desde enero de `first_year`.
+    Solo quedan los meses de `first_year` en adelante, fuera de los años excluidos y con
+    cociente finito. Las usa `seasonal_factors` y el modelo de `bayes_seasonality.py`.
     """
     idx = pd.DatetimeIndex(pd.to_datetime(series.index))
     full = pd.date_range(idx.min(), idx.max(), freq="MS")
@@ -210,8 +212,17 @@ def seasonal_factors(
     trend = centered_moving_average(np.where(excluded, np.nan, values))
     ratio = values / trend
     keep = (years >= first_year) & ~excluded & np.isfinite(ratio)
+    return pd.DataFrame({"year": years[keep], "month": months[keep], "ratio": ratio[keep]})
 
-    by_month = [ratio[keep & (months == m)] for m in range(1, 13)]
+
+def seasonal_factors(
+    series: pd.Series,
+    excluded_years: frozenset[int] = EXCLUDED_YEARS,
+    first_year: int = FIRST_YEAR,
+) -> Seasonality:
+    """Factores estacionales de una serie mensual indexada por el primer día de cada mes."""
+    ratios = seasonal_ratios(series, excluded_years, first_year)
+    by_month = [ratios.loc[ratios["month"] == m, "ratio"].to_numpy() for m in range(1, 13)]
     counts = {m: len(r) for m, r in enumerate(by_month, start=1)}
     if min(counts.values()) < MIN_YEARS:
         raise ValueError(f"Pocos años normales para calcular la temporada: {counts}")
@@ -220,7 +231,7 @@ def seasonal_factors(
     return Seasonality(
         factors=mean / scale,
         std=np.array([r.std(ddof=1) for r in by_month]) / scale,
-        years_used=len(np.unique(years[keep])),
+        years_used=len(np.unique(ratios["year"].to_numpy())),
     )
 
 

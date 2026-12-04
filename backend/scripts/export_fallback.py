@@ -24,6 +24,8 @@ TABLES = (
     "business_types",
     "zones",
     "sector_seasonality",
+    "sector_seasonality_bayes",  # scripts/bayes_seasonality.py
+    "sector_income_volatility",  # scripts/bayes_seasonality.py
     "base_probabilities",
     "enfen_adjustment",
     "shock",

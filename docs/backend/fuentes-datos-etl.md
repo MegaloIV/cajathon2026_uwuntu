@@ -22,7 +22,7 @@ Este documento dice, **campo por campo del `DataContext`**, de dónde sacar el d
 | `shock` | BCRP (años análogos 1998, 2017, 2023) | `shock_analogs.py` ✅ | 2 | Tabla fija documentada como supuesto |
 | `supplier_business_type` | Padrón SUNAT + tabla manual | `supplier_links.py` ✅ | 3 | Cada giro es su propio proveedor |
 | Catálogo de giros y zonas | Padrón SUNAT (descargado el 03/12/2026) y límites distritales HDX COD-AB + OSM | `districts.py`, `sunat_registry.py` ✅ | 1 | — |
-| Variabilidad del ingreso (σ) | BCRP / ENAHO / datos de la Caja | `income_variability.py` (nuevo) | 2 | Constantes actuales de `simulation.py` |
+| Variabilidad del ingreso (σ) y temporada bayesiana | BCRP (modelo jerárquico por sector, §2.12); ENAHO / datos de la Caja quedan para calibrar negocios individuales | `bayes_seasonality.py` ✅ (grupo `bayes`) | 3 | Constantes actuales de `simulation.py` y `sector_seasonality` |
 
 ---
 
@@ -282,6 +282,8 @@ Hoy `simulation.py` usa constantes inventadas: ±20 % de un mes a otro y ±10 % 
 
 **Esto requiere agregar un campo al `DataContext`** (por ejemplo, `sigma_anual: dict[str, float]`). Lo vemos juntos como cambio de `contract.py`.
 
+*(Hecho el 04/12/2026 con las series del BCRP: `DataContext.income_volatility`, estimado por el modelo bayesiano de la §2.12. Esas σ son de agregados por sector y quedan por debajo de las de un negocio individual; ENAHO o los datos de la Caja siguen siendo la mejor fuente para calibrarlas.)*
+
 ### 2.10 Cartera sintética (`portfolio_loans`)
 No es un campo del `DataContext`: es la cartera que usan `POST /portfolio/simulation`, `GET /planning/zones` y `GET /exposure` mientras no lleguen los datos de la Caja. **Ningún crédito es real** y la API lo avisa en `notices`.
 
@@ -352,6 +354,85 @@ Con los datos actuales, `w` va de 0.09 a 0.41 en las zonas confiables (mediana d
 Los tres parámetros son supuestos y van en `Parameters`. Requiere agregar `zone_activity` (o solo los factores y `w` por zona) a `contract.py` y leerla en `context.py`.
 
 **Variante (implementada el 04/12/2026 en `season.zone_season_weight` y `season.client_seasonality`; `zone_activity.zone_seasons()` arma `DataContext.zone_season`):** como la construcción del padrón no representa el ingreso de los hogares de la zona, `w` podría aplicarse solo cuando el sector principal es productivo y estacional (`agriculture`, `agroexport`, `fishing`, `livestock`). Así se cumple la idea de la entrevista: la demanda local sigue la cosecha o la pesca. Con el padrón actual, solo la cumplen Paiján (w = 0.09), Pacanga (0.22) y Pueblo Nuevo (0.18). Para que el agro aparezca en más zonas hay que contar los negocios informales: Overture, `places` por distrito (§2.4), o la cartera de la Caja.
+
+### 2.12 Modelo bayesiano de la temporada y la volatilidad (`sector_seasonality_bayes`, `sector_income_volatility`)
+Pendiente del Bloque 3 de Matías: el modelo jerárquico bayesiano (PyMC), **ajustado fuera de línea** con `scripts/bayes_seasonality.py`. El motor solo lee sus parámetros; **nunca se muestrea durante una petición**. PyMC está en el grupo `bayes` de `pyproject.toml` (no en `dev`, ni en `etl`, ni en la imagen de la API) y solo se importa dentro del script.
+
+**Alcance.** El nivel jerárquico es el **sector del BCRP** (el `bcrp_sector` de cada giro), no la zona: no hay datos de ingreso por zona para estimar un nivel zonal. La zona ya entra al motor por otra vía (`season.client_seasonality` mezcla la temporada de la actividad principal de la zona, §2.11). Es el límite principal del modelo.
+
+**Datos.** Las series mensuales de `bcrp_series.parquet` (salida de `bcrp_sectors.py`, que las baja de la API BCRPData). Cada observación es el cociente de un mes contra el promedio móvil centrado de 12 meses, con los mismos años excluidos (2017, 2020, 2021, 2023) que `sector_seasonality`: la función `bcrp_sectors.seasonal_ratios` es la misma que usa `seasonal_factors`. En total, 15 sectores, 2 343 observaciones y 234 pares sector-año. El log del cociente se centra en cero por sector (el promedio de los cocientes es 1, pero el de sus logs queda algo por debajo de 0).
+
+**Modelo.** Para el sector *s*, el mes calendario *m* y el año *y*:
+
+```text
+log(cociente) = efecto_mes[s, m] + efecto_año[s, y] + ruido
+efecto_mes[s, :] ~ Normal(μ, τ)          con suma cero por sector
+efecto_año[s, y] ~ Normal(0, σ_año[s])
+ruido            ~ Normal(0, σ_mes[s])
+```
+
+Los efectos mensuales se encogen hacia el patrón común μ (*partial pooling*): un sector con pocos meses informativos se parece al patrón común, y uno con una temporada clara se aleja de él. τ mide cuánto se aleja un sector del patrón común. En PyMC se usa `ZeroSumNormal` para μ y para el desvío de cada sector, en parametrización no centrada.
+
+| Parámetro | Prior | Por qué |
+| --- | --- | --- |
+| μ (12 meses, suma cero) | `ZeroSumNormal(σ = 0.3)` | Patrón común débil: meses de hasta ±30 % |
+| τ | `HalfNormal(0.15)` | Un sector se aleja del patrón común en unos 15 % |
+| σ_año[s] | `HalfNormal(0.15)` | Año mejor o peor: unos puntos porcentuales |
+| σ_mes[s] | `HalfNormal(0.3)` | Ruido mensual: hasta un tercio en series volátiles |
+
+**Ajuste.** NUTS, semilla 2026, 4 cadenas × 2 000 muestras tras 2 000 de calentamiento, `target_accept = 0.95`. Tarda 168 s en el VPS (8 núcleos). Diagnósticos del ajuste del 04/12/2026:
+
+| Diagnóstico | Valor | Criterio |
+| --- | --- | --- |
+| R-hat máximo | 1.009 | < 1.01 |
+| ESS *bulk* mínimo | 786 | > 400 |
+| ESS *tail* mínimo | 940 | > 400 |
+| Divergencias | 0 | 0 |
+| τ (media posterior) | 0.139 | — |
+
+Con 1 000 muestras y 1 500 de calentamiento, el R-hat máximo era 1.015 (por encima de 1.01), por eso los valores por defecto son los de arriba.
+
+**Salidas** (`data/processed/` y, en JSON, `data/fallback/`; las dos están en `export_fallback.py`):
+- `sector_seasonality_bayes` (`sector`, `month`, `factor`, `factor_sd`): `factor` es el exponencial del efecto mensual posterior medio, normalizado a promedio 1; `factor_sd` es su desviación posterior.
+- `sector_income_volatility` (`sector`, `sigma_month`, `sigma_year`): medias posteriores de σ_mes y σ_año, en log (la misma escala que el `sigma` del lognormal de media 1 de `simulation.py`), acotadas a (0, 0.99]. **Son la volatilidad de un agregado, no de un negocio** (ver abajo); el motor solo usa su valor relativo entre sectores.
+
+**Cómo las lee el motor.**
+- **Temporada:** `datasets/context.py` usa `sector_seasonality_bayes` como fuente principal; el sector que no esté ahí, o cuya serie no pase la validación, usa `sector_seasonality`.
+- **Volatilidad:** `datasets/context.py` convierte la tabla en `DataContext.income_volatility` (giro → (σ_mes, σ_año)) con la volatilidad **relativa**: σ del giro = constante del motor × (σ del sector ÷ promedio de los sectores), con ese factor acotado a [0.5, 2]. `simulation.py` usa ese par y, si el giro no está (o no hay tabla), las constantes `SIGMA_MONTH = 0.20` y `SIGMA_YEAR = 0.10`. Sin la tabla no se avisa como supuesto. Se descartan las filas con σ no finito, no positivo o de 0.99 o más.
+
+**Resultado por sector** (amplitud = máximo − mínimo de los 12 factores):
+
+| Sector | Amplitud actual | Amplitud bayesiana | Máx. cambio en un mes | `factor_sd` medio | σ mensual | σ anual | σ mes del motor | σ año del motor |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `agriculture` | 0.925 | 0.912 | 0.009 | 0.016 | 0.062 | 0.007 | 0.125 | 0.054 |
+| `livestock` | 0.061 | 0.061 | 0.000 | 0.004 | 0.017 | 0.002 | 0.100 | 0.050 |
+| `agroexport` | 0.606 | 0.557 | 0.030 | 0.043 | 0.158 | 0.035 | 0.318 | 0.200 |
+| `fishing` | 1.337 | 0.948 | 0.243 | 0.079 | 0.345 | 0.037 | 0.400 | 0.200 |
+| `manufacturing` | 0.116 | 0.115 | 0.001 | 0.006 | 0.024 | 0.004 | 0.100 | 0.050 |
+| `footwear` | 0.230 | 0.247 | 0.031 | 0.072 | 0.317 | 0.039 | 0.400 | 0.200 |
+| `apparel` | 0.109 | 0.112 | 0.004 | 0.018 | 0.071 | 0.017 | 0.142 | 0.128 |
+| `bakery` | 0.195 | 0.195 | 0.001 | 0.012 | 0.044 | 0.008 | 0.100 | 0.058 |
+| `furniture` | 0.244 | 0.237 | 0.004 | 0.023 | 0.087 | 0.010 | 0.175 | 0.075 |
+| `printing` | 0.194 | 0.187 | 0.008 | 0.030 | 0.118 | 0.010 | 0.237 | 0.075 |
+| `metalworking` | 0.160 | 0.155 | 0.007 | 0.025 | 0.097 | 0.015 | 0.194 | 0.111 |
+| `construction` | 0.603 | 0.597 | 0.005 | 0.013 | 0.048 | 0.004 | 0.100 | 0.050 |
+| `retail` | 0.149 | 0.148 | 0.001 | 0.010 | 0.037 | 0.003 | 0.100 | 0.050 |
+| `services` | 0.163 | 0.163 | 0.000 | 0.003 | 0.012 | 0.001 | 0.100 | 0.050 |
+| `tourism` | 0.143 | 0.139 | 0.002 | 0.016 | 0.055 | 0.008 | 0.111 | 0.062 |
+
+Constantes del motor: σ mensual 0.20 y σ anual 0.10; las dos últimas columnas son lo que usa el motor para ese sector (promedio de los sectores: σ mensual 0.0995 y σ anual 0.0133).
+
+**Lectura y límites.**
+- **La temporada casi no cambia:** el encogimiento solo se nota donde la serie es muy ruidosa. `fishing` baja de una amplitud de 1.34 a 0.95 (hasta 0.24 en un mes); los otros 14 sectores cambian menos de 0.04 en cualquier mes.
+- **Por qué no se usan los σ absolutos.** Las series del BCRP son agregados nacionales (o de toda La Libertad): suman miles de negocios y el ruido individual se cancela. Por eso los σ estimados (13 de 15 sectores por debajo de 0.20 mensual, σ anual entre 0.001 y 0.039) describen un agregado, no a un microempresario, y su uso directo dejaría la presión de pago y la P(atraso) casi en 0 en todos los casos, algo poco creíble. Además, el promedio móvil de 12 meses ya absorbe casi todo el nivel del año, y σ_año sale casi 0. Lo que sí informa el modelo es **qué sectores son más volátiles que otros**; el **nivel** sigue siendo el supuesto documentado (0.20 y 0.10), y la tabla solo lo escala por sector entre 0.5 y 2 veces. Calibrar el nivel requiere datos de negocios individuales (ENAHO o la Caja, §2.8).
+- No hay nivel por zona ni por giro dentro del sector: todos los giros de un sector comparten temporada y σ.
+
+Uso (desde `backend/`; después de `bcrp_sectors.py`):
+
+```bash
+uv run --group bayes python -m scripts.bayes_seasonality   # ≈ 3 min con 4 núcleos
+uv run python scripts/export_fallback.py
+```
 
 ---
 

@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.datasets.context import DEFAULT_EXPOSURE, load_data
 from app.domain.contract import SCENARIOS, ClientProfile, LoanRequest, Parameters
 from app.domain.engine import generate_schedules
+from app.domain.simulation import SIGMA_MONTH, SIGMA_YEAR
 
 REAL_DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -215,3 +216,159 @@ def test_real_data_covers_every_business_type_and_zone():
     for z in data.zones:
         assert 0.0 <= ctx.zone_exposure[z.id] <= 1.0
         assert ctx.zone_monthly_risk[z.id].shape == (12,)
+
+
+# ---------------------------------------------------------------------------------
+# Temporada y volatilidad bayesianas (scripts/bayes_seasonality.py)
+# ---------------------------------------------------------------------------------
+
+CLASSIC = [1.2, 1.1, 1.0, 0.9, 0.9, 0.8, 0.8, 0.9, 1.0, 1.0, 1.1, 1.3]
+BAYES = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+
+def _factors(sector: str, values: list[float]) -> list[dict[str, object]]:
+    return [{"sector": sector, "month": m + 1, "factor": v} for m, v in enumerate(values)]
+
+
+def test_bayesian_seasonality_is_the_main_source(tmp_path):
+    _catalog(tmp_path)
+    _write(tmp_path, "sector_seasonality", _factors("footwear", CLASSIC))
+    bayes = [1.4, 1.2, 1.0, 0.9, 0.8, 0.7, 0.7, 0.8, 0.9, 1.0, 1.1, 1.5]
+    _write(tmp_path, "sector_seasonality_bayes", _factors("footwear", bayes))
+    seasonality = load_data(tmp_path).context.seasonality["footwear"]
+    np.testing.assert_allclose(seasonality, np.array(bayes) / np.mean(bayes))
+
+
+def test_sector_missing_in_bayesian_table_uses_the_classic_one(tmp_path):
+    _catalog(tmp_path)
+    _write(tmp_path, "sector_seasonality", _factors("footwear", CLASSIC))
+    _write(tmp_path, "sector_seasonality", _factors("bakery", CLASSIC))
+    _write(tmp_path, "sector_seasonality_bayes", _factors("footwear", BAYES))
+    data = load_data(tmp_path)
+    assert np.allclose(data.context.seasonality["footwear"], 1.0)
+    assert not np.allclose(data.context.seasonality["bakery"], 1.0)
+
+
+def test_invalid_bayesian_seasonality_falls_back_to_the_classic_one(tmp_path):
+    _catalog(tmp_path)
+    _write(tmp_path, "sector_seasonality", _factors("footwear", CLASSIC))
+    _write(tmp_path, "sector_seasonality_bayes", _factors("footwear", [-1.0, *CLASSIC[1:]]))
+    data = load_data(tmp_path)
+    np.testing.assert_allclose(
+        data.context.seasonality["footwear"], np.array(CLASSIC) / np.mean(CLASSIC)
+    )
+    assert "sector_seasonality_bayes" in " ".join(data.notices)
+
+
+def test_reads_income_volatility_by_business_type(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "sector_income_volatility",
+        [{"sector": "footwear", "sigma_month": 0.3, "sigma_year": 0.04}],
+    )
+    data = load_data(tmp_path)
+    assert data.context.income_volatility == {"footwear": (SIGMA_MONTH, SIGMA_YEAR)}
+    assert not any("sector_income_volatility" in n for n in data.notices)
+
+
+def test_income_volatility_from_the_versioned_fallback(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "sector_income_volatility",
+        [{"sector": "bakery", "sigma_month": 0.05, "sigma_year": 0.01}],
+        where="fallback",
+    )
+    assert load_data(tmp_path).context.income_volatility == {"bakery": (SIGMA_MONTH, SIGMA_YEAR)}
+
+
+def test_without_income_volatility_table_the_dict_is_empty_and_not_warned(tmp_path):
+    _catalog(tmp_path)
+    data = load_data(tmp_path)
+    assert data.context.income_volatility == {}
+    assert not any("volatilidad" in n or "income_volatility" in n for n in data.notices)
+
+
+@pytest.mark.parametrize(
+    ("sigma_month", "sigma_year"),
+    [
+        (0.0, 0.05),
+        (-0.1, 0.05),
+        (0.1, 0.0),
+        (1.0, 0.05),
+        (0.1, 2.5),
+        (float("nan"), 0.05),
+        (0.1, float("inf")),
+        ("alto", 0.05),
+        (None, 0.05),
+    ],
+)
+def test_invalid_income_volatility_rows_are_dropped_and_warned(tmp_path, sigma_month, sigma_year):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "sector_income_volatility",
+        [
+            {"sector": "footwear", "sigma_month": sigma_month, "sigma_year": sigma_year},
+            {"sector": "bakery", "sigma_month": 0.05, "sigma_year": 0.01},
+        ],
+        where="fallback",  # el JSON admite texto y nulos en una columna numérica
+    )
+    data = load_data(tmp_path)
+    assert data.context.income_volatility == {"bakery": (SIGMA_MONTH, SIGMA_YEAR)}
+    assert "sector_income_volatility" in " ".join(data.notices)
+
+
+def test_repeated_income_volatility_sector_keeps_the_first_row(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "sector_income_volatility",
+        [
+            {"sector": "footwear", "sigma_month": 0.3, "sigma_year": 0.04},
+            {"sector": "footwear", "sigma_month": 0.5, "sigma_year": 0.09},
+        ],
+    )
+    data = load_data(tmp_path)
+    assert data.context.income_volatility == {"footwear": (SIGMA_MONTH, SIGMA_YEAR)}
+    assert "repetidas" in " ".join(data.notices)
+
+
+def test_income_volatility_without_columns_is_not_used(tmp_path):
+    _catalog(tmp_path)
+    _write(tmp_path, "sector_income_volatility", [{"sector": "footwear", "x": 1}])
+    data = load_data(tmp_path)
+    assert data.context.income_volatility == {}
+    assert "sector_income_volatility" in " ".join(data.notices)
+
+
+def test_income_volatility_is_relative_between_sectors(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "sector_income_volatility",
+        [
+            {"sector": "footwear", "sigma_month": 0.3, "sigma_year": 0.04},
+            {"sector": "bakery", "sigma_month": 0.1, "sigma_year": 0.04},
+        ],
+    )
+    vol = load_data(tmp_path).context.income_volatility
+    assert vol["footwear"] == pytest.approx((1.5 * SIGMA_MONTH, SIGMA_YEAR))
+    assert vol["bakery"] == pytest.approx((0.5 * SIGMA_MONTH, SIGMA_YEAR))
+
+
+def test_relative_income_volatility_is_bounded(tmp_path):
+    _catalog(tmp_path)
+    _write(
+        tmp_path,
+        "sector_income_volatility",
+        [
+            {"sector": "footwear", "sigma_month": 0.9, "sigma_year": 0.9},
+            {"sector": "bakery", "sigma_month": 0.1, "sigma_year": 0.1},
+            {"sector": "otro", "sigma_month": 0.05, "sigma_year": 0.05},  # cuenta en el promedio
+        ],
+    )
+    vol = load_data(tmp_path).context.income_volatility
+    assert vol["footwear"] == pytest.approx((2.0 * SIGMA_MONTH, 2.0 * SIGMA_YEAR))
+    assert vol["bakery"] == pytest.approx((0.5 * SIGMA_MONTH, 0.5 * SIGMA_YEAR))

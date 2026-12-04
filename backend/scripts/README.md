@@ -34,6 +34,15 @@ uv run python -m scripts.shock_analogs                 # caída por sector en 19
 
 Ambos aceptan `--offline` para usar las copias de `data/raw/`.
 
+## Modelo bayesiano (fuera de línea)
+
+```bash
+uv run --group bayes python -m scripts.bayes_seasonality   # ≈ 3 min: temporada y σ del ingreso por sector → sector_seasonality_bayes y sector_income_volatility
+uv run python scripts/export_fallback.py                   # copia las dos tablas a data/fallback/
+```
+
+Necesita `bcrp_series.parquet` (`bcrp_sectors.py`) y el grupo `bayes` (PyMC). Modelo, priors y diagnósticos: [fuentes-datos-etl.md, 2.12](../../docs/backend/fuentes-datos-etl.md#212-modelo-bayesiano-de-la-temporada-y-la-volatilidad-sector_seasonality_bayes-sector_income_volatility).
+
 ## Exposición y riesgo por zona × mes
 
 ```bash

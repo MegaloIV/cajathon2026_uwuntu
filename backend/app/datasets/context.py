@@ -18,7 +18,13 @@ repetidas dejan solo la primera. Todo se registra en el log y se avisa en `notic
 Tablas que se leen (columnas mínimas):
 - business_types: id, name, bcrp_sector
 - zones: id, name, province, region, lon, lat, active_companies
+- sector_seasonality_bayes: sector, month, factor          (scripts/bayes_seasonality.py)
+                                                           fuente principal de la temporada;
+                                                           si falta o no sirve, la de abajo
 - sector_seasonality: sector, month, factor               (scripts/bcrp_sectors.py)
+- sector_income_volatility: sector, sigma_month, sigma_year  (scripts/bayes_seasonality.py)
+                                                           opcional: sin ella, el motor usa
+                                                           sus constantes de volatilidad
 - base_probabilities: scenario, probability                (scripts/icen.py)
 - enfen_adjustment: status, scenario, multiplier           (scripts/enfen_bulletins.py)
 - shock: scenario, sector, drop                            (scripts/shock_analogs.py)
@@ -47,6 +53,7 @@ from app.datasets.validation import (
     warn,
 )
 from app.domain.contract import SCENARIOS, DataContext
+from app.domain.simulation import SIGMA_MONTH, SIGMA_YEAR
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +66,8 @@ DEFAULT_SHOCK: dict[str, float] = {
     "extreme_nino": 0.55,
 }
 ENFEN_STATUSES = ("inactive", "watch", "alert")
+RELATIVE_SIGMA_RANGE = (0.5, 2.0)  # factor relativo de volatilidad de un sector, acotado
+MAX_SIGMA = 0.99  # un desvío del log del ingreso de 1 o más no es razonable (lognormal de media 1)
 UNREADABLE_NOTICE = (
     "No se pudieron leer los datos procesados ni los de respaldo: se usa el contexto de "
     "demostración."
@@ -134,27 +143,78 @@ def demo_data() -> LoadedData:
     )
 
 
-def _seasonality(
-    data_dir: Path, types: tuple[CatalogBusinessType, ...], assumed: list[str], issues: list[str]
-) -> dict[str, np.ndarray]:
-    """Giro → 12 factores de su sector (promedio 1); plana si el sector no tiene serie válida."""
-    name = "sector_seasonality"
+def _sector_factors(data_dir: Path, name: str, issues: list[str]) -> dict[str, np.ndarray]:
+    """Sector → 12 factores de la tabla `name` (promedio 1); solo los sectores con serie válida."""
     table = valid_rows(
         read_table(data_dir, name, issues),
         name,
         [text("sector"), month(), number("factor", gt=0)],
         issues,
     )
-    by_sector: dict[str, np.ndarray] = {}
-    if table is not None:
-        series = full_years(table, "sector", "factor", name, issues, accept=_can_normalize)
-        by_sector = {
-            sector: cast(np.ndarray, normalized_factors(f)) for sector, f in series.items()
-        }
+    if table is None:
+        return {}
+    series = full_years(table, "sector", "factor", name, issues, accept=_can_normalize)
+    return {sector: cast(np.ndarray, normalized_factors(f)) for sector, f in series.items()}
+
+
+def _seasonality(
+    data_dir: Path, types: tuple[CatalogBusinessType, ...], assumed: list[str], issues: list[str]
+) -> dict[str, np.ndarray]:
+    """Giro → 12 factores de su sector (promedio 1); plana si el sector no tiene serie válida.
+
+    La fuente principal es la temporada bayesiana (`sector_seasonality_bayes`); el sector que
+    no esté ahí, o cuya serie no sirva, usa la de `sector_seasonality`.
+    """
+    by_sector = _sector_factors(data_dir, "sector_seasonality", issues)
+    by_sector.update(_sector_factors(data_dir, "sector_seasonality_bayes", issues))
     flat = [t.id for t in types if t.sector not in by_sector]
     if flat:
         assumed.append(f"temporada plana para {len(flat)} giros sin serie de su sector")
     return {t.id: by_sector.get(t.sector, np.ones(12)) for t in types}
+
+
+def _income_volatility(
+    data_dir: Path, types: tuple[CatalogBusinessType, ...], issues: list[str]
+) -> dict[str, tuple[float, float]]:
+    """Giro → (sigma_month, sigma_year) de su sector; vacío si no hay tabla.
+
+    La tabla trae σ de series agregadas del BCRP, que suman miles de negocios y por eso
+    subestiman la volatilidad de uno solo: solo se usa la volatilidad *relativa* entre
+    sectores. σ del giro = constante del motor × (σ del sector / promedio de los sectores),
+    con ese factor acotado a `RELATIVE_SIGMA_RANGE`.
+
+    Es opcional: sin tabla (o sin la fila del sector) el motor usa sus constantes, y no se
+    avisa como supuesto. Las filas con un σ no finito, no positivo o de 1 o más se descartan.
+    """
+    name = "sector_income_volatility"
+    table = valid_rows(
+        read_table(data_dir, name, issues),
+        name,
+        [
+            text("sector"),
+            number("sigma_month", gt=0.0, le=MAX_SIGMA),
+            number("sigma_year", gt=0.0, le=MAX_SIGMA),
+        ],
+        issues,
+    )
+    if table is None:
+        return {}
+    table = unique_rows(table, ["sector"], name, issues)
+    month = {str(k): float(v) for k, v in zip(table["sector"], table["sigma_month"], strict=True)}
+    year = {str(k): float(v) for k, v in zip(table["sector"], table["sigma_year"], strict=True)}
+    lo, hi = RELATIVE_SIGMA_RANGE
+    mean_month, mean_year = (
+        float(np.mean(list(month.values()))),
+        float(np.mean(list(year.values()))),
+    )
+    by_sector = {
+        k: (
+            SIGMA_MONTH * min(max(month[k] / mean_month, lo), hi),
+            SIGMA_YEAR * min(max(year[k] / mean_year, lo), hi),
+        )
+        for k in month
+    }
+    return {t.id: by_sector[t.sector] for t in types if t.sector in by_sector}
 
 
 def _can_normalize(factors: list[float]) -> bool:
@@ -395,6 +455,7 @@ def _real_data(
         enfen_adjustment=_usable_adjustment(
             probabilities, _enfen_adjustment(data_dir, assumed, issues), issues
         ),
+        income_volatility=_income_volatility(data_dir, types, issues),
     )
     notices = []
     if assumed:
