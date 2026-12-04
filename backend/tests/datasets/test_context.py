@@ -411,5 +411,5 @@ def test_relative_income_volatility_is_bounded(tmp_path):
         ],
     )
     vol = load_data(tmp_path).context.income_volatility
-    assert vol["footwear"] == pytest.approx((2.0 * SIGMA_MONTH, 2.0 * SIGMA_YEAR))
+    assert vol["footwear"] == pytest.approx((1.5 * SIGMA_MONTH, 1.5 * SIGMA_YEAR))
     assert vol["bakery"] == pytest.approx((0.5 * SIGMA_MONTH, 0.5 * SIGMA_YEAR))

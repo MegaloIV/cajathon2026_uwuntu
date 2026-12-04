@@ -427,7 +427,7 @@ Con 1 000 muestras y 1 500 de calentamiento, el R-hat máximo era 1.015 (por enc
 
 **Cómo las lee el motor.**
 - **Temporada:** `datasets/context.py` usa `sector_seasonality_bayes` como fuente principal; el sector que no esté ahí, o cuya serie no pase la validación, usa `sector_seasonality`.
-- **Volatilidad:** `datasets/context.py` convierte la tabla en `DataContext.income_volatility` (giro → (σ_mes, σ_año)) con la volatilidad **relativa**: σ del giro = constante del motor × (σ del sector ÷ promedio de los sectores), con ese factor acotado a [0.5, 2]. `simulation.py` usa ese par y, si el giro no está (o no hay tabla), las constantes `SIGMA_MONTH = 0.20` y `SIGMA_YEAR = 0.10`. Sin la tabla no se avisa como supuesto. Se descartan las filas con σ no finito, no positivo o de 0.99 o más.
+- **Volatilidad:** `datasets/context.py` convierte la tabla en `DataContext.income_volatility` (giro → (σ_mes, σ_año)) con la volatilidad **relativa**: σ del giro = constante del motor × (σ del sector ÷ promedio de los sectores), con ese factor acotado a [0.5, 1.5] (el tope era 2 hasta el 04/12/2026: con él, calzado y pesca llegaban a ±40 % mensual). `simulation.py` usa ese par y, si el giro no está (o no hay tabla), las constantes `SIGMA_MONTH = 0.20` y `SIGMA_YEAR = 0.10`. Sin la tabla no se avisa como supuesto. Se descartan las filas con σ no finito, no positivo o de 0.99 o más.
 
 **Resultado por sector** (amplitud = máximo − mínimo de los 12 factores):
 

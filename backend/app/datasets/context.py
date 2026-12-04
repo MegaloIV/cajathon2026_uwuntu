@@ -66,7 +66,9 @@ DEFAULT_SHOCK: dict[str, float] = {
     "extreme_nino": 0.55,
 }
 ENFEN_STATUSES = ("inactive", "watch", "alert")
-RELATIVE_SIGMA_RANGE = (0.5, 2.0)  # factor relativo de volatilidad de un sector, acotado
+# Factor relativo de volatilidad de un sector, acotado. El tope de 1.5 (antes 2) evita que
+# los sectores más ruidosos del BCRP (calzado, pesca) lleguen a ±40 % de variación mensual.
+RELATIVE_SIGMA_RANGE = (0.5, 1.5)
 MAX_SIGMA = 0.99  # un desvío del log del ingreso de 1 o más no es razonable (lognormal de media 1)
 UNREADABLE_NOTICE = (
     "No se pudieron leer los datos procesados ni los de respaldo: se usa el contexto de "
